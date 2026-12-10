@@ -2,6 +2,7 @@
 #include "bubbles.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "raymath.h"
@@ -11,6 +12,7 @@
 #define POP_IN     0.12f
 #define TEXT_SIZE  18
 #define MAX_LINES  4
+#define SAMPLE_RATE 44100
 
 /* what's said: light, with dark text; what's told: dark, with light text */
 static const Color SAY_FILL = { 252, 248, 238, 255 };
@@ -24,11 +26,39 @@ void bubbles_init(Bubbles *bs)
 {
     memset(bs, 0, sizeof *bs);
     bs->topY = 14.0f;
+    bs->volume = 0.75f;
+    bs->narratorVolume = 0.6f;
+    /* the narrator: low, even, unhurried, a little breathy */
+    VoiceParams *n = &bs->narrator;
+    n->pitch = 96.0f;
+    n->spread = 1.6f;
+    n->rate = 1.12f;
+    n->formant = 0.92f;
+    n->buzz = 0.25f;
+    n->breath = 0.16f;
+    n->vibrato = 0.0f;
+    n->glide = -1.0f;
+    n->seed = 0x7e11e5u;
 }
 
 void bubbles_clear(Bubbles *bs)
 {
     for (int i = 0; i < BUBBLES_SLOTS; i++) bs->b[i].on = false;
+    if (bs->sound) bs->sound(bs->soundUser, -1, NULL, 0, 0, 0.0f);
+}
+
+void bubbles_set_sound(Bubbles *bs, BubblesSoundFn sound, void *user)
+{
+    if (bs->sound && !sound) bs->sound(bs->soundUser, -1, NULL, 0, 0, 0.0f);
+    bs->sound = sound;
+    bs->soundUser = user;
+}
+
+void bubbles_set_voice(Bubbles *bs, int actor, uint32_t seed, float femininity)
+{
+    if (actor < 0 || actor >= BUBBLES_MAX) return;
+    voice_random(&bs->voice[actor], seed, femininity);
+    bs->hasVoice[actor] = true;
 }
 
 /* The words as they go in a bubble: one line of text, new lines and runs of spaces as one space,
@@ -74,6 +104,18 @@ static float pace(Bubble *b)
     return dur;
 }
 
+/* Voices a bubble: the words at the pace the voice says them, and the sound to the page. */
+static float voiced(Bubbles *bs, int slot, const VoiceParams *v, float volume)
+{
+    Bubble *b = &bs->b[slot];
+    float dur = voice_timing(v, b->text, b->len, b->charT);
+    int n = 0;
+    float *samples = voice_render(v, b->text, b->len, SAMPLE_RATE, &n);
+    if (samples) bs->sound(bs->soundUser, slot, samples, n, SAMPLE_RATE, volume);
+    free(samples);
+    return dur > 0.3f ? dur : 0.3f;
+}
+
 static float start(Bubbles *bs, int slot, bool dark, const char *text, int len)
 {
     Bubble *b = &bs->b[slot];
@@ -83,7 +125,13 @@ static float start(Bubbles *bs, int slot, bool dark, const char *text, int len)
         return 0.0f;
     }
     b->dark = dark;
-    b->dur = pace(b);
+    if (bs->sound) {
+        int actor = slot < BUBBLES_MAX ? slot : -1;
+        if (actor >= 0 && !bs->hasVoice[actor]) bubbles_set_voice(bs, actor, 0x5eedu + (uint32_t)actor * 7919u, 0.5f);
+        b->dur = dark ? voiced(bs, slot, &bs->narrator, bs->narratorVolume) : voiced(bs, slot, &bs->voice[actor], bs->volume);
+    } else {
+        b->dur = pace(b);
+    }
     b->t = 0.0f;
     b->hold = dark ? fminf(0.8f + 0.008f * (float)b->len, 2.0f) : fminf(1.2f + 0.015f * (float)b->len, 3.5f);
     b->on = true;
@@ -124,6 +172,7 @@ void bubbles_hurry(Bubbles *bs)
         if (!b->on || b->t >= b->dur) continue;
         b->dur = b->t;
         b->hold = fminf(b->hold, 1.0f);
+        if (bs->sound) bs->sound(bs->soundUser, i, NULL, 0, 0, 0.0f);
     }
 }
 

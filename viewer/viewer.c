@@ -10,6 +10,7 @@
  *     --play TEXT --as NAME             plays a line at the start (repeat for several, in order)
  *     --record SECONDS --fps N          saves every frame as frame_0001.png... in the current
  *                                       folder, at a fixed N per second, then quits (for GIFs)
+ *     --mute                           no voices (pictures and recordings have none anyway)
  *     Tab                              who's speaking (Mira, William, You, the narrator)
  *     Up / Down                        step through the examples
  *     drag / middle-drag / wheel       turn, pan and zoom the camera
@@ -17,7 +18,8 @@
  *
  * With Emscripten it's the 3D half of the web demo, and of anything else in a browser that wants
  * a stage (web/bonneteer.mjs wraps it): the page owns the text box, calls viewer_setup() for who's
- * in the room and viewer_play() for each message. Everything that moves is the same code a game
+ * in the room and viewer_play() for each message. The voices go to the page to play
+ * (Module.bonneteerVoice); natively they play through raylib. Everything that moves is the same code a game
  * links (bonneteer_stage): the parser turns the text into commands, the stage plays them on saved
  * characters (data/characters: three bodies, shared out when there are more people).
  */
@@ -52,6 +54,10 @@
 #define VIEWER_API
 #define SSAA 2
 #endif
+
+/* viewer_play_as flags */
+#define VIEWER_TELL    1   /* the narrator tells the descriptions too */
+#define VIEWER_INSTANT 2   /* played to the end at once, unseen and unsaid */
 
 /* ------------------------------------------------------------------ the room */
 
@@ -138,6 +144,12 @@ typedef struct Viewer {
     int example;
 
     Bubbles bubbles;          /* what's being said and told */
+    bool noLabels;            /* no name (and what they're doing) over each head */
+    bool voices;              /* the words are voiced (bubbles_set_sound) */
+#ifndef __EMSCRIPTEN__
+    Sound sounds[BUBBLES_SLOTS];
+    bool hasSound[BUBBLES_SLOTS];
+#endif
     char status[4096];
     bool noHud;               /* --screenshot: just the scene */
     float fixedDt;            /* --record: every frame is this long, however long it took */
@@ -291,16 +303,18 @@ static void body_of(const char *spec, int n, char *out, int size)
 }
 
 /* a description (chargen_desc_read) as a body; false: no generator, or nothing in the text */
-static bool build_look(const char *text, CharacterParts *p)
+/* *seed and *femininity (optional) get what the voice is rolled from */
+static bool build_look(const char *text, CharacterParts *p, uint32_t *seed, float *femininity)
 {
 #ifdef VIEWER_CHARGEN
     CharacterDesc d;
     if (!text || !text[0] || !chargen_desc_read(text, &d)) return false;
     chargen_parts(&d, p);
+    if (seed) *seed = d.seed;
+    if (femininity) *femininity = d.femininity;
     return true;
 #else
-    (void)text;
-    (void)p;
+    (void)text, (void)p, (void)seed, (void)femininity;
     return false;
 #endif
 }
@@ -380,8 +394,14 @@ static void setup_people(const char *spec, const char *looks)
                 if (V.hasBody[k]) b = k;
         char *lookText = nth_line(looks, i);
         CharacterParts made;
-        bool built = build_look(lookText, &made);
+        /* a saved body's voice: from the name, as feminine as the pronoun says */
+        const EmoteActorDef *a = &V.cast.actors[i];
+        uint32_t seed = 2166136261u;
+        for (const char *n = a->name; *n; n++) seed = (seed ^ (unsigned char)*n) * 16777619u;
+        float fem = a->gender == EMOTE_SHE ? 0.85f : a->gender == EMOTE_HE ? 0.15f : 0.5f;
+        bool built = build_look(lookText, &made, &seed, &fem);
         free(lookText);
+        bubbles_set_voice(&V.bubbles, i, seed, fem);
         if (built) {
             character_init_parts(&V.chars[i], &made, pos, yaw);
             character_parts_free(&made);
@@ -435,6 +455,7 @@ static void viewer_init(void)
         if (!V.hasBody[b]) TraceLog(LOG_ERROR, "viewer: can't load data/characters/%s.chr", BODIES[b]);
     }
     V.stage = malloc(sizeof *V.stage);
+    bubbles_init(&V.bubbles);
     setup_people(DEFAULT_SETUP, NULL);
 
     prop_meshes_load(&V.meshes);
@@ -453,8 +474,61 @@ static void viewer_init(void)
     V.camPitch = 0.38f;
     V.camDist = 8.6f;
     V.camTarget = (Vector3){ 0.5f, 0.75f, 0.1f };
-    bubbles_init(&V.bubbles);
     V.example = -1;
+}
+
+/* ------------------------------------------------------------------ voices */
+
+#ifdef __EMSCRIPTEN__
+/* the page plays them: Module.bonneteerVoice(slot, samples or null, rate, volume), slot -1 all */
+EM_JS(void, page_voice, (int slot, const float *samples, int count, int rate, float volume), {
+    if (typeof Module.bonneteerVoice !== "function") return;
+    const s = samples && count > 0 ? HEAPF32.slice(samples >> 2, (samples >> 2) + count) : null;
+    Module.bonneteerVoice(slot, s, rate, volume);
+});
+
+static void play_voice(void *user, int slot, const float *samples, int count, int rate, float volume)
+{
+    (void)user;
+    page_voice(slot, samples, count, rate, volume);
+}
+#else
+static void stop_voice(int slot)
+{
+    if (slot < 0 || slot >= BUBBLES_SLOTS || !V.hasSound[slot]) return;
+    StopSound(V.sounds[slot]);
+    UnloadSound(V.sounds[slot]);
+    V.hasSound[slot] = false;
+}
+
+static void play_voice(void *user, int slot, const float *samples, int count, int rate, float volume)
+{
+    (void)user;
+    if (slot < 0) {
+        for (int i = 0; i < BUBBLES_SLOTS; i++) stop_voice(i);
+        return;
+    }
+    if (slot >= BUBBLES_SLOTS) return;
+    stop_voice(slot);
+    if (!samples || count <= 0 || !IsAudioDeviceReady()) return;
+    short *pcm = malloc(sizeof(short) * (size_t)count);
+    if (!pcm) return;
+    for (int i = 0; i < count; i++) pcm[i] = (short)(Clamp(samples[i], -1.0f, 1.0f) * 32000.0f);
+    Wave w = { (unsigned int)count, (unsigned int)rate, 16, 1, pcm };
+    V.sounds[slot] = LoadSoundFromWave(w);
+    free(pcm);
+    V.hasSound[slot] = V.sounds[slot].frameCount > 0;
+    if (V.hasSound[slot]) {
+        SetSoundVolume(V.sounds[slot], volume);
+        PlaySound(V.sounds[slot]);
+    }
+}
+#endif
+
+static void set_voices(bool on)
+{
+    V.voices = on;
+    bubbles_set_sound(&V.bubbles, on ? play_voice : NULL, NULL);
 }
 
 /* ------------------------------------------------------------------ the API (the web page calls these) */
@@ -484,7 +558,7 @@ VIEWER_API void viewer_preview(const char *text)
         V.hasPreview = false;
     }
     CharacterParts p;
-    if (!text || !text[0] || !build_look(text, &p)) {
+    if (!text || !text[0] || !build_look(text, &p, NULL, NULL)) {
         if (V.preview) {
             V.preview = false;
             V.camYaw = V.keepYaw, V.camPitch = V.keepPitch, V.camDist = V.keepDist, V.camTarget = V.keepTarget;
@@ -597,7 +671,17 @@ VIEWER_API const char *viewer_chargen_describe(const char *text, const char *who
 /* Plays a message, as said by `speaker`: a name set up in the room, or anything else (say
  * "narrator") for a narrator; "" keeps the last. The messages before it are remembered (who "she"
  * is, what's being carried) until the next viewer_setup or viewer_reset. */
+VIEWER_API void viewer_play_as(const char *text, const char *speaker, int flags);
+
 VIEWER_API void viewer_play(const char *text, const char *speaker)
+{
+    viewer_play_as(text, speaker, speaker_index(speaker) < 0 ? VIEWER_TELL : 0);
+}
+
+/* The same, with VIEWER_* flags: VIEWER_TELL has the narrator tell the descriptions too (a
+ * narrator's message always does), VIEWER_INSTANT plays it to the end at once, unseen and unsaid
+ * (catching the room up with a conversation: where everyone is, what they hold, who "she" is). */
+VIEWER_API void viewer_play_as(const char *text, const char *speaker, int flags)
 {
     V.speaker = speaker_index(speaker);
     V.cast.speaker = V.speaker;
@@ -607,8 +691,34 @@ VIEWER_API void viewer_play(const char *text, const char *speaker)
     emote_parse_in(V.text, &V.cast, &V.ctx, &V.script);
     emote_stage_hush(V.stage);
     bubbles_hurry(&V.bubbles);
-    if (V.speaker < 0) emote_stage_play_told(V.stage, &V.script, V.text);
+    if (flags & VIEWER_INSTANT) {
+        emote_stage_play(V.stage, &V.script);
+        emote_stage_hush(V.stage);   /* nobody says anything: just where everything ends up */
+        /* the bones only: nobody sees the steps, so the meshes aren't skinned until the next frame */
+        bool skin[MAX_PEOPLE];
+        for (int i = 0; i < V.people; i++) skin[i] = !V.chars[i].noSkin, V.chars[i].noSkin = true;
+        float t = 0.0f;
+        while (t < 90.0f && emote_stage_busy(V.stage)) emote_stage_update(V.stage, 0.1f), t += 0.1f;
+        /* the last group has started, not finished: time for what it does (a sip, then the mug down) */
+        for (float settle = 0.0f; settle < 5.0f; settle += 0.1f) emote_stage_update(V.stage, 0.1f);
+        for (int i = 0; i < V.people; i++) V.chars[i].noSkin = !skin[i];
+        bubbles_clear(&V.bubbles);
+        return;
+    }
+    if (V.speaker < 0 || (flags & VIEWER_TELL)) emote_stage_play_told(V.stage, &V.script, V.text);
     else emote_stage_play_text(V.stage, &V.script, V.text);
+}
+
+/* Settings: "labels" 0 hides the name over each head (and, natively, what they're doing);
+ * "voices" 0 makes everyone silent (the words come at a reading pace); "volume" and
+ * "narrator_volume" 0..1. Unknown names are ignored. */
+VIEWER_API void viewer_option(const char *name, float value)
+{
+    if (!name) return;
+    if (!strcmp(name, "labels")) V.noLabels = value == 0.0f;
+    else if (!strcmp(name, "voices")) set_voices(value != 0.0f);
+    else if (!strcmp(name, "volume")) V.bubbles.volume = Clamp(value, 0.0f, 1.0f);
+    else if (!strcmp(name, "narrator_volume")) V.bubbles.narratorVolume = Clamp(value, 0.0f, 1.0f);
 }
 
 /* The page's canvas is this many pixels: the picture and its outline buffers follow. (raylib's own
@@ -794,6 +904,10 @@ static void draw_labels(Camera3D cam)
         bool vis;
         Vector2 sp = head_point(i, cam, &vis);
         if (!vis) continue;
+        if (V.noLabels) {   /* a bubble sits over the head */
+            if (i < BUBBLES_MAX) anchor[i] = sp, shown[i] = true;
+            continue;
+        }
         const char *name = V.cast.actors[i].name;
         char what[256];
         what[0] = 0;
@@ -877,6 +991,7 @@ int main(int argc, char **argv)
                *preview = NULL;
     int nplay = 0;
     float shotAfter = 3.0f, record = 0.0f, fps = 15.0f;
+    bool mute = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--play") && i + 1 < argc && nplay < 8) play[nplay++] = argv[++i];
         else if (!strcmp(argv[i], "--as") && i + 1 < argc) speaker[nplay > 0 ? nplay - 1 : 0] = argv[++i];
@@ -888,6 +1003,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) shot = argv[++i];
         else if (!strcmp(argv[i], "--after") && i + 1 < argc) shotAfter = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--camera") && i + 1 < argc) camArg = argv[++i];
+        else if (!strcmp(argv[i], "--mute")) mute = true;
     }
 #ifdef __EMSCRIPTEN__
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);   /* the page sizes it: viewer_resize() */
@@ -899,6 +1015,14 @@ int main(int argc, char **argv)
     SetExitKey(KEY_NULL);
     viewer_init();
     V.noHud = shot != NULL || record > 0.0f;
+#ifdef __EMSCRIPTEN__
+    set_voices(true);   /* the page plays them, if it wants to */
+#else
+    if (!V.noHud && !mute) {
+        InitAudioDevice();
+        set_voices(IsAudioDeviceReady());
+    }
+#endif
     if (record > 0.0f) V.fixedDt = 1.0f / fps;
     if (setup || looks) {
         /* --looks: '|' between people on the command line */
@@ -927,6 +1051,7 @@ int main(int argc, char **argv)
     float idle = 0.0f;
     if (nplay > 0) viewer_play(play[next], speaker[next] ? speaker[next] : "Mira"), next++;
 #ifdef __EMSCRIPTEN__
+    (void)mute;
     (void)shot;
     (void)shotAfter;
     (void)record;
@@ -964,6 +1089,10 @@ int main(int argc, char **argv)
         if (V.hasBody[b]) character_parts_free(&V.bodies[b]);
     prop_meshes_unload(&V.meshes);
     free(V.stage);
+    if (V.voices) {
+        bubbles_set_sound(&V.bubbles, NULL, NULL);
+        CloseAudioDevice();
+    }
     CloseWindow();
 #endif
     return 0;
