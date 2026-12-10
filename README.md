@@ -2,7 +2,7 @@
 
 **Improve your LLM roleplay by having prose be automatically translated into character animations as you converse, with no second model call.** Bonneteer is a behaviour interpreter system inspired by Chomsky's recursive grammar approach. A puppeteer works strings, but bonneteer works bones! :D
 
-> Try the **[web demo](web/)** (type a line and watch three people act it out), **[build it yourself](docs/USAGE.md)**, or use the **[example SillyTavern plug-in](https://github.com/forbone/bonneteer-sillytavern).**
+> Try the **[web demo](https://forbone.github.io/bonneteer/)** (type a line and watch three people act it out), **[build it yourself](docs/USAGE.md)**, or use the **[example SillyTavern plug-in](https://github.com/forbone/bonneteer-sillytavern).**
 
 ![Three people in a stone room acting out three messages: William leans on the wall with his arms crossed and nods; Mira picks up a mug from the table and hands it to you; then she sits on the bench and crosses her legs](docs/img/stage.gif)
 
