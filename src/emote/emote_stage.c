@@ -71,6 +71,12 @@ static float frand(EmoteStage *s)
     s->rng = s->rng * 1664525u + 1013904223u;
     return (float)(s->rng >> 8) / 16777216.0f;
 }
+#define ACT_RNG_START 0x2545f491u
+static float act_rand(EmoteStage *s)
+{
+    s->actRng = s->actRng * 1664525u + 1013904223u;
+    return (float)(s->actRng >> 8) / 16777216.0f;
+}
 static float act_I(const StageAct *x) { return x->cmd.intensity > 0.0f ? clampf(x->cmd.intensity, 0.3f, 2.0f) : 1.0f; }
 static float act_sp(const StageAct *x) { return x->cmd.speed > 0.0f ? clampf(x->cmd.speed, 0.3f, 2.5f) : 1.0f; }
 static int act_count(const StageAct *x, int def) { return x->cmd.count > 0 ? (x->cmd.count > 12 ? 12 : x->cmd.count) : def; }
@@ -587,7 +593,7 @@ static StageAct *act_new(EmoteStage *s)
     x->fadeOut = 0.4f;
     x->serial = ++s->serial;
     x->play = s->playId;
-    x->seed = frand(s);
+    x->seed = act_rand(s);
     return x;
 }
 
@@ -5231,6 +5237,7 @@ void emote_stage_init(EmoteStage *s, const EmoteCast *cast)
     s->lineActor = s->lineCovers = -1;
     s->loopCap = 20.0f;
     s->rng = 0x9e3779b9u;
+    s->actRng = ACT_RNG_START;
 }
 
 void emote_stage_set_voice(EmoteStage *s, EmoteSayFn say, void *user)
@@ -5457,7 +5464,11 @@ static void reset_stage(EmoteStage *s, bool home)
     s->focus = -1;
 }
 
-void emote_stage_reset(EmoteStage *s) { reset_stage(s, true); }
+void emote_stage_reset(EmoteStage *s)
+{
+    reset_stage(s, true);
+    s->actRng = ACT_RNG_START;   /* the same messages from here make the same choices */
+}
 void emote_stage_reset_poses(EmoteStage *s) { reset_stage(s, false); }
 
 void emote_stage_set_focus(EmoteStage *s, int castActor) { s->focus = stage_of(s, castActor); }

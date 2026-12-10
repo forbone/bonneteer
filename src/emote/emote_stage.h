@@ -277,7 +277,10 @@ typedef struct EmoteStage {
     float time;
     float loopCap;               /* seconds a looping action runs before it settles (20) */
     bool bindPose;
-    unsigned rng;
+    unsigned rng;        /* idle fidgets: how far it's got depends on time */
+    unsigned actRng;     /* each command's own choices (which side, which way): only starting one
+                          * moves it on, so the same messages make the same choices however long
+                          * they took, and emote_stage_reset starts it again */
     int playId, serial;
     bool wallHint;               /* the next lean against a wall uses this wall point (pushed against it) */
     Vector3 wallHintPt, wallHintN;
