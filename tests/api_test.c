@@ -8,6 +8,7 @@
 #include "emote/emote_vocab.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int g_fails, g_checks;
@@ -116,6 +117,7 @@ int main(void)
         CHECK(emote_vocab_messages()[0] == 0);
         emote_parse("*Mira moonwalks.*", &cast, &s);
         CHECK(has_cmd(&s, &cast, "Mira move"));
+        free(base);   /* the vocabulary keeps its own copy of what it needs */
     }
 
     printf("%s: %d of %d checks failed\n", g_fails ? "FAILED" : "ok", g_fails, g_checks);
