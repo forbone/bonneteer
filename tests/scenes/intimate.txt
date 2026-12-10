@@ -1,0 +1,45 @@
+# Close staging, written plainly: straddling a lap, kneeling in front of someone, someone close
+# behind. Bodies are nearest here, so wrong places and gaps show most.
+# In the room: a bed, a bench and a table
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Lira (female, she/her), dancer
+#   Cassian (male, he/him), noble
+
+YOU:
+I sit on the edge of the bed.
+? You sitting (bed)
+
+NARRATOR:
+*Lira sits down beside you, then shifts to straddle your lap, her hands on your shoulders.*
+? Lira astride someone
+? Lira near You 0.5
+? You sitting (bed)
+
+NARRATOR:
+*She leans in and kisses you, slow and unhurried, her fingers sliding into your hair.*
+? + Lira kiss t=You
+? + Lira t=You.hair
+? Lira astride someone
+
+NARRATOR:
+*Lira climbs off your lap and kneels on the floor in front of you, her hands resting on your knees.*
+? Lira kneeling
+? Lira near You 0.7
+? You sitting (bed)
+
+YOU:
+I stand up and lead her to the table, and she bends over it.
+? Lira leaning on it (table)
+? You near Lira 0.9
+
+NARRATOR:
+*Cassian steps up behind Lira, his hands settling on her hips.* "Allow me."
+? Cassian near Lira 0.7
+? + Cassian t=Lira.hip
+
+NARRATOR:
+*Lira looks back over her shoulder at him and laughs, but doesn't move away.*
+? Lira leaning on it (table)
+? Cassian near Lira 0.7
+? - Lira move

@@ -1,0 +1,5098 @@
+/* emote_parse.c - the grammar: roleplay actions in, EmoteCmds out.
+ *
+ * For each run of action text:
+ *   1. tokens   lower-cased words and punctuation; "doesn't" -> does + a negation mark,
+ *               "William's" -> william + 's, and multi-word phrases joined ("in front of" -> in_front_of)
+ *   2. names    actor and prop names and aliases are found and marked
+ *   3. chunks   noun phrases ("her left hand", "the edge of the table", "William's shoulder") become
+ *               one chunk each, with what they refer to; everything else stays a word
+ *   4. clauses  split at punctuation and at and / then / as / while / before...; each gets a subject:
+ *               named, a pronoun resolved against who was mentioned last, or carried over
+ *   5. matching every lexicon pattern is tried against each clause; the best scoring match becomes
+ *               commands, then what's left of the clause is tried again
+ *   6. rules    "gives him a nod", "with a smile", hands on your own hips -> arms akimbo, shaking
+ *               someone's hand -> a handshake; cues (slowly, twice, keeps...) and negation
+ */
+#include "emote/emote.h"
+#include "emote/emote_lexicon.h"
+#include "emote/emote_vocab.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define WLEN      40
+#define MAX_TOK   512
+#define MAX_CHUNK 512
+#define MAX_EL    16
+#define MAX_GAP   3
+#define MAX_SUBJ  4
+#define MAX_ENT   256
+#define MAX_LEM   10
+#define MAX_CLAUSE_PER_SENT 48
+
+/* ------------------------------------------------------------------ small helpers */
+
+static bool in_list(const char *w, const char *const *list)
+{
+    for (int i = 0; list[i]; i++)
+        if (strcmp(w, list[i]) == 0) return true;
+    return false;
+}
+
+static bool ends_with(const char *w, const char *suf)
+{
+    size_t a = strlen(w), b = strlen(suf);
+    return a >= b && strcmp(w + a - b, suf) == 0;
+}
+
+static void lower_copy(char *d, int size, const char *s, int n)
+{
+    int k = 0;
+    for (int i = 0; i < n && k < size - 1; i++) d[k++] = (char)tolower((unsigned char)s[i]);
+    d[k] = 0;
+}
+
+/* Candidate base forms of a word: itself, irregulars, and the usual suffixes stripped. Over-generates
+ * on purpose; a candidate only matters if some table has it. */
+typedef struct Lemmas { int n; char w[MAX_LEM][WLEN]; } Lemmas;
+
+static void lem_add(Lemmas *l, const char *s, int len, const char *suffix)
+{
+    char b[WLEN];
+    int sl = suffix ? (int)strlen(suffix) : 0;
+    if (len <= 0 || len + sl >= WLEN || l->n >= MAX_LEM) return;
+    memcpy(b, s, (size_t)len);
+    if (sl) memcpy(b + len, suffix, (size_t)sl);
+    b[len + sl] = 0;
+    for (int i = 0; i < l->n; i++)
+        if (strcmp(l->w[i], b) == 0) return;
+    strcpy(l->w[l->n++], b);
+}
+
+static void lemmas(const char *w, Lemmas *l)
+{
+    int L = (int)strlen(w);
+    l->n = 0;
+    lem_add(l, w, L, NULL);
+    for (int i = 0; LEX_IRREGULAR[i][0]; i++)
+        if (strcmp(w, LEX_IRREGULAR[i][0]) == 0) lem_add(l, LEX_IRREGULAR[i][1], (int)strlen(LEX_IRREGULAR[i][1]), NULL);
+    if (L > 3 && ends_with(w, "ies")) lem_add(l, w, L - 3, "y");
+    if (L > 3 && ends_with(w, "ied")) lem_add(l, w, L - 3, "y");
+    if (L > 3 && ends_with(w, "es")) lem_add(l, w, L - 2, NULL);
+    if (L > 2 && w[L - 1] == 's' && w[L - 2] != 's') lem_add(l, w, L - 1, NULL);
+    if (L > 3 && ends_with(w, "ed")) {
+        lem_add(l, w, L - 2, NULL);
+        lem_add(l, w, L - 1, NULL);
+        if (L > 4 && w[L - 3] == w[L - 4]) lem_add(l, w, L - 3, NULL);
+    }
+    if (L > 4 && ends_with(w, "ing")) {
+        lem_add(l, w, L - 3, NULL);
+        lem_add(l, w, L - 3, "e");
+        if (L > 5 && w[L - 4] == w[L - 5]) lem_add(l, w, L - 4, NULL);
+        if (ends_with(w, "ying")) lem_add(l, w, L - 4, "ie");
+    }
+}
+
+static bool lem_has(const Lemmas *l, const char *base)
+{
+    for (int i = 0; i < l->n; i++)
+        if (strcmp(l->w[i], base) == 0) return true;
+    return false;
+}
+
+/* sorted string sets */
+typedef struct StrSet { int n, cap; const char **s; } StrSet;
+
+static int cmp_str(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+
+static void set_add(StrSet *s, const char *w)
+{
+    if (s->n == s->cap) {
+        s->cap = s->cap ? s->cap * 2 : 256;
+        s->s = realloc(s->s, (size_t)s->cap * sizeof *s->s);
+    }
+    s->s[s->n++] = w;
+}
+
+static void set_finish(StrSet *s)
+{
+    if (!s->n) return;
+    qsort(s->s, (size_t)s->n, sizeof *s->s, cmp_str);
+    int k = 0;
+    for (int i = 0; i < s->n; i++)
+        if (k == 0 || strcmp(s->s[k - 1], s->s[i]) != 0) s->s[k++] = s->s[i];
+    s->n = k;
+}
+
+static bool set_has(const StrSet *s, const char *w)
+{
+    return s->n && bsearch(&w, s->s, (size_t)s->n, sizeof *s->s, cmp_str) != NULL;
+}
+
+static bool set_has_lem(const StrSet *s, const Lemmas *l)
+{
+    for (int i = 0; i < l->n; i++)
+        if (set_has(s, l->w[i])) return true;
+    return false;
+}
+
+/* ------------------------------------------------------------------ word classes */
+
+static const char *const DETS[] = {
+    "the", "a", "an", "this", "that", "these", "those", "some", "another", "one", "two", "three", "few",
+    "several", "both", "each", "every", "either", "any", NULL
+};
+
+static const char *const FUNC[] = {
+    "on", "upon", "onto", "in", "into", "at", "to", "toward", "towards", "against", "over", "across", "from",
+    "with", "by", "behind", "beside", "besides", "through", "around", "round", "about", "under", "beneath",
+    "below", "above", "along", "alongside", "up", "down", "off", "out", "away", "and", "or", "nor",
+    "but", "then", "as", "while", "whilst", "before", "after", "of", "for", "like", "near", "past", "between",
+    "among", "within", "without", "is", "are", "was", "were", "be", "been", "being", "am", "has", "have",
+    "had", "does", "do", "did", "can", "could", "will", "would", "should", "may", "might", "must", "not",
+    "very", "so", "too", "just", "still", "again", "also", "even", "if", "than", "which", "who", "whom",
+    "whose", "where", "when", "until", "till", "though", "although", "because", "since", "once", "only",
+    "almost", "nearly", "now", "yet", "next_to", "in_front_of", "close_to", "away_from", "up_to", "over_to",
+    "on_top_of", "out_of", "ahead_of", "across_from", "in_the_direction_of", "over_at", "down_at", "up_at",
+    "back_at", "across_at", "round_at", "around_at", "out_at", "sideways_at", "across_to", "atop", "toward",
+    "beyond", "inside", "outside", "opposite", "aside", "amid", "amongst", "throughout", NULL
+};
+
+static const char *const SPLIT_PAR[] = {
+    "and", "or", "nor", "as", "while", "whilst", "when", "but", "yet", "so", "though", "although", "because",
+    "whereupon", NULL
+};
+static const char *const SPLIT_SEQ[] = { "then", "before", "after", "until", "till", "afterward", "afterwards", NULL };
+
+/* how a body part is held, in a phrase without a verb ("arms loose", "wings half-spread") */
+static const char *const HELD_WORDS[] = { "loose", "spread", "half-spread", "outstretched", "wide", "limp", "slack", "folded", "crossed", "tucked", "raised", "lifted", NULL };
+/* where a part of someone is put about themselves: "arms braced behind him", "at his sides" */
+static const char *const BESIDE_WORDS[] = { "behind", "beside", "at", "by", "before", "below", "above", "under", "underneath", "beneath", NULL };
+static const char *const DEFINITE[] = { "the", "that", "this", "those", "these", NULL };
+static const char *const BE[] = { "is", "are", "was", "were", "am", NULL };
+static const char *const DEGREE[] = {
+    "so", "very", "too", "quite", "still", "almost", "nearly", "all", "just", "completely", "perfectly", "entirely",
+    "suddenly", "now", "not", "never", "always", "rather", "a_little", "a_bit", NULL
+};
+static const char *const STILL_WORDS[] = {
+    "still", "motionless", "frozen", "silent", "quiet", "rigid", "stiff", "unmoving", "immobile", "stock_still",
+    "stockstill", "statue", NULL
+};
+
+/* A clause that opens with one of these and matches nothing is a comment on the one before ("more
+ * to herself than to you", "not to his face", "there's a dry edge to it"), not an unknown action. */
+static const char *const ASIDE_LEADS[] = {
+    "more", "less", "rather", "than", "not", "even", "there", "here", "half", "only", "almost", "nearly",
+    "like", "if", "though", "too", "quite", "barely", "hardly", "no", "nothing", "something", "somehow", "right",
+    "just", "somewhere", "close", NULL
+};
+
+static const char *const DIR_NOUNS[] = {
+    "ceiling", "sky", "heavens", "floorboards", "flagstones", "distance", "shadows", "horizon", NULL
+};
+
+static const char *const WEAPONS[] = {
+    "hilt", "sword", "blade", "weapon", "dagger", "knife", "pommel", "axe", "mace", "scabbard", "sheath",
+    "rapier", "saber", "sabre", "longsword", "staff", "wand", "club", "hammer", "spear", "crossbow", NULL
+};
+
+static const char *const LOOK_PREPS[] = {
+    "at", "to", "toward", "towards", "in_the_direction_of", "over_at", "across_at", "up_at", "down_at", "back_at", NULL
+};
+
+enum { PG_NONE, PG_I, PG_YOU, PG_HE, PG_SHE, PG_THEY, PG_IT, PG_WE };
+enum { PC_NONE, PC_SUBJ, PC_OBJ, PC_POSS, PC_REFL, PC_SUBJOBJ };
+
+typedef struct Pron { const char *w; int pg, pc; } Pron;
+static const Pron PRONOUNS[] = {
+    { "i", PG_I, PC_SUBJ }, { "me", PG_I, PC_OBJ }, { "my", PG_I, PC_POSS }, { "myself", PG_I, PC_REFL },
+    { "you", PG_YOU, PC_SUBJOBJ }, { "your", PG_YOU, PC_POSS }, { "yourself", PG_YOU, PC_REFL },
+    { "yourselves", PG_YOU, PC_REFL },
+    { "he", PG_HE, PC_SUBJ }, { "him", PG_HE, PC_OBJ }, { "his", PG_HE, PC_POSS }, { "himself", PG_HE, PC_REFL },
+    { "she", PG_SHE, PC_SUBJ }, { "her", PG_SHE, PC_POSS }, { "herself", PG_SHE, PC_REFL },
+    { "they", PG_THEY, PC_SUBJ }, { "them", PG_THEY, PC_OBJ }, { "their", PG_THEY, PC_POSS },
+    { "themselves", PG_THEY, PC_REFL }, { "themself", PG_THEY, PC_REFL },
+    { "it", PG_IT, PC_SUBJOBJ }, { "its", PG_IT, PC_POSS }, { "itself", PG_IT, PC_REFL },
+    { "we", PG_WE, PC_SUBJ }, { "us", PG_WE, PC_OBJ }, { "our", PG_WE, PC_POSS }, { "ourselves", PG_WE, PC_REFL },
+    /* "her eyes find his", "covers his hand with hers": the person's (hand, eyes...) */
+    { "hers", PG_SHE, PC_OBJ }, { "theirs", PG_THEY, PC_OBJ }, { "yours", PG_YOU, PC_OBJ }, { "mine", PG_I, PC_OBJ },
+    { "ours", PG_WE, PC_OBJ },
+    { NULL, 0, 0 }
+};
+
+static const Pron *pronoun(const char *w)
+{
+    for (int i = 0; PRONOUNS[i].w; i++)
+        if (strcmp(w, PRONOUNS[i].w) == 0) return &PRONOUNS[i];
+    return NULL;
+}
+
+static const LexWord *word_in(const LexWord *t, const Lemmas *l)
+{
+    for (int i = 0; t[i].w; i++)
+        if (lem_has(l, t[i].w)) return &t[i];
+    return NULL;
+}
+
+static const LexWord *word_exact(const LexWord *t, const char *w)
+{
+    for (int i = 0; t[i].w; i++)
+        if (strcmp(t[i].w, w) == 0) return &t[i];
+    return NULL;
+}
+
+static int axis_of(const char *w)
+{
+    if (!strcmp(w, "back_and_forth") || !strcmp(w, "forward") || !strcmp(w, "forwards") || !strcmp(w, "backward") ||
+        !strcmp(w, "backwards"))
+        return EX_FWD_BACK;
+    if (!strcmp(w, "up_and_down") || !strcmp(w, "vertically")) return EX_UP_DOWN;
+    if (!strcmp(w, "side_to_side") || !strcmp(w, "sideways") || !strcmp(w, "horizontally")) return EX_SIDE;
+    return EX_NONE;
+}
+
+static int rel_of(const char *w)
+{
+    static const char *const nextTo[] = { "beside", "next_to", "by", "alongside", "near", "close_to", "to_stand_beside",
+                                          "to_stand_next_to", "to_stand_by", "to_stand_near", NULL };
+    static const char *const front[] = { "in_front_of", "before", "opposite", "across_from", "ahead_of", "to_face", NULL };
+    if (!strcmp(w, "behind")) return EREL_BEHIND;
+    if (in_list(w, nextTo)) return EREL_NEXT_TO;
+    if (in_list(w, front)) return EREL_FRONT;
+    if (!strcmp(w, "away_from") || !strcmp(w, "out_of_reach_of")) return EREL_AWAY;
+    if (!strcmp(w, "between")) return EREL_BETWEEN;
+    if (!strcmp(w, "past")) return EREL_PAST;
+    if (!strcmp(w, "around") || !strcmp(w, "round")) return EREL_AROUND;
+    return EREL_NONE;
+}
+
+/* ------------------------------------------------------------------ compiled patterns */
+
+typedef struct PEl {
+    char kind;          /* 'w' words, 'n' noun, 's' slot */
+    char slot;          /* T A P O E D X H Q */
+    bool opt;
+    int nalt;
+    const char **alt;
+} PEl;
+
+typedef struct PPat { int n; PEl el[MAX_EL]; char *buf; } PPat;
+
+typedef struct Join { int n; char w[8][WLEN]; const char *to; } Join;
+
+static PPat *g_pats;
+static StrSet g_verbs;    /* literal pattern words (mostly verbs and particles), light and speech verbs */
+static StrSet g_nouns;    /* #nouns in the patterns */
+static StrSet g_speech;
+static StrSet g_voice;    /* LEX_VOICE_WORDS */
+static StrSet g_stay;     /* LEX_STAY_VERBS */
+static StrSet g_stillNeg; /* LEX_STILL_NEG */
+static Join *g_joins;
+static int g_njoin;
+static bool g_ready;
+static int g_readyGen;    /* the vocabulary generation the patterns were compiled from */
+static int g_npats;
+
+static void compile_pattern(int i)
+{
+    PPat *p = &g_pats[i];
+    char *buf = malloc(strlen(LEX_PATTERNS[i].spec) + 1);   /* lives until the vocabulary changes */
+    strcpy(buf, LEX_PATTERNS[i].spec);
+    p->buf = buf;
+    char *s = buf;
+    while (*s && p->n < MAX_EL) {
+        while (*s == ' ') s++;
+        if (!*s) break;
+        char *e = s;
+        while (*e && *e != ' ') e++;
+        bool more = *e != 0;
+        *e = 0;
+        PEl *el = &p->el[p->n++];
+        if (*s == '?') { el->opt = true; s++; }
+        if (*s == '@') {
+            el->kind = 's';
+            el->slot = s[1];
+        } else {
+            el->kind = 'w';
+            if (*s == '#') { el->kind = 'n'; s++; }
+            int n = 1;
+            for (char *q = s; *q; q++) n += *q == '|';
+            el->alt = malloc((size_t)n * sizeof *el->alt);
+            char *q = s;
+            for (;;) {
+                char *bar = strchr(q, '|');
+                if (bar) *bar = 0;
+                el->alt[el->nalt++] = q;
+                set_add(el->kind == 'w' ? &g_verbs : &g_nouns, q);
+                if (!bar) break;
+                q = bar + 1;
+            }
+        }
+        s = more ? e + 1 : e;
+    }
+}
+
+static void lex_free_patterns(void)
+{
+    for (int i = 0; i < g_npats; i++) {
+        for (int e = 0; e < g_pats[i].n; e++) free(g_pats[i].el[e].alt);
+        free(g_pats[i].buf);
+    }
+    free(g_pats);
+    g_pats = NULL;
+    g_npats = 0;
+    g_verbs.n = g_nouns.n = g_speech.n = g_voice.n = g_stay.n = g_stillNeg.n = 0;
+}
+
+static void lex_init(void)
+{
+    emote_vocab_ensure();
+    if (g_ready && g_readyGen == emote_vocab_generation()) return;
+    lex_free_patterns();
+    g_readyGen = emote_vocab_generation();
+    g_npats = LEX_PATTERN_COUNT;
+    g_pats = calloc((size_t)(LEX_PATTERN_COUNT ? LEX_PATTERN_COUNT : 1), sizeof *g_pats);
+    for (int i = 0; i < LEX_PATTERN_COUNT; i++) compile_pattern(i);
+    for (int i = 0; LEX_LIGHT_VERBS[i]; i++) set_add(&g_verbs, LEX_LIGHT_VERBS[i]);
+    for (int i = 0; LEX_SPEECH_VERBS[i]; i++) {
+        set_add(&g_verbs, LEX_SPEECH_VERBS[i]);
+        set_add(&g_speech, LEX_SPEECH_VERBS[i]);
+    }
+    for (int i = 0; LEX_VOICE_WORDS[i]; i++) set_add(&g_voice, LEX_VOICE_WORDS[i]);
+    for (int i = 0; LEX_STAY_VERBS[i]; i++) set_add(&g_stay, LEX_STAY_VERBS[i]);
+    for (int i = 0; LEX_STILL_NEG[i]; i++) set_add(&g_stillNeg, LEX_STILL_NEG[i]);
+    set_finish(&g_verbs);
+    set_finish(&g_nouns);
+    set_finish(&g_speech);
+    set_finish(&g_voice);
+    set_finish(&g_stay);
+    set_finish(&g_stillNeg);
+
+    if (g_joins) { g_ready = true; return; }   /* the joins don't change */
+    for (g_njoin = 0; LEX_JOINS[g_njoin][0]; g_njoin++) {}
+    g_joins = calloc((size_t)g_njoin, sizeof *g_joins);
+    for (int i = 0; i < g_njoin; i++) {
+        Join *j = &g_joins[i];
+        j->to = LEX_JOINS[i][1];
+        const char *s = LEX_JOINS[i][0];
+        while (*s && j->n < 8) {
+            while (*s == ' ') s++;
+            const char *e = s;
+            while (*e && *e != ' ') e++;
+            if (e > s) lower_copy(j->w[j->n++], WLEN, s, (int)(e - s));
+            s = e;
+        }
+    }
+    g_ready = true;
+}
+
+int emote_pattern_count(void) { lex_init(); return LEX_PATTERN_COUNT; }
+
+const char *emote_pattern_spec(int i)
+{
+    return i >= 0 && i < LEX_PATTERN_COUNT ? LEX_PATTERNS[i].spec : NULL;
+}
+
+const char *emote_pattern_source(int i, int *line)
+{
+    if (line) *line = i >= 0 && i < LEX_PATTERN_COUNT ? LEX_PATTERNS[i].line : 0;
+    return i >= 0 && i < LEX_PATTERN_COUNT ? LEX_PATTERNS[i].source : NULL;
+}
+
+/* ------------------------------------------------------------------ the cast */
+
+void emote_cast_init(EmoteCast *c)
+{
+    memset(c, 0, sizeof *c);
+    c->speaker = -1;
+    c->listener = -1;
+}
+
+int emote_cast_add_actor(EmoteCast *c, const char *name, const char *aliases, EmoteGender g, bool player)
+{
+    if (c->actorCount >= EMOTE_MAX_ACTORS) return -1;
+    EmoteActorDef *a = &c->actors[c->actorCount];
+    snprintf(a->name, sizeof a->name, "%s", name ? name : "");
+    snprintf(a->aliases, sizeof a->aliases, "%s", aliases ? aliases : "");
+    a->gender = g;
+    a->player = player;
+    return c->actorCount++;
+}
+
+int emote_cast_add_prop(EmoteCast *c, const char *name, const char *aliases, unsigned flags)
+{
+    if (c->propCount >= EMOTE_MAX_PROPS) return -1;
+    EmotePropDef *p = &c->props[c->propCount];
+    snprintf(p->name, sizeof p->name, "%s", name ? name : "");
+    snprintf(p->aliases, sizeof p->aliases, "%s", aliases ? aliases : "");
+    p->flags = flags;
+    return c->propCount++;
+}
+
+/* case-insensitive, '_' = ' ', ignoring a leading "the " */
+static bool name_eq(const char *a, const char *b)
+{
+    if (!strncmp(b, "the ", 4)) b += 4;
+    for (; *a && *b; a++, b++) {
+        int x = tolower((unsigned char)*a), y = tolower((unsigned char)*b);
+        if (x == '_') x = ' ';
+        if (y == '_') y = ' ';
+        if (x != y) return false;
+    }
+    return !*a && !*b;
+}
+
+static bool alias_list_has(const char *list, const char *name)
+{
+    char buf[EMOTE_ALIAS_LEN];
+    snprintf(buf, sizeof buf, "%s", list);
+    for (char *s = buf; *s;) {
+        char *e = strchr(s, ',');
+        if (e) *e = 0;
+        while (*s == ' ') s++;
+        char *t = s + strlen(s);
+        while (t > s && t[-1] == ' ') *--t = 0;
+        if (*s && name_eq(name, s)) return true;
+        if (!e) break;
+        s = e + 1;
+    }
+    return false;
+}
+
+int emote_cast_find_actor(const EmoteCast *c, const char *name)
+{
+    for (int i = 0; i < c->actorCount; i++)
+        if (name_eq(name, c->actors[i].name)) return i;
+    for (int i = 0; i < c->actorCount; i++)
+        if (alias_list_has(c->actors[i].aliases, name)) return i;
+    return -1;
+}
+
+int emote_cast_find_prop(const EmoteCast *c, const char *name)
+{
+    for (int i = 0; i < c->propCount; i++)
+        if (name_eq(name, c->props[i].name)) return i;
+    for (int i = 0; i < c->propCount; i++)
+        if (alias_list_has(c->props[i].aliases, name)) return i;
+    return -1;
+}
+
+/* ------------------------------------------------------------------ parser state */
+
+typedef struct Tok {
+    char w[WLEN];
+    int start, end;       /* bytes in the text */
+    char punct;           /* 0 = a word */
+    bool neg;             /* had n't */
+    bool poss;            /* the possessive 's */
+    bool be;              /* had 's / 're / 'm for is / are / am: "he's", "you're" */
+    bool modal;           /* had 'll: "she'll" */
+    bool cap;             /* started with a capital */
+    Lemmas lem;
+    int entEnd;           /* > 0: a name starts here and runs to entEnd */
+    char entKind;         /* 'a' actor, 'p' prop */
+    int entId;
+} Tok;
+
+enum { NK_NONE, NK_ACTOR, NK_PART, NK_PROP, NK_SURFACE, NK_ACTNOUN, NK_IT, NK_DIRNOUN, NK_GROUP, NK_OTHER };
+
+typedef struct Chunk {
+    char kind;            /* 'w' word, 'n' noun phrase, 'p' punctuation */
+    int t0, t1, head;
+    bool noun;            /* has a noun reading (always for 'n'; some words too: "hand", "shoulder") */
+    int nk;
+    int pg, pc;           /* a pronoun */
+    int person;           /* LEX_PERSONS index */
+    int actor;            /* who it is (NK_ACTOR) or whose (NK_PART, NK_ACTNOUN); -1 = unknown */
+    int owner;            /* an owner named outright ("William's") */
+    int ownerPerson;      /* ... or by a person noun ("the man's") */
+    int ownerPg;          /* ... or by a possessive pronoun ("her") */
+    EmotePart part;
+    EmoteSide side;
+    int partFlags;
+    int prop, surface, dir, actnoun;
+    bool plural, det, weapon, both;
+} Chunk;
+
+typedef struct Clause {
+    int c0, c1;
+    bool seq;                    /* began with then / before / after */
+    int sk[MAX_SUBJ], nsk;       /* chunks naming the subject */
+    char how;                    /* 0 none, 'a' named, 'p' owner of a body part, 'n' action noun first, 'x' not an actor */
+    int subj[MAX_SUBJ], nsubj;
+    int sw;                      /* the splitter word chunk it began after, -1 */
+    char cond;                   /* began after if ('i'), unless / even if ('u'), a request's "to" ('r') */
+    bool unreal;                 /* not happening now: told, not acted */
+} Clause;
+
+typedef struct Cues {
+    float intensity, speed, pauseLen;
+    float near;            /* CUE_NEAR: how close a move ends up (m), 0 = not said */
+    bool loop, once, hold, stop, pause;
+    int count;
+    int neg[8], nneg;
+} Cues;
+
+typedef struct Ent { char kind; int id; int n; char w[4][WLEN]; } Ent;
+
+typedef struct Ctx {
+    const char *text;
+    bool refOwnEff;          /* ref_of: an unowned hand is the doer's (leaning, sitting on it) */
+    const EmoteCast *cast;
+    EmoteScript *out;
+    Tok tok[MAX_TOK];
+    int ntok;
+    Chunk ch[MAX_CHUNK];
+    int nch;
+    Ent ent[MAX_ENT];
+    int nent;
+    /* who's who */
+    int me, you, deflt;
+    int recent[8], nrecent;     /* actors, most recently mentioned first */
+    /* the conversation so far (emote_parse_in): who the messages before this one were about */
+    int carried[8], ncarried;   /* mentioned, most recently first, as the last message left it */
+    int lastSubj;               /* the narrator's last subject in the message before (-1) */
+    int youNamedClause;         /* the clause the narrator last called the player by a name (-9) */
+    int lastGroin;              /* whose groin this message named last (-1) */
+    int partner[EMOTE_MAX_ACTORS];   /* whom each one last touched or was touched by, -1 */
+    bool inPos[EMOTE_MAX_ACTORS];    /* in a position with partner[] (a touch elsewhere doesn't pair them) */
+    bool firstPerson;           /* the speaker writes "I": their "he"/"she" is someone else */
+    bool youNamed;              /* the narrator has called the player something other than "you" */
+    int subj[MAX_SUBJ], nsubj;  /* the running subject */
+    int subjHist[4], nsubjHist; /* this message's earlier subjects, latest first */
+    int plural[MAX_SUBJ], nplural;
+    int addressee;
+    int lastProp;
+    int handOwner;              /* whose hands came up last: "one catches your shoulder, the other..." */
+    bool handSubj;              /* this clause's subject is a hand carried over ("...against your shoulder, slide down to grip") */
+    int lastPartActor;          /* the body part last named ("grabs your shoulders and moves it"), */
+    EmotePart lastPart;         /* when it came after any prop: "it" is that, not the prop */
+    EmoteSide lastPartSide;
+    int held[EMOTE_MAX_ACTORS];
+    EmoteRef sentTarget;        /* the last target in this sentence ("...and squeezes") */
+    EmoteRef touchTarget[EMOTE_MAX_ACTORS];   /* what each one's hand last touched, all message */
+    bool touchCarry;            /* this clause may touch it again ("His thumb brushes once") */
+    int clauseNo, partClause, ownPartClause;  /* when the parts below were named */
+    int ownPartActor;           /* someone's own pair of parts, last named ("closes her eyes"), */
+    EmotePart ownPart;          /* for "them" ("...then opens them") */
+    EmoteSide ownPartSide;
+    /* timing */
+    int group;
+    bool groupUsed;
+    float pending;
+    int clauseIdx;
+    int clauseCmd0;             /* first command of the clause being processed */
+    Cues pendingCues;
+    bool hasPendingCues;
+    /* quotes inside an action ("she stands, \"I'm done,\" and walks off"), said when the clauses
+     * get to them */
+    int nquote, quoteNext;
+    int quoteS[16], quoteE[16];
+} Ctx;
+
+/* ------------------------------------------------------------------ groups and records */
+
+static void boundary(Ctx *x)
+{
+    if (x->groupUsed) {
+        if (x->group < EMOTE_MAX_CLAUSES - 1) x->group++;
+        x->groupUsed = false;
+    }
+}
+
+static void open_group(Ctx *x)
+{
+    if (x->groupUsed) return;
+    x->out->delay[x->group] = x->pending;
+    x->pending = 0;
+    x->groupUsed = true;
+    x->out->groups = x->group + 1;
+}
+
+static int record_clause(Ctx *x, int start, int end, EmoteClauseStatus st, int actor)
+{
+    EmoteScript *o = x->out;
+    if (o->clauseCount >= EMOTE_MAX_CLAUSES || end <= start) return -1;
+    EmoteClause *c = &o->clauses[o->clauseCount];
+    c->start = start;
+    c->len = end - start;
+    c->status = st;
+    c->actor = actor;
+    c->pattern = -1;
+    c->group = x->group;
+    return o->clauseCount++;
+}
+
+float emote_speech_estimate(const char *text, int len)
+{
+    float t = 0.0f;
+    for (int i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)text[i];
+        if (c >= 0x80 && c < 0xC0) continue;           /* the rest of a UTF-8 letter */
+        if (isalnum(c) || c >= 0xC0) t += 0.055f;
+        else if (c == ',' || c == ';' || c == ':') t += 0.20f;
+        else if (c == '.' || c == '!' || c == '?') t += i + 1 < len ? 0.32f : 0.0f;
+        else t += 0.03f;
+    }
+    return t;
+}
+
+/* "Hello William!" - William is who the next wave is for */
+static void speech_names(Ctx *x, int s, int e)
+{
+    for (int i = s; i < e;) {
+        while (i < e && !isalnum((unsigned char)x->text[i])) i++;
+        int w0 = i;
+        while (i < e && (isalnum((unsigned char)x->text[i]) || x->text[i] == '-')) i++;
+        if (i == w0) break;
+        char w[WLEN];
+        lower_copy(w, WLEN, x->text + w0, i - w0);
+        for (int a = 0; a < x->cast->actorCount; a++) {
+            if (a == x->me) continue;
+            char nm[EMOTE_NAME_LEN];
+            lower_copy(nm, sizeof nm, x->cast->actors[a].name, (int)strlen(x->cast->actors[a].name));
+            char *sp = strchr(nm, ' ');
+            if (sp) *sp = 0;
+            if (nm[0] && !strcmp(w, nm)) x->addressee = a;
+        }
+    }
+}
+
+/* "-", "-." or "—": a blank where the words should be (the model left them out), so nothing is
+ * said. "..." and "?!" are said: a beat, a look. */
+static bool blank_words(const char *text, int s, int e)
+{
+    const unsigned char *t = (const unsigned char *)text;
+    bool dash = false;
+    for (int i = s; i < e; i++) {
+        if (t[i] == '-' || t[i] == '_') dash = true;
+        else if (i + 2 < e && t[i] == 0xE2 && t[i + 1] == 0x80 && (t[i + 2] == 0x93 || t[i + 2] == 0x94)) {
+            dash = true;
+            i += 2;
+        } else if (isalnum(t[i]) || t[i] >= 0x80) return false;
+    }
+    return dash;
+}
+
+/* speech: words someone says. They go between the group before and the group after (the stage
+ * says them once the one before is done, and the next waits for them). names: look for who
+ * they're for now (a quote inside an action has had that done when it was found). */
+static void speech(Ctx *x, int s, int e, bool names)
+{
+    int letters = 0;
+    for (int i = s; i < e; i++) letters += !isspace((unsigned char)x->text[i]);
+    if (!letters) return;
+    /* just the words: no spaces or quote marks round them */
+    for (;;) {
+        const unsigned char *t = (const unsigned char *)x->text;
+        if (s < e && (isspace(t[s]) || t[s] == '"')) s++;
+        else if (e > s && (isspace(t[e - 1]) || t[e - 1] == '"')) e--;
+        else if (e - s >= 3 && t[s] == 0xE2 && t[s + 1] == 0x80 && (t[s + 2] == 0x9C || t[s + 2] == 0x9D)) s += 3;
+        else if (e - s >= 3 && t[e - 3] == 0xE2 && t[e - 2] == 0x80 && (t[e - 1] == 0x9C || t[e - 1] == 0x9D)) e -= 3;
+        else break;
+    }
+    if (e <= s || blank_words(x->text, s, e)) return;
+    int ci = record_clause(x, s, e, ECS_SPEECH, x->me);
+    boundary(x);
+    if (ci >= 0) {
+        x->out->clauses[ci].said = true;
+        x->out->clauses[ci].group = x->group;
+    }
+    if (names) speech_names(x, s, e);
+}
+
+/* The quotes found inside this action that start before byte `upto`, said now. */
+static void flush_quotes(Ctx *x, int upto)
+{
+    while (x->quoteNext < x->nquote && x->quoteS[x->quoteNext] < upto) {
+        speech(x, x->quoteS[x->quoteNext], x->quoteE[x->quoteNext], false);
+        x->quoteNext++;
+    }
+}
+
+/* ------------------------------------------------------------------ tokens */
+
+/* UTF-8 punctuation that matters: returns its ASCII stand-in and sets *len, or 0 */
+static char utf8_mark(const char *p, int left, int *len)
+{
+    const unsigned char *u = (const unsigned char *)p;
+    if (left >= 3 && u[0] == 0xE2 && u[1] == 0x80) {
+        *len = 3;
+        switch (u[2]) {
+        case 0x98: case 0x99: return '\'';
+        case 0x9C: case 0x9D: return '"';
+        case 0x93: case 0x94: return '-';
+        case 0xA6: return '.';
+        }
+    }
+    *len = 1;
+    return 0;
+}
+
+static Tok *push_tok(Ctx *x, const char *w, int wl, int start, int end, char punct)
+{
+    if (x->ntok >= MAX_TOK) return NULL;
+    Tok *t = &x->tok[x->ntok++];
+    memset(t, 0, sizeof *t);
+    if (punct) {
+        t->punct = punct;
+        t->w[0] = punct;
+    } else if (w) {
+        lower_copy(t->w, WLEN, w, wl);
+        t->cap = isupper((unsigned char)w[0]) != 0;
+    }
+    t->start = start;
+    t->end = end;
+    return t;
+}
+
+static bool is_word_byte(const char *text, int i, int e)
+{
+    unsigned char c = (unsigned char)text[i];
+    if (isalnum(c)) return true;
+    if (c >= 0x80) {
+        int l;
+        return utf8_mark(text + i, e - i, &l) == 0;
+    }
+    return false;
+}
+
+static void tokenize(Ctx *x, int s, int e)
+{
+    const char *text = x->text;
+    int i = s;
+    while (i < e) {
+        unsigned char c = (unsigned char)text[i];
+        int ml;
+        char mark = c >= 0x80 ? utf8_mark(text + i, e - i, &ml) : 0;
+        if (c >= 0x80 && !mark) ml = 1;
+        if (isspace(c)) { i++; continue; }
+        if (c == '"' || mark == '"') {                     /* speech inside an action */
+            int q0 = i + (mark ? 3 : 1), q1 = q0, ql = 1;
+            while (q1 < e) {
+                int l;
+                if (text[q1] == '"') { ql = 1; break; }
+                if (utf8_mark(text + q1, e - q1, &l) == '"') { ql = 3; break; }
+                q1++;
+            }
+            /* who it's for counts from here; the words are said when the clauses get here */
+            speech_names(x, q0, q1);
+            if (x->nquote < 16) {
+                x->quoteS[x->nquote] = q0;
+                x->quoteE[x->nquote] = q1;
+                x->nquote++;
+            } else {
+                speech(x, q0, q1, false);
+            }
+            push_tok(x, NULL, 0, i, i + 1, ',');
+            i = q1 < e ? q1 + ql : e;
+            continue;
+        }
+        if (is_word_byte(text, i, e)) {
+            int w0 = i;
+            while (i < e) {
+                if (is_word_byte(text, i, e)) { i++; continue; }
+                if (text[i] == '-' && i + 1 < e && isalpha((unsigned char)text[i + 1])) { i++; continue; }
+                break;
+            }
+            int wend = i;
+            bool apos = false;
+            char suffix[8] = "";
+            int al = 0;
+            if (i < e && (text[i] == '\'' || (utf8_mark(text + i, e - i, &al) == '\''))) {
+                if (text[i] == '\'') al = 1;
+                apos = true;
+                int j = i + al, k = j;
+                while (k < e && isalpha((unsigned char)text[k])) k++;
+                lower_copy(suffix, sizeof suffix, text + j, k - j);
+                i = k;
+            }
+            Tok *t = push_tok(x, text + w0, wend - w0, w0, i, 0);
+            if (!t) return;
+            if (apos) {
+                if (!strcmp(suffix, "t")) {
+                    t->neg = true;
+                    size_t L = strlen(t->w);
+                    if (L > 2 && t->w[L - 1] == 'n') t->w[L - 1] = 0;
+                } else if (!strcmp(suffix, "s") || (!suffix[0] && ends_with(t->w, "s"))) {
+                    static const char *const isWords[] = { "he", "she", "it", "that", "there", "who", "what",
+                                                            "here", "where", "everyone", NULL };
+                    if (!in_list(t->w, isWords)) push_tok(x, NULL, 0, wend, i, 0), x->tok[x->ntok - 1].poss = true,
+                                                  strcpy(x->tok[x->ntok - 1].w, "'s");
+                    else if (suffix[0]) t->be = true;
+                } else if (!strcmp(suffix, "re") || !strcmp(suffix, "m")) {
+                    t->be = true;
+                } else if (!strcmp(suffix, "ll")) {
+                    t->modal = true;
+                }
+            }
+            continue;
+        }
+        if (mark == '-' || (c == '-' && i + 1 < e && text[i + 1] == '-')) {
+            push_tok(x, NULL, 0, i, i + (mark ? 3 : 2), '-');
+            i += mark ? 3 : 2;
+            continue;
+        }
+        if (mark == '.') { push_tok(x, NULL, 0, i, i + 3, '.'); i += 3; continue; }
+        if (c < 0x80 && strchr(",;:.!?()", (char)c)) { push_tok(x, NULL, 0, i, i + 1, (char)c); i++; continue; }
+        i += (c >= 0x80) ? ml : 1;
+    }
+}
+
+static void apply_joins(Ctx *x)
+{
+    int k = 0;
+    for (int i = 0; i < x->ntok;) {
+        int best = -1, bestN = 1;
+        if (!x->tok[i].punct && !x->tok[i].poss) {
+            for (int j = 0; j < g_njoin; j++) {
+                const Join *jn = &g_joins[j];
+                if (jn->n <= bestN || i + jn->n > x->ntok) continue;
+                bool ok = true;
+                for (int m = 0; m < jn->n && ok; m++) ok = !x->tok[i + m].punct && !strcmp(x->tok[i + m].w, jn->w[m]);
+                if (ok) { best = j; bestN = jn->n; }
+            }
+        }
+        Tok t = x->tok[i];
+        if (best >= 0) {
+            snprintf(t.w, WLEN, "%s", g_joins[best].to);
+            t.end = x->tok[i + bestN - 1].end;
+            for (int m = 0; m < bestN; m++) t.neg |= x->tok[i + m].neg;
+            /* "the small of his back": whose it is was inside the words joined, so "his" takes
+             * the place of "the" ("his small_of_back") */
+            for (int m = 0; m < bestN; m++) {
+                const char *w = x->tok[i + m].w;
+                bool poss = !strcmp(w, "his") || !strcmp(w, "her") || !strcmp(w, "their") || !strcmp(w, "your") || !strcmp(w, "my");
+                if (poss && k > 0 && !strcmp(x->tok[k - 1].w, "the")) {
+                    snprintf(x->tok[k - 1].w, WLEN, "%s", w);
+                }
+            }
+        }
+        x->tok[k++] = t;
+        i += bestN;
+    }
+    x->ntok = k;
+}
+
+static void add_ent(Ctx *x, char kind, int id, const char *phrase)
+{
+    if (x->nent >= MAX_ENT) return;
+    Ent *e = &x->ent[x->nent];
+    memset(e, 0, sizeof *e);
+    e->kind = kind;
+    e->id = id;
+    const char *s = phrase;
+    while (*s == ' ') s++;
+    if (!strncmp(s, "the ", 4)) s += 4;
+    while (*s && e->n < 4) {
+        while (*s == ' ' || *s == '_') s++;
+        const char *t = s;
+        while (*t && *t != ' ' && *t != '_') t++;
+        if (t > s) lower_copy(e->w[e->n++], WLEN, s, (int)(t - s));
+        s = t;
+    }
+    if (e->n) x->nent++;
+}
+
+static void add_ent_list(Ctx *x, char kind, int id, const char *list)
+{
+    char buf[EMOTE_ALIAS_LEN];
+    snprintf(buf, sizeof buf, "%s", list);
+    for (char *s = buf; *s;) {
+        char *e = strchr(s, ',');
+        if (e) *e = 0;
+        add_ent(x, kind, id, s);
+        if (!e) break;
+        s = e + 1;
+    }
+}
+
+static bool is_det(const char *w);
+static bool is_func(const char *w);
+
+/* "Dre" for Dreriissa: a capitalised word that starts exactly one name (and isn't a word the
+ * grammar knows) is a short name for them */
+static int nickname(const Ctx *x, const Tok *t)
+{
+    int n = (int)strlen(t->w);
+    if (!t->cap || t->punct || t->poss || n < 3 || is_det(t->w) || is_func(t->w) || pronoun(t->w) ||
+        set_has_lem(&g_verbs, &t->lem) || set_has_lem(&g_nouns, &t->lem))
+        return -1;
+    int found = -1;
+    for (int a = 0; a < x->cast->actorCount; a++) {
+        const char *nm = x->cast->actors[a].name;
+        int k = 0;
+        while (k < n && nm[k] && tolower((unsigned char)nm[k]) == t->w[k]) k++;
+        if (k < n || !nm[k] || nm[k] == ' ') continue;   /* not a prefix, or the whole name */
+        if (found >= 0) return -1;                        /* two of them: can't tell */
+        found = a;
+    }
+    return found;
+}
+
+static void mark_entities(Ctx *x)
+{
+    for (int i = 0; i < x->ntok;) {
+        int best = -1, bestN = 0;
+        if (!x->tok[i].punct && !x->tok[i].poss) {
+            for (int j = 0; j < x->nent; j++) {
+                const Ent *en = &x->ent[j];
+                if (en->n <= bestN || i + en->n > x->ntok) continue;
+                bool ok = true;
+                for (int m = 0; m < en->n && ok; m++) {
+                    const Tok *t = &x->tok[i + m];
+                    if (t->punct || t->poss) ok = false;
+                    else if (m == en->n - 1 && en->kind == 'p') ok = lem_has(&t->lem, en->w[m]);
+                    else ok = !strcmp(t->w, en->w[m]);
+                }
+                if (ok) { best = j; bestN = en->n; }
+            }
+        }
+        if (best >= 0) {
+            x->tok[i].entEnd = i + bestN;
+            x->tok[i].entKind = x->ent[best].kind;
+            x->tok[i].entId = x->ent[best].id;
+            i += bestN;
+        } else {
+            int nick = nickname(x, &x->tok[i]);
+            if (nick >= 0) {
+                x->tok[i].entEnd = i + 1;
+                x->tok[i].entKind = 'a';
+                x->tok[i].entId = nick;
+            }
+            i++;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ chunks */
+
+static bool is_det(const char *w) { return in_list(w, DETS); }
+static bool is_func(const char *w) { return in_list(w, FUNC); }
+static bool is_dirword(const char *w) { return word_exact(LEX_DIRS, w) != NULL && !in_list(w, DIR_NOUNS); }
+static bool is_verbish(const Tok *t) { return set_has_lem(&g_verbs, &t->lem); }
+
+static void chunk_clear(Chunk *c)
+{
+    memset(c, 0, sizeof *c);
+    c->actor = c->owner = c->ownerPerson = c->person = -1;
+    c->prop = c->surface = c->dir = c->actnoun = -1;
+}
+
+static bool pairable(EmotePart p)
+{
+    switch (p) {
+    case EP_SHOULDER: case EP_ARM: case EP_ELBOW: case EP_FOREARM: case EP_HAND: case EP_FIST: case EP_HIP:
+    case EP_LEG: case EP_KNEE: case EP_FOOT: case EP_CHEEK: case EP_EAR:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* the noun reading of one token (not names), into c */
+
+/* "edge", "lid", "bands": a place on something (plurals too) */
+static bool loc_noun(const char *w)
+{
+    if (in_list(w, LEX_LOCATION_NOUNS)) return true;
+    char sing[WLEN];
+    int n = (int)strlen(w);
+    if (n <= 3 || w[n - 1] != 's') return false;
+    snprintf(sing, sizeof sing, "%.*s", n - 1, w);
+    return in_list(sing, LEX_LOCATION_NOUNS);
+}
+
+static bool noun_info(Ctx *x, int k, Chunk *c)
+{
+    const Tok *t = &x->tok[k];
+    if (t->punct || t->poss) return false;
+    const LexWord *lw;
+    /* a noun only takes a plural ending: "guarded" isn't a guard, "headed" no head, "armed" no
+     * arm (though "ring" and "bed" are themselves) */
+    Lemmas nl = t->lem;
+    size_t L = strlen(t->w);
+    if ((L > 4 && ends_with(t->w, "ing")) || (L > 3 && ends_with(t->w, "ed"))) {
+        nl.n = 0;
+        lem_add(&nl, t->w, (int)L, NULL);
+    }
+    if ((lw = word_in(LEX_PARTS, &nl))) {
+        c->nk = NK_PART;
+        c->part = (EmotePart)lw->a;
+        c->partFlags = lw->b;
+        c->weapon = in_list(lw->w, WEAPONS);
+        c->plural = strcmp(t->w, lw->w) != 0 && strcmp(lw->w, "teeth") != 0;
+        return true;
+    }
+    if ((lw = word_in(LEX_SURFACES, &nl))) {
+        c->nk = NK_SURFACE;
+        c->surface = lw->a;
+        const LexWord *d = word_exact(LEX_DIRS, lw->w);
+        if (d) c->dir = d->a;
+        return true;
+    }
+    if (in_list(t->w, DIR_NOUNS)) {
+        const LexWord *d = word_exact(LEX_DIRS, t->w);
+        c->nk = NK_DIRNOUN;
+        c->dir = d ? d->a : ED_AWAY;
+        return true;
+    }
+    if ((lw = word_in(LEX_PERSONS, &nl))) {
+        /* "the guards", "three figures": more than one of them is a group */
+        bool many = lw->b == PERSON_GROUP || (lw->b == PERSON_ANY && strcmp(t->w, lw->w) && ends_with(t->w, "s"));
+        c->nk = many ? NK_GROUP : NK_ACTOR;
+        c->person = (int)(lw - LEX_PERSONS);
+        c->plural = many;
+        return true;
+    }
+    if ((lw = word_in(LEX_ACTNOUNS, &t->lem))) {
+        c->nk = NK_ACTNOUN;
+        c->actnoun = (int)(lw - LEX_ACTNOUNS);
+        return true;
+    }
+    if (set_has_lem(&g_nouns, &t->lem) || loc_noun(t->w)) {
+        c->nk = NK_OTHER;
+        return true;
+    }
+    return false;
+}
+
+static void ent_info(Ctx *x, int k, Chunk *c)
+{
+    const Tok *t = &x->tok[k];
+    if (t->entKind == 'a') {
+        c->nk = NK_ACTOR;
+        c->actor = t->entId;
+    } else {
+        c->nk = NK_PROP;
+        c->prop = t->entId;
+    }
+    c->head = t->entEnd - 1;
+}
+
+/* a noun phrase without "'s" chains or "of": [det|possessive] [modifiers] head */
+static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
+{
+    chunk_clear(c);
+    c->kind = 'n';
+    c->noun = true;
+    c->t0 = i;
+    if (i >= b) return 0;
+    const Tok *t = &x->tok[i];
+    if (t->punct || t->poss) return 0;
+    bool det = implicitDet;
+    int j = i;
+    int detTok = -1;
+    if (!implicitDet) {
+        if (t->entEnd) {
+            /* "chest still rising", "chest heaving": a bare body part, not the treasure chest */
+            Chunk tmp;
+            chunk_clear(&tmp);
+            int v = i + 1;
+            while (v < b && !x->tok[v].punct && (in_list(x->tok[v].w, DEGREE) || ends_with(x->tok[v].w, "ly"))) v++;
+            if (t->entKind == 'p' && t->entEnd == i + 1 && v < b && !x->tok[v].punct &&
+                (ends_with(x->tok[v].w, "ing") || (ends_with(x->tok[v].w, "s") && is_verbish(&x->tok[v]))) &&
+                noun_info(x, i, &tmp) && tmp.nk == NK_PART) {
+                *c = tmp;
+                c->kind = 'n';
+                c->noun = true;
+                c->t0 = i;
+                c->head = i;
+                return i + 1;
+            }
+            ent_info(x, i, c);
+            return t->entEnd;
+        }
+        const Pron *pr = pronoun(t->w);
+        if (pr) {
+            if (pr->pc != PC_POSS) {
+                c->nk = pr->pg == PG_IT ? NK_IT : NK_ACTOR;
+                c->pg = pr->pg;
+                c->pc = pr->pc;
+                c->head = i;
+                c->plural = pr->pg == PG_THEY || pr->pg == PG_WE;
+                return i + 1;
+            }
+            c->ownerPg = pr->pg;
+            det = true;
+            detTok = i;
+            j = i + 1;
+        } else if (is_det(t->w)) {
+            if (!strcmp(t->w, "one") && i + 1 < b && is_verbish(&x->tok[i + 1]) && ends_with(x->tok[i + 1].w, "s")) {
+                /* "one catches your shoulder": "one" is the subject and "catches" the verb */
+                Chunk tmp;
+                chunk_clear(&tmp);
+                if (!(noun_info(x, i + 1, &tmp) && tmp.nk == NK_PART)) return 0;
+            }
+            det = true;
+            detTok = i;
+            if (!strcmp(t->w, "both")) c->both = true;
+            j = i + 1;
+        }
+    }
+    c->det = det;
+    int mods = 0, firstMod = -1, lastMod = -1;
+    bool afterComma = false;
+    for (int k = j; k < b && k < j + 6; k++) {
+        const Tok *u = &x->tok[k];
+        if (u->punct) {
+            if (u->punct == ',' && det && mods > 0 && k + 1 < b && !x->tok[k + 1].punct && !is_func(x->tok[k + 1].w) &&
+                !pronoun(x->tok[k + 1].w)) {
+                afterComma = true;
+                continue;   /* "a slow, deliberate nod" */
+            }
+            break;
+        }
+        if (u->poss) break;
+        if (u->entEnd) {
+            Chunk tmp;
+            chunk_clear(&tmp);
+            /* "her chest" is a body part even when there's a treasure chest about */
+            if ((c->ownerPg || implicitDet) && u->entKind == 'p' && u->entEnd == k + 1 && noun_info(x, k, &tmp) && tmp.nk == NK_PART) {
+                c->nk = NK_PART;
+                c->part = tmp.part;
+                c->partFlags = tmp.partFlags;
+                c->weapon = tmp.weapon;
+                c->plural = tmp.plural;
+                c->head = k;
+                return k + 1;
+            }
+            ent_info(x, k, c);
+            return u->entEnd;
+        }
+        if (is_func(u->w) || is_det(u->w) || pronoun(u->w)) break;
+        Chunk tmp;
+        chunk_clear(&tmp);
+        if ((det || !is_dirword(u->w)) && noun_info(x, k, &tmp)) {
+            /* a bare "hand": could be the verb, but not "..., fingers splayed on the wood" (a part
+             * at the start of a clause, then how it is) */
+            bool absolute = tmp.nk == NK_PART && (k == 0 || x->tok[k - 1].punct) && k + 1 < b && !x->tok[k + 1].punct &&
+                            (ends_with(x->tok[k + 1].w, "ed") || ends_with(x->tok[k + 1].w, "ing"));
+            if (!det && k == j && is_verbish(u) && !absolute) return 0;
+            /* a weak noun followed by a real one is a modifier: "a little smile", "the iron door",
+             * and so is a person noun before another: "the dwarf warrior" */
+            if ((tmp.nk == NK_OTHER || tmp.nk == NK_ACTOR) && det && k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].poss &&
+                !is_func(x->tok[k + 1].w)) {
+                Chunk t2;
+                chunk_clear(&t2);
+                bool real = tmp.nk == NK_OTHER ? (x->tok[k + 1].entEnd || (noun_info(x, k + 1, &t2) && t2.nk != NK_OTHER))
+                                               : (!x->tok[k + 1].entEnd && noun_info(x, k + 1, &t2) && t2.nk == NK_ACTOR);
+                /* "the other bench", "the other wall": which one, not someone else */
+                if (tmp.nk == NK_ACTOR && tmp.person >= 0 && LEX_PERSONS[tmp.person].b == PERSON_OTHER && !real) {
+                    chunk_clear(&t2);
+                    real = (x->tok[k + 1].entEnd && x->tok[k + 1].entKind == 'p') ||
+                           (noun_info(x, k + 1, &t2) && t2.nk == NK_SURFACE);
+                }
+                if (!is_dirword(x->tok[k + 1].w) && real) {
+                    if (firstMod < 0) firstMod = k;
+                    lastMod = k;
+                    mods++;
+                    afterComma = false;
+                    continue;
+                }
+            }
+            int h = k;
+            /* compound nouns: "her sword hilt" */
+            while (h + 1 < b && !x->tok[h + 1].punct && !x->tok[h + 1].poss && !x->tok[h + 1].entEnd &&
+                   !is_func(x->tok[h + 1].w) && !is_verbish(&x->tok[h + 1])) {
+                Chunk t2;
+                chunk_clear(&t2);
+                if (!noun_info(x, h + 1, &t2) || !(t2.nk == NK_PART || t2.nk == NK_OTHER || t2.nk == NK_SURFACE)) break;
+                tmp = t2;
+                h++;
+            }
+            EmoteSide side = c->side;
+            bool both = c->both;
+            int ownerPg = c->ownerPg;
+            int t0 = c->t0;
+            *c = tmp;
+            c->kind = 'n';
+            c->noun = true;
+            c->t0 = t0;
+            c->side = side;
+            c->both = both;
+            c->ownerPg = ownerPg;
+            c->det = det;
+            c->head = h;
+            if (both) c->side = ES_BOTH;
+            return h + 1;
+        }
+        if (!strcmp(u->w, "left")) { c->side = ES_LEFT; mods++; continue; }
+        if (!strcmp(u->w, "right")) { c->side = ES_RIGHT; mods++; continue; }
+        if (!det) {
+            /* "iron bars slam down", "cold fingers brush your cheek": a word that's no verb in front
+             * of a noun we know is what it's made of or like */
+            Chunk t2;
+            chunk_clear(&t2);
+            if (k == j && !is_verbish(u) && !ends_with(u->w, "ly") && !is_dirword(u->w) && k + 1 < b &&
+                !x->tok[k + 1].punct && !x->tok[k + 1].poss && !x->tok[k + 1].entEnd && !is_func(x->tok[k + 1].w) &&
+                noun_info(x, k + 1, &t2) && (t2.nk == NK_PART || t2.nk == NK_SURFACE || t2.nk == NK_PROP)) {
+                mods++;
+                continue;
+            }
+            return 0;
+        }
+        /* "her voice softens": softens is the verb (but "a slow, deliberate walk", "her dark green
+         * shorts": adjectives, with a noun right after) */
+        bool adjBeforeNoun = false;
+        if (mods > 0 && is_verbish(u) && !ends_with(u->w, "s") && !ends_with(u->w, "ing") &&
+            k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].poss && !x->tok[k + 1].entEnd && !is_func(x->tok[k + 1].w)) {
+            Chunk t2;
+            chunk_clear(&t2);
+            adjBeforeNoun = noun_info(x, k + 1, &t2);
+            /* "softened" before a noun is a verb ("her voice softened words"), except before a body
+             * part: "his tousled red hair", "her furrowed brow" */
+            if (adjBeforeNoun && ends_with(u->w, "ed")) adjBeforeNoun = t2.nk == NK_PART;
+        }
+        /* "a rough circle of crates", "a slow turn of her head": after "a"/"the", a word with "of"
+         * after it is the noun */
+        if (mods > 0 && is_verbish(u) && !ends_with(u->w, "s") && !c->ownerPg && detTok >= 0 && k + 1 < b &&
+            !strcmp(x->tok[k + 1].w, "of") &&
+            (!strcmp(x->tok[detTok].w, "a") || !strcmp(x->tok[detTok].w, "an") || !strcmp(x->tok[detTok].w, "the"))) {
+            int t0 = c->t0;
+            chunk_clear(c);
+            c->kind = 'n';
+            c->noun = true;
+            c->nk = NK_OTHER;
+            c->t0 = t0;
+            c->det = true;
+            c->head = k;
+            return k + 1;
+        }
+        if (mods > 0 && is_verbish(u) && !adjBeforeNoun &&
+            !(afterComma && !ends_with(u->w, "ing") && k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].poss &&
+              !is_func(x->tok[k + 1].w) && !is_det(x->tok[k + 1].w) && !pronoun(x->tok[k + 1].w)))
+            break;
+        if (firstMod < 0) firstMod = k;
+        lastMod = k;
+        mods++;
+        afterComma = false;
+    }
+    if (!det) return 0;
+    if (c->ownerPg && c->ownerPg != PG_SHE && c->ownerPg != PG_IT && detTok == i &&
+        (i + 1 >= b || x->tok[i + 1].punct || is_func(x->tok[i + 1].w))) {
+        /* "her eyes find his": his eyes, near enough him */
+        c->nk = NK_ACTOR;
+        c->pg = c->ownerPg;
+        c->pc = PC_OBJ;
+        c->ownerPg = 0;
+        c->head = i;
+        c->plural = c->pg == PG_THEY || c->pg == PG_WE;
+        return i + 1;
+    }
+    if (c->ownerPg == PG_SHE && detTok == i) {   /* "her" with no noun after it is "her", the person */
+        c->nk = NK_ACTOR;
+        c->pg = PG_SHE;
+        c->pc = PC_OBJ;
+        c->ownerPg = 0;
+        c->head = i;
+        return i + 1;
+    }
+    if (c->ownerPg || firstMod < 0) return 0;
+    /* a thing we don't know: "the lantern" */
+    int h = lastMod > firstMod ? lastMod : firstMod;
+    while (h + 1 < b && !x->tok[h + 1].punct && !x->tok[h + 1].poss && !is_func(x->tok[h + 1].w) &&
+           !is_det(x->tok[h + 1].w) && !pronoun(x->tok[h + 1].w) && !is_verbish(&x->tok[h + 1]) &&
+           !ends_with(x->tok[h + 1].w, "ly") && h + 1 < j + 4)
+        h++;
+    c->nk = NK_OTHER;
+    c->head = h;
+    return h + 1;
+}
+
+static int np_at(Ctx *x, int i, int b, Chunk *c)
+{
+    int end = np_simple(x, i, b, c, false);
+    if (!end) return 0;
+    int t0 = c->t0;
+    while (end < b && x->tok[end].poss) {                /* "William's shoulder", "the man's hand" */
+        Chunk owner = *c, n2;
+        int e2 = np_simple(x, end + 1, b, &n2, true);
+        if (!e2 || owner.nk != NK_ACTOR) { end++; break; }
+        if (owner.actor >= 0) n2.owner = owner.actor;
+        else if (owner.person >= 0) n2.ownerPerson = owner.person;
+        else if (owner.pg) n2.ownerPg = owner.pg;
+        n2.t0 = t0;
+        *c = n2;
+        end = e2;
+    }
+    if (end + 1 < b && !strcmp(x->tok[end].w, "of")) {   /* "the edge of the table" */
+        Chunk n2;
+        int e2 = np_at(x, end + 1, b, &n2);
+        if (e2) {
+            bool loc = in_list(x->tok[c->head].w, LEX_LOCATION_NOUNS);
+            if (loc && (n2.nk == NK_PART || n2.nk == NK_PROP || n2.nk == NK_SURFACE || n2.nk == NK_ACTOR)) {
+                n2.t0 = t0;
+                *c = n2;
+                end = e2;
+            } else if (c->nk == NK_PART && n2.nk == NK_ACTOR) {
+                if (n2.actor >= 0) c->owner = n2.actor;
+                else if (n2.person >= 0) c->ownerPerson = n2.person;
+                else c->ownerPg = n2.pg;
+                end = e2;
+            } else if (c->nk == NK_PART && n2.nk == NK_PART) {
+                n2.t0 = t0;
+                *c = n2;
+                end = e2;
+            } else if (c->nk == NK_PROP && n2.nk == NK_OTHER) {
+                end = e2;                                 /* "a mug of ale" */
+            }
+        }
+    }
+    if (c->ownerPg == PG_IT && (c->nk == NK_OTHER || c->nk == NK_PART)) {
+        /* "its lid", "its iron bands": a place on whatever "it" is */
+        if (loc_noun(x->tok[c->head].w)) {
+            c->nk = NK_IT;
+            c->pg = PG_IT;
+            c->ownerPg = 0;
+        }
+    }
+    c->t0 = t0;
+    return end;
+}
+
+static void build_chunks(Ctx *x)
+{
+    x->nch = 0;
+    for (int i = 0; i < x->ntok && x->nch < MAX_CHUNK;) {
+        Chunk *c = &x->ch[x->nch];
+        const Tok *t = &x->tok[i];
+        if (t->punct) {
+            chunk_clear(c);
+            c->kind = 'p';
+            c->t0 = c->head = i;
+            c->t1 = i + 1;
+            x->nch++;
+            i++;
+            continue;
+        }
+        if (t->poss) { i++; continue; }
+        int e = np_at(x, i, x->ntok, c);
+        /* "she rocks against you", "I cup the back of her head": a bare noun right after whoever
+         * does it (past an adverb: "she slowly rocks") is the verb, when there's a verb by that name */
+        if (e == i + 1 && !c->det && c->owner < 0 && !c->ownerPg && (c->nk == NK_PROP || c->nk == NK_PART) &&
+            is_verbish(t)) {
+            int p = x->nch - 1;
+            while (p >= 0 && x->ch[p].kind == 'w' && ends_with(x->tok[x->ch[p].head].w, "ly")) p--;
+            const Chunk *s = p >= 0 ? &x->ch[p] : NULL;
+            if (s && s->kind == 'n' && s->nk == NK_ACTOR && s->pc != PC_OBJ && s->pc != PC_POSS && !x->tok[i - 1].poss)
+                e = i;
+        }
+        if (e > i) {
+            c->t1 = e;
+            x->nch++;
+            i = e;
+            continue;
+        }
+        chunk_clear(c);
+        c->kind = 'w';
+        c->t0 = c->head = i;
+        c->t1 = i + 1;
+        Chunk tmp;
+        chunk_clear(&tmp);
+        if (!is_dirword(t->w) && noun_info(x, i, &tmp)) {
+            tmp.kind = 'w';
+            tmp.t0 = tmp.head = i;
+            tmp.t1 = i + 1;
+            tmp.noun = true;
+            *c = tmp;
+        }
+        x->nch++;
+        i++;
+    }
+}
+
+/* ------------------------------------------------------------------ who's who */
+
+static bool gender_is(const Ctx *x, int a, int pg)
+{
+    if (a < 0 || a >= x->cast->actorCount) return false;
+    EmoteGender g = x->cast->actors[a].gender;
+    return (pg == PG_HE && g == EMOTE_HE) || (pg == PG_SHE && g == EMOTE_SHE) || (pg == PG_THEY && g == EMOTE_THEY);
+}
+
+/* Could "he"/"she"/"they" be `a`? The narrator calls the player "you", so to the narrator a
+ * third-person pronoun is the player only once it has named them some other way ("the
+ * adventurer ... her focus is all on him"), or when nobody else in the room goes by it
+ * ("Corvin's grin widens, and he leans back" with a male player is Corvin leaning). */
+static bool pron_fits(const Ctx *x, int a, int pg)
+{
+    if (!gender_is(x, a, pg)) return false;
+    if (x->firstPerson && a == x->me) return false;   /* "I take his hand": not my own */
+    if (x->cast->speaker >= 0 || !x->cast->actors[a].player || x->youNamed) return true;
+    if (x->inPos[a]) return true;   /* in a position: "his tongue" may well be the player's */
+    for (int b = 0; b < x->cast->actorCount; b++)
+        if (!x->cast->actors[b].player && gender_is(x, b, pg)) return false;
+    return true;
+}
+
+static bool gender_exists(const Ctx *x, int pg)
+{
+    for (int a = 0; a < x->cast->actorCount; a++)
+        if (gender_is(x, a, pg)) return true;
+    return false;
+}
+
+static void push_recent(Ctx *x, int a)
+{
+    if (a < 0) return;
+    int k = 0;
+    int keep[8];
+    keep[k++] = a;
+    for (int i = 0; i < x->nrecent && k < 8; i++)
+        if (x->recent[i] != a) keep[k++] = x->recent[i];
+    memcpy(x->recent, keep, sizeof keep);
+    x->nrecent = k;
+}
+
+/* someone other than `a`: another subject of this clause, whoever was mentioned last, "you" */
+static int other_actor(const Ctx *x, int a)
+{
+    for (int i = 0; i < x->nsubj; i++)
+        if (x->subj[i] != a) return x->subj[i];
+    for (int i = 0; i < x->nrecent; i++)
+        if (x->recent[i] != a) return x->recent[i];
+    if (x->you >= 0 && x->you != a) return x->you;
+    for (int i = 0; i < x->cast->actorCount; i++)
+        if (i != a) return i;
+    return a;
+}
+
+static int resolve_pron(Ctx *x, int pg, int pc, int subj, bool selfLikely)
+{
+    if (pg == PG_I || pg == PG_WE) return x->me >= 0 ? x->me : x->deflt;
+    if (pg == PG_YOU) return x->you >= 0 ? x->you : x->deflt;
+    if (pg == PG_NONE || pg == PG_IT) return -1;
+    bool exists = gender_exists(x, pg);
+    if (pc == PC_REFL) return subj >= 0 ? subj : x->deflt;
+    if (pc == PC_SUBJ) {
+        int run = x->nsubj ? x->subj[0] : -1;
+        if (run >= 0 && (pron_fits(x, run, pg) || !exists)) return run;
+        /* the narrator's next message: "He lines himself up" goes on with whoever the last one
+         * was about (not the player it addresses) */
+        if (run < 0 && x->lastSubj >= 0 && x->lastSubj < x->cast->actorCount && pron_fits(x, x->lastSubj, pg))
+            return x->lastSubj;
+        /* "William draws his sword while Mira holds the adventurer back. He kneels": the narrator's "he" goes on
+         * with the last one doing things, before whoever was last done to */
+        if (x->cast->speaker < 0)
+            for (int i = 0; i < x->nsubjHist; i++)
+                if (pron_fits(x, x->subjHist[i], pg)) return x->subjHist[i];
+        for (int i = 0; i < x->nrecent; i++)
+            if (pron_fits(x, x->recent[i], pg)) return x->recent[i];
+        /* nobody yet in this message: whoever the speaker was just with, then the last message's */
+        if (x->me >= 0 && x->partner[x->me] >= 0 && x->partner[x->me] != x->me && pron_fits(x, x->partner[x->me], pg))
+            return x->partner[x->me];
+        for (int i = 0; i < x->ncarried; i++)
+            if (x->carried[i] != x->me && pron_fits(x, x->carried[i], pg)) return x->carried[i];
+        if (pron_fits(x, x->me, pg)) return x->me;
+        for (int pass = 0; pass < 2; pass++)
+            for (int a = 0; a < x->cast->actorCount; a++)
+                if (pron_fits(x, a, pg) && (pass || !x->cast->actors[a].player)) return a;
+        return run >= 0 ? run : x->deflt;
+    }
+    /* object or possessive */
+    bool subjFits = subj >= 0 && (pron_fits(x, subj, pg) || !exists);
+    /* "moves up behind the adventurer, his hands settling on his shoulders": the one just named, not his own */
+    if (pc == PC_POSS && selfLikely && x->you >= 0 && x->you != subj && x->clauseNo - x->youNamedClause <= 1 &&
+        x->cast->speaker < 0 && pron_fits(x, x->you, pg))
+        return x->you;
+    if (pc == PC_POSS && subjFits && selfLikely) return subj;
+    for (int i = 0; i < x->nrecent; i++)
+        if (x->recent[i] != subj && pron_fits(x, x->recent[i], pg)) return x->recent[i];
+    /* nobody in this message: whoever they were just with ("I stroke her thigh" after the
+     * narrator had her climb into your lap), then whoever the last message was about */
+    {
+        int who = subj >= 0 ? subj : x->me;
+        int pa = who >= 0 ? x->partner[who] : -1;
+        if (pa >= 0 && pa != subj && pron_fits(x, pa, pg)) return pa;
+        for (int i = 0; i < x->ncarried; i++)
+            if (x->carried[i] != subj && pron_fits(x, x->carried[i], pg)) return x->carried[i];
+    }
+    if (pron_fits(x, x->you, pg) && x->you != subj) return x->you;
+    if (pc == PC_OBJ || !subjFits) {
+        for (int a = 0; a < x->cast->actorCount; a++)
+            if (a != subj && pron_fits(x, a, pg)) return a;
+    }
+    /* "Pell steps aside to give them room": "them" isn't Pell (that'd be "themselves") */
+    if (pc == PC_OBJ && x->you != subj && gender_is(x, x->you, pg)) return x->you;
+    /* "I look at them" with nobody who goes by they: the others, not me ("themselves" would be) */
+    if (pc == PC_OBJ && pg == PG_THEY && !exists) return other_actor(x, subj);
+    if (subjFits) return subj;
+    /* nobody fits as the narrator's "he" goes: still someone who is a "he" (the player, whom
+     * it hasn't named yet), before anyone at all */
+    for (int a = 0; a < x->cast->actorCount; a++)
+        if (a != subj && gender_is(x, a, pg)) return a;
+    return other_actor(x, subj);   /* nobody fits: someone's pronouns came out wrong */
+}
+
+static int resolve_person(Ctx *x, int person, int subj, bool asSubject)
+{
+    const LexWord *p = &LEX_PERSONS[person];
+    if (p->b == PERSON_PLAYER) {
+        for (int a = 0; a < x->cast->actorCount; a++)
+            if (x->cast->actors[a].player) return a;
+    }
+    if (p->b == PERSON_OTHER) return other_actor(x, subj);
+    int g = p->a == EMOTE_HE ? PG_HE : p->a == EMOTE_SHE ? PG_SHE : PG_NONE;
+    for (int i = 0; i < x->nrecent; i++) {
+        int a = x->recent[i];
+        if ((asSubject || a != subj) && (!g || gender_is(x, a, g)) && !x->cast->actors[a].player) return a;
+    }
+    for (int pass = 0; pass < 2; pass++)
+        for (int a = 0; a < x->cast->actorCount; a++)
+            if ((asSubject || a != subj) && (!g || gender_is(x, a, g)) && (pass || !x->cast->actors[a].player)) return a;
+    return asSubject ? x->deflt : other_actor(x, subj);
+}
+
+static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
+{
+    if (!c->noun) return;
+    switch (c->nk) {
+    case NK_ACTOR:
+        if (c->pg == PG_THEY && c->pc == PC_OBJ && !asSubject && x->nplural == 0) {
+            /* "takes your hands and kisses them", "closes her eyes, then opens them" */
+            int who = -1;
+            EmotePart part = EP_NONE;
+            EmoteSide side = ES_ANY;
+            if (x->lastPartActor >= 0 && x->clauseNo - x->partClause <= 1) {
+                who = x->lastPartActor;
+                part = x->lastPart;
+                side = x->lastPartSide;
+            } else if (x->ownPartActor >= 0 && x->clauseNo - x->ownPartClause <= 1) {
+                who = x->ownPartActor;
+                part = x->ownPart;
+                side = x->ownPartSide;
+            }
+            if (who >= 0) {
+                c->nk = NK_PART;
+                c->actor = who;
+                c->part = part;
+                c->side = side;
+                c->plural = true;
+                break;
+            }
+        }
+        if (c->pg) c->actor = resolve_pron(x, c->pg, asSubject ? PC_SUBJ : (c->pc == PC_SUBJOBJ ? PC_OBJ : c->pc), subj, false);
+        else if (c->person >= 0) c->actor = resolve_person(x, c->person, subj, asSubject);
+        break;
+    case NK_PART:
+    case NK_ACTNOUN:
+    case NK_OTHER:
+        if (c->owner >= 0) c->actor = c->owner;
+        else if (c->ownerPerson >= 0) c->actor = resolve_person(x, c->ownerPerson, subj, asSubject);
+        else if (c->ownerPg && c->ownerPg != PG_IT) {
+            /* "she lets her head fall back": what someone lets go a certain way is their own */
+            bool let = c->t0 > 0 && (lem_has(&x->tok[c->t0 - 1].lem, "let") || lem_has(&x->tok[c->t0 - 1].lem, "allow"));
+            c->actor = resolve_pron(x, c->ownerPg, asSubject ? PC_SUBJ : PC_POSS, subj, (c->partFlags & 2) != 0 || let);
+        }
+        /* a groin with no owner given: the one whose groin was named last, or whom they're in a
+         * position with */
+        else if (c->nk == NK_PART && c->part == EP_GROIN && !asSubject && subj >= 0 && subj < EMOTE_MAX_ACTORS &&
+                 x->lastGroin >= 0 && x->lastGroin != subj)
+            c->actor = x->lastGroin;
+        else if (c->nk == NK_PART && c->part == EP_GROIN && !asSubject && subj >= 0 && subj < EMOTE_MAX_ACTORS &&
+                 x->inPos[subj] && x->partner[subj] >= 0 && x->partner[subj] != subj)
+            c->actor = x->partner[subj];
+        else c->actor = -1;
+        if (c->nk == NK_PART && c->part == EP_GROIN && c->actor >= 0) x->lastGroin = c->actor;
+        break;
+    case NK_IT:
+        c->prop = (subj >= 0 && x->held[subj] >= 0) ? x->held[subj] : x->lastProp;
+        if ((subj < 0 || x->held[subj] < 0) && x->lastPartActor >= 0) {
+            /* "takes your hand and kisses it", "grabs your shoulders and shakes it" */
+            c->nk = NK_PART;
+            c->actor = x->lastPartActor;
+            c->part = x->lastPart;
+            c->side = x->lastPartSide;
+            c->prop = -1;
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+/* ------------------------------------------------------------------ clauses and subjects */
+
+static bool actorish(const Chunk *c)
+{
+    return c->kind == 'n' && (c->nk == NK_ACTOR || c->nk == NK_GROUP);
+}
+
+static bool subject_pronoun(const Chunk *c)
+{
+    return c->kind == 'n' && c->nk == NK_ACTOR && c->pg && (c->pc == PC_SUBJ || c->pc == PC_SUBJOBJ);
+}
+
+static bool skip_lead(Ctx *x, const Chunk *c);
+
+static bool splitter(Ctx *x, int k, int c0, int c1, char *kind)
+{
+    const Chunk *c = &x->ch[k];
+    if (c->kind != 'w') return false;
+    const char *w = x->tok[c->head].w;
+    if (in_list(w, SPLIT_SEQ)) {
+        bool prep = !strcmp(w, "before") || !strcmp(w, "after") || !strcmp(w, "until") || !strcmp(w, "till");
+        if (prep && k + 1 < c1 && x->ch[k + 1].kind == 'n' && !subject_pronoun(&x->ch[k + 1])) {
+            /* "until her forehead nearly touches his": a body part doing something is a clause (a
+             * person isn't split off: "not before the adventurer catches it" leaves the subject be) */
+            if (x->ch[k + 1].nk != NK_PART) return false;
+            int j = k + 2;
+            while (j < c1 && x->ch[j].kind == 'w' && skip_lead(x, &x->ch[j])) j++;
+            if (!(j < c1 && x->ch[j].kind == 'w' && is_verbish(&x->tok[x->ch[j].head]) && !is_func(x->tok[x->ch[j].head].w)))
+                return false;
+        }
+        *kind = 's';
+        return true;
+    }
+    if (in_list(w, SPLIT_PAR)) {
+        if ((!strcmp(w, "and") || !strcmp(w, "or")) && k > c0 && k + 1 < c1 && actorish(&x->ch[k - 1]) &&
+            actorish(&x->ch[k + 1]) && !subject_pronoun(&x->ch[k + 1]))
+            return false;   /* "William and Mira" */
+        if (!strcmp(w, "and") && k - 2 >= c0 && k + 1 < c1 && x->ch[k - 1].kind == 'n' && x->ch[k + 1].kind == 'n' &&
+            !subject_pronoun(&x->ch[k + 1]) && x->ch[k - 2].kind == 'w' && !strcmp(x->tok[x->ch[k - 2].head].w, "between"))
+            return false;   /* "between the adventurer and the door" */
+        *kind = 'p';
+        return true;
+    }
+    return false;
+}
+
+/* "halts close enough that you must look up at him": the "that" clause has a subject of its own */
+static bool that_clause(Ctx *x, int k, int c1)
+{
+    const Chunk *c = &x->ch[k];
+    if (c->kind != 'n' || c->nk != NK_ACTOR || c->t1 - c->t0 < 2) return false;
+    const char *w = x->tok[c->t0].w;
+    if (strcmp(w, "that") && strcmp(w, "so")) return false;
+    return k + 1 < c1 && x->ch[k + 1].kind == 'w';
+}
+
+static bool skip_lead(Ctx *x, const Chunk *c)
+{
+    if (c->kind != 'w') return false;
+    const Tok *t = &x->tok[c->head];
+    if (ends_with(t->w, "ly") && !is_verbish(t)) return true;
+    if (word_in(LEX_CUES, &t->lem) && !is_verbish(t)) return true;
+    static const char *const lead[] = { "now", "also", "still", "just", "then", "and", "finally", "once", "again",
+                                        "even", "only", "almost", NULL };
+    return in_list(t->w, lead);
+}
+
+static void detect_subject(Ctx *x, Clause *cl)
+{
+    cl->how = 0;
+    cl->nsk = 0;
+    int k = cl->c0;
+    while (k < cl->c1 && skip_lead(x, &x->ch[k])) k++;
+    if (k >= cl->c1) return;
+    const Chunk *c = &x->ch[k];
+    if (c->kind == 'w') {
+        const Tok *t = &x->tok[c->head];
+        /* "something in his eyes sharpens", "something flickers across her face": it's about them */
+        if (!strcmp(t->w, "something") || !strcmp(t->w, "anything"))
+            for (int j = k + 1; j < cl->c1 && j <= k + 3; j++) {
+                const Chunk *d = &x->ch[j];
+                if (d->kind == 'p' || (d->kind == 'n' && d->nk != NK_PART)) break;
+                if (d->kind == 'n' && (d->owner >= 0 || d->ownerPerson >= 0 || (d->ownerPg && d->ownerPg != PG_IT))) {
+                    cl->how = 'p';
+                    cl->sk[cl->nsk++] = j;
+                    return;
+                }
+            }
+        /* "Garrick nods": a capitalised word we don't know, where the subject goes */
+        if (t->cap && !c->noun && !is_verbish(t) && !is_func(t->w) && !word_in(LEX_CUES, &t->lem) &&
+            !ends_with(t->w, "ing") && !ends_with(t->w, "ed") && k + 1 < cl->c1 && x->ch[k + 1].kind == 'w')
+            cl->how = 'x';
+        return;
+    }
+    if (c->kind != 'n') return;
+    if ((c->nk == NK_ACTOR && c->pc != PC_OBJ && c->pc != PC_POSS) || c->nk == NK_GROUP) {
+        cl->how = 'a';
+        cl->sk[cl->nsk++] = k;
+        while (k + 2 < cl->c1 && cl->nsk < MAX_SUBJ && x->ch[k + 1].kind == 'w' &&
+               (!strcmp(x->tok[x->ch[k + 1].head].w, "and")) && actorish(&x->ch[k + 2])) {
+            cl->sk[cl->nsk++] = k + 2;
+            k += 2;
+        }
+        return;
+    }
+    if (c->nk == NK_PART && (c->owner >= 0 || c->ownerPerson >= 0 || (c->ownerPg && c->ownerPg != PG_IT))) {
+        cl->how = 'p';
+        cl->sk[cl->nsk++] = k;
+        return;
+    }
+    if (c->nk == NK_ACTNOUN) {
+        /* "Mira's smile widens", "her laugh rings out": whoever's smile it is smiles (and the
+         * verb is the smile's: "his flush reaches his ears" isn't him reaching) */
+        if (c->owner >= 0 || c->ownerPerson >= 0 || (c->ownerPg && c->ownerPg != PG_IT)) {
+            cl->how = 'n';
+            cl->sk[cl->nsk++] = k;
+            return;
+        }
+        /* "a smile tugs at her lips": the lips' owner */
+        for (int j = k + 1; j < cl->c1; j++) {
+            const Chunk *d = &x->ch[j];
+            if (d->kind == 'n' && d->nk == NK_PART && (d->owner >= 0 || d->ownerPerson >= 0 || (d->ownerPg && d->ownerPg != PG_IT))) {
+                cl->how = 'n';
+                cl->sk[cl->nsk++] = j;
+                return;
+            }
+        }
+        return;
+    }
+    /* "the door creaks", "the torchlight flickers" (where the unknown noun phrase swallowed the verb) */
+    if ((c->nk == NK_PROP || c->nk == NK_SURFACE || c->nk == NK_OTHER || c->nk == NK_IT || c->nk == NK_DIRNOUN) &&
+        (k + 1 < cl->c1 ? x->ch[k + 1].kind == 'w' : (c->nk == NK_OTHER && c->det)))
+        cl->how = 'x';
+    if (c->nk == NK_OTHER && (c->ownerPg || c->owner >= 0)) {   /* "her voice softens" */
+        cl->how = 'p';
+        cl->sk[cl->nsk++] = k;
+    }
+}
+
+/* the people a subject chunk stands for */
+static int subject_actors(Ctx *x, Clause *cl, int *out)
+{
+    int n = 0;
+    for (int s = 0; s < cl->nsk && n < MAX_SUBJ; s++) {
+        Chunk *c = &x->ch[cl->sk[s]];
+        bool group = c->nk == NK_GROUP;
+        if (c->nk == NK_ACTOR && c->pg == PG_THEY) {
+            /* "they both", "they all", or no one who goes by they (the narrator calls the player "you") */
+            const char *next = c->t1 < x->ntok ? x->tok[c->t1].w : "";
+            bool narratorPlayer = x->cast->speaker < 0;
+            bool anyThey = false;
+            for (int a = 0; a < x->cast->actorCount; a++)
+                anyThey |= gender_is(x, a, PG_THEY) && !(narratorPlayer && x->cast->actors[a].player);
+            group = !anyThey || !strcmp(next, "both") || !strcmp(next, "all") || !strcmp(next, "together");
+        }
+        if (group) {
+            /* the last group named; else everyone but the player (narrator) or speaker and listener */
+            if (x->nplural) {
+                for (int i = 0; i < x->nplural && n < MAX_SUBJ; i++) out[n++] = x->plural[i];
+            } else if (x->cast->speaker >= 0) {
+                out[n++] = x->cast->speaker;
+                if (x->you >= 0 && x->you != x->cast->speaker) out[n++] = x->you;
+            } else {
+                for (int a = 0; a < x->cast->actorCount && n < MAX_SUBJ; a++)
+                    if (!x->cast->actors[a].player) out[n++] = a;
+            }
+            continue;
+        }
+        resolve_chunk(x, c, -1, true);
+        if (c->actor >= 0) {
+            bool dup = false;
+            for (int i = 0; i < n; i++) dup |= out[i] == c->actor;
+            if (!dup) out[n++] = c->actor;
+        }
+    }
+    return n;
+}
+
+/* ------------------------------------------------------------------ cues */
+
+static void scan_cues(Ctx *x, int t0, int t1, Cues *cu)
+{
+    memset(cu, 0, sizeof *cu);
+    cu->intensity = 1;
+    cu->speed = 1;
+    for (int i = t0; i < t1; i++) {
+        const Tok *t = &x->tok[i];
+        if (t->punct || t->poss) continue;
+        if (t->neg && cu->nneg < 8) cu->neg[cu->nneg++] = i;
+        if (in_list(t->w, BE) || t->be) {
+            for (int j = i + 1; j < t1 && j <= i + 2; j++)
+                if (!x->tok[j].punct && ends_with(x->tok[j].w, "ing")) cu->loop = true;
+        }
+        for (int c = 0; LEX_CUES[c].w; c++) {
+            const LexWord *q = &LEX_CUES[c];
+            if (q->a == CUE_NEAR ? strcmp(t->w, q->w) != 0 : !lem_has(&t->lem, q->w)) continue;
+            switch (q->a) {
+            case CUE_INT: cu->intensity *= q->b / 100.0f; break;
+            case CUE_SPEED: cu->speed *= q->b / 100.0f; break;
+            case CUE_NEAR: if (!cu->near || q->b / 100.0f < cu->near) cu->near = q->b / 100.0f; break;
+            case CUE_LOOP: cu->loop = true; break;
+            case CUE_ONCE: cu->once = true; break;
+            case CUE_HOLD: cu->hold = true; break;
+            case CUE_COUNT: cu->count = q->b; break;
+            case CUE_PAUSE: {
+                cu->pause = true;
+                float l = !strcmp(q->w, "for_a_long_moment") ? 1.4f : 0.8f;
+                if (l > cu->pauseLen) cu->pauseLen = l;
+                break;
+            }
+            case CUE_NEG:
+                if (cu->nneg < 8) cu->neg[cu->nneg++] = i;
+                break;
+            case CUE_STOP:
+                if (i + 1 < t1 && ends_with(x->tok[i + 1].w, "ing")) cu->stop = true;
+                break;
+            default: break;
+            }
+        }
+    }
+}
+
+static void merge_cues(Cues *a, const Cues *b)
+{
+    a->intensity *= b->intensity;
+    a->speed *= b->speed;
+    a->loop |= b->loop;
+    a->once |= b->once;
+    a->hold |= b->hold;
+    a->stop |= b->stop;
+    if (b->count) a->count = b->count;
+    if (b->near && (!a->near || b->near < a->near)) a->near = b->near;
+}
+
+static bool repeatable(EmoteAction a)
+{
+    switch (a) {
+    case EA_NOD: case EA_SHAKE_HEAD: case EA_WAVE: case EA_BECKON: case EA_CLAP: case EA_CHEER: case EA_LAUGH:
+    case EA_TREMBLE: case EA_STOMP: case EA_TAP_FOOT: case EA_THINK: case EA_SCRATCH_HEAD: case EA_FIST:
+    case EA_JUMP: case EA_SWAY: case EA_DRINK: case EA_PAT: case EA_STROKE: case EA_SHAKE: case EA_POKE:
+    case EA_KNOCK: case EA_PACE: case EA_CIRCLE: case EA_POINT: case EA_TILT_HEAD:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool shortenable(EmoteAction a)
+{
+    switch (a) {
+    case EA_LOOK: case EA_LOOK_AWAY: case EA_LOWER_HEAD: case EA_RAISE_HEAD: case EA_EXPRESS: case EA_ARMS:
+    case EA_PLACE: case EA_HOLD: case EA_LEAN: case EA_FIST: case EA_TURN_AWAY:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* a move that ends up by someone: how close it gets can be said ("steps in close") */
+static bool moves_to(const EmoteCmd *c)
+{
+    return c->action == EA_APPROACH ||
+           (c->action == EA_MOVE && (c->rel == EREL_TO || c->rel == EREL_NEXT_TO || c->rel == EREL_FRONT));
+}
+
+static void set_near(EmoteCmd *c, float near)
+{
+    if (near > 0 && moves_to(c) && (!c->near || near < c->near)) c->near = near;
+}
+
+static void apply_cues(EmoteCmd *c, const Cues *cu)
+{
+    set_near(c, cu->near);
+    c->intensity *= cu->intensity;
+    c->speed *= cu->speed;
+    if (cu->count) c->count = cu->count;
+    if (cu->stop) c->mode = EM_STOP;
+    else if (cu->loop && repeatable(c->action) && c->mode == EM_ONCE) c->mode = EM_LOOP;
+    else if (cu->once && c->mode == EM_HOLD && shortenable(c->action)) c->mode = EM_ONCE;
+    else if (cu->hold && c->mode == EM_ONCE && (c->action == EA_EXPRESS || c->action == EA_LOOK)) c->mode = EM_HOLD;
+    if (c->intensity < 0.2f) c->intensity = 0.2f;
+    if (c->intensity > 2.5f) c->intensity = 2.5f;
+    if (c->speed < 0.3f) c->speed = 0.3f;
+    if (c->speed > 3.0f) c->speed = 3.0f;
+}
+
+/* ------------------------------------------------------------------ matching */
+
+typedef struct Match {
+    int pat;              /* LEX_PATTERNS index; -1 = "gives a nod" */
+    int score, first, last;
+    int bind[MAX_EL];
+    int lvAct, lvTarget;
+} Match;
+
+typedef struct Search {
+    Ctx *x;
+    const Clause *cl;
+    const bool *used;
+    int pat;
+    const PPat *pp;
+    int subj;
+    bool canInherit;
+    int cover;            /* >= 0: only matches that take in this chunk (the clause's main verb) */
+    EmotePart subjPart;   /* the clause is about a body part ("head dropping back"): EP_NONE if not */
+    bool garment;         /* ...or about clothes or hair ("tunic shifting at her hips") */
+    int thing;            /* ...or about something of theirs ("her voice drops", "her shadow falls"):
+                           * that noun's chunk, -1 */
+    Match cur;
+    Match *best;
+} Search;
+
+static bool holdable(const Ctx *x, int prop)
+{
+    return prop >= 0 && prop < x->cast->propCount && (x->cast->props[prop].flags & (EMOTE_PROP_HOLD | EMOTE_PROP_CARRY));
+}
+
+/* "with a hand on his back", "with one arm over the table": a hand of the doer's, how they do it */
+static bool with_part(const Ctx *x, const Chunk *c)
+{
+    return c->kind == 'n' && c->nk == NK_PART && (c->partFlags & 1) && c->t0 > 0 && !strcmp(x->tok[c->t0 - 1].w, "with");
+}
+
+static bool slot_ok(const Ctx *x, char slot, const Chunk *c, int subj)
+{
+    if (c->kind == 'p') return false;
+    const Tok *t = &x->tok[c->head];
+    if (slot == 'D') {
+        if (c->kind == 'w' && !c->noun) return word_exact(LEX_DIRS, t->w) != NULL;
+        return c->kind == 'n' && (c->nk == NK_DIRNOUN || (c->nk == NK_SURFACE && c->dir > 0));
+    }
+    if (slot == 'X') return c->kind == 'w' && axis_of(t->w) != EX_NONE;
+    if (!c->noun) return false;
+    switch (slot) {
+    case 'T':
+        return (c->nk == NK_ACTOR && c->actor >= 0) || c->nk == NK_PART || (c->nk == NK_PROP && c->prop >= 0) ||
+               c->nk == NK_SURFACE || (c->nk == NK_IT && c->prop >= 0) ||
+               (c->nk == NK_GROUP && !strcmp(t->w, "each_other"));
+    case 'A':
+        return (c->nk == NK_ACTOR && c->actor >= 0) || (c->nk == NK_GROUP && !strcmp(t->w, "each_other"));
+    case 'P':
+        return c->nk == NK_PART;
+    case 'Q':
+        /* "takes him by the hand", but "steadies him with a hand" is one of theirs */
+        return c->nk == NK_PART && !(with_part(x, c) && c->actor < 0);
+    case 'O':
+        return (c->nk == NK_PROP && c->prop >= 0) || c->nk == NK_SURFACE || (c->nk == NK_IT && c->prop >= 0);
+    case 'E':
+        return c->nk == NK_PART && (c->partFlags & 1) && (c->actor < 0 || c->actor == subj);
+    case 'H':
+        return ((c->nk == NK_PROP || c->nk == NK_IT) && holdable(x, c->prop));
+    default:
+        return false;
+    }
+}
+
+static bool el_match(const Search *s, const PEl *el, const Chunk *c)
+{
+    const Ctx *x = s->x;
+    if (c->kind == 'p') return false;
+    const Lemmas *l = &x->tok[c->head].lem;
+    switch (el->kind) {
+    case 'w':
+        if (c->kind != 'w') return false;
+        for (int i = 0; i < el->nalt; i++)
+            if (lem_has(l, el->alt[i])) return true;
+        return false;
+    case 'n':
+        for (int i = 0; i < el->nalt; i++)
+            if (lem_has(l, el->alt[i])) return true;
+        /* "the lid of the chest" is the chest, and its lid */
+        if (c->kind == 'n' && c->nk == NK_PROP)
+            for (int j = c->t0 + 1; j < c->t1; j++)
+                if (!strcmp(x->tok[j].w, "of"))
+                    for (int i = 0; i < el->nalt; i++)
+                        if (lem_has(&x->tok[j - 1].lem, el->alt[i])) return true;
+        /* "it" or "them" standing for a body part named just before: "closes her eyes, then opens them" */
+        if (c->kind == 'n' && c->nk == NK_PART && pronoun(x->tok[c->head].w))
+            for (int i = 0; i < el->nalt; i++) {
+                const LexWord *pw = word_exact(LEX_PARTS, el->alt[i]);
+                if (pw && (EmotePart)pw->a == c->part) return true;
+            }
+        return false;
+    default:
+        return slot_ok(x, el->slot, c, s->subj);
+    }
+}
+
+static int el_score(const PEl *el)
+{
+    switch (el->kind) {
+    case 'w': return el->opt ? 2 : 3;
+    case 'n': return el->opt ? 3 : 5;
+    default: return el->opt ? 3 : 4;
+    }
+}
+
+static bool body_moves(EmoteAction a)
+{
+    return a == EA_MOVE || a == EA_APPROACH || a == EA_RETREAT || a == EA_PACE || a == EA_CIRCLE || a == EA_SIT ||
+           a == EA_KNEEL || a == EA_CROUCH || a == EA_LIE || a == EA_CRAWL || a == EA_STAND || a == EA_JUMP ||
+           a == EA_SLUMP || a == EA_COWER;
+}
+
+/* touches a hand can go on doing where it already is */
+static bool touch_like(EmoteAction a)
+{
+    return a == EA_STROKE || a == EA_PAT || a == EA_TOUCH || a == EA_PLACE || a == EA_HOLD;
+}
+
+/* actions whose target is somewhere or someone else */
+static bool aimed_elsewhere(EmoteAction a)
+{
+    switch (a) {
+    case EA_MOVE: case EA_APPROACH: case EA_RETREAT: case EA_PACE: case EA_CIRCLE: case EA_LEAN: case EA_SIT:
+    case EA_KNEEL: case EA_CROUCH: case EA_LIE: case EA_CRAWL: case EA_KISS: case EA_HUG: case EA_PUSH: case EA_PULL:
+    case EA_TURN: case EA_STRIKE: case EA_KICK: case EA_HANDSHAKE: case EA_GIVE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* body parts whose moving moves the whole body: "her knees hit the floor", "hips sink onto his lap" */
+static bool part_carries(EmotePart p)
+{
+    return p == EP_BODY || p == EP_LEG || p == EP_KNEE || p == EP_FOOT || p == EP_HIP || p == EP_REAR || p == EP_LAP;
+}
+
+static const char *const GARMENTS[] = {
+    "tunic", "robe", "cloak", "cape", "coat", "shirt", "dress", "skirt", "sash", "hem", "sleeve", "vest", "jerkin",
+    "hood", "scarf", "collar", "fabric", "cloth", "clothes", "clothing", "garb", "gown", "blouse", "bodice", "chemise",
+    "doublet", "trousers", "breeches", "pants", "leggings", "kilt", "loincloth", "hair", "braid", "ponytail", "mane",
+    "curl", "strand", "fringe", "bang", "lock", "tress", "hat", "helm", "helmet", NULL
+};
+
+/* What the clause is about when it opens with a body part, clothes or some other thing of
+ * someone's, and no one's doing ("the orange tunic shifting at her hips", "head dropping back",
+ * "her voice comes out in a whisper", "her shadow falls across the bench") */
+static void clause_part_subject(Ctx *x, const Clause *cl, EmotePart *part, bool *garment, int *thing)
+{
+    *part = EP_NONE;
+    *garment = false;
+    *thing = -1;
+    int k = cl->c0;
+    while (k < cl->c1 && (x->ch[k].kind == 'p' || skip_lead(x, &x->ch[k]))) k++;
+    if (k + 1 >= cl->c1) return;
+    const Chunk *c = &x->ch[k];
+    /* "her shadow falls": "her" read as a person, then the thing as a word of its own */
+    if (c->kind == 'n' && c->nk == NK_ACTOR && c->t1 == c->t0 + 1 && !strcmp(x->tok[c->t0].w, "her") &&
+        k + 2 < cl->c1 && x->ch[k + 1].kind == 'w' && x->ch[k + 2].kind == 'w' && !is_verbish(&x->tok[x->ch[k + 1].head]) &&
+        !in_list(x->tok[x->ch[k + 1].head].w, FUNC)) {
+        *thing = k + 1;
+        return;
+    }
+    if (c->kind != 'n' || !c->noun || x->ch[k + 1].kind != 'w') return;
+    if (c->nk == NK_PART) *part = c->part;
+    if (c->nk == NK_PART || c->nk == NK_OTHER) {
+        char w[WLEN];
+        snprintf(w, sizeof w, "%s", x->tok[c->head].w);
+        size_t n = strlen(w);
+        if (n > 3 && w[n - 1] == 's' && w[n - 2] != 's') w[n - 1] = 0;   /* "locks", "sleeves" */
+        *garment = in_list(x->tok[c->head].w, GARMENTS) || in_list(w, GARMENTS);
+        static const char *const POSS[] = { "his", "her", "their", "its", "my", "your", "our", NULL };
+        if (!*garment && c->nk == NK_OTHER && in_list(x->tok[c->t0].w, POSS)) *thing = k;
+    }
+}
+
+static void leaf(Search *s, int score)
+{
+    const Ctx *x = s->x;
+    const LexPattern *lp = &LEX_PATTERNS[s->pat];
+    if (s->cover >= 0 && (s->cur.first > s->cover || s->cur.last < s->cover)) return;
+    /* "the orange tunic shifting at her hips", "teal cape shifting behind him": clothes and hair
+     * moving aren't their wearer doing anything */
+    if (s->garment && !(lp->flags & LX_NOTHING)) return;
+    /* "her voice drops near your ear", "her smugness returning in full force": the thing does
+     * it, not its owner, so only a phrase about the thing itself ("her breath hitches") */
+    /* (what it says about their face is still theirs: "her voice is warm" is a smile) */
+    if (s->thing >= 0 && !(lp->flags & LX_NOTHING) && s->cur.first != s->thing && lp->action != EA_EXPRESS &&
+        lp->action != EA_SIGH && lp->action != EA_LAUGH && lp->action != EA_TREMBLE)
+        return;
+    /* "head dropping back against the stone": a head, a hand or a chest doesn't walk or sit
+     * anyone down (legs, knees, hips and the body as a whole do) */
+    if (s->subjPart != EP_NONE && body_moves(lp->action) && !part_carries(s->subjPart)) return;
+    if (x->handSubj && body_moves(lp->action)) return;   /* "her fingers ..., slide down to grip your sleeve" */
+    if (lp->flags & LX_OWN) {
+        /* "hands on her hips" said of someone else's hips is a touch, not an arm pose */
+        for (int e = 0; e < s->pp->n; e++) {
+            int k = s->cur.bind[e];
+            if (k < 0 || s->pp->el[e].kind != 'n') continue;
+            const Chunk *c = &x->ch[k];
+            /* (a "his" that fits the subject as well can be his own: "laces his fingers together") */
+            if (c->noun && c->nk == NK_PART && c->actor >= 0 && c->actor != s->subj &&
+                !(c->ownerPg && s->subj >= 0 && pron_fits(x, s->subj, c->ownerPg)))
+                return;
+        }
+    }
+    if (lp->flags & LX_OTHER) {
+        /* "lifts your arm" moves someone else's; "lifts her arm" said of her own isn't this */
+        bool other = false;
+        for (int e = 0; e < s->pp->n && !other; e++) {
+            int k = s->cur.bind[e];
+            if (k < 0) continue;
+            const Chunk *c = &x->ch[k];
+            other = c->noun && c->nk == NK_PART && c->actor >= 0 && c->actor != s->subj;
+        }
+        if (!other) return;
+    }
+    if (lp->flags & LX_NEEDT) {
+        bool has = false;
+        for (int e = 0; e < s->pp->n && !has; e++) {
+            int k = s->cur.bind[e];
+            if (k < 0) continue;
+            const PEl *el = &s->pp->el[e];
+            if (el->kind == 's' && strchr("TAOHPQ", el->slot)) has = true;
+            if (el->kind == 'n' && x->ch[k].noun && x->ch[k].actor >= 0 && x->ch[k].actor != s->subj &&
+                (x->ch[k].nk == NK_PART || x->ch[k].nk == NK_ACTNOUN))
+                has = true;
+        }
+        if (!has && (lp->flags & LX_RECIP) && s->cl->nsubj > 1) has = true;   /* "they kiss" */
+        bool carry = !has && !s->canInherit && ((x->touchCarry && touch_like(lp->action)) || (lp->flags & LX_CONTEXT));
+        if (!has && !s->canInherit && !carry) return;
+        if (!has && !carry) score -= 2;
+    }
+    if (score > s->best->score) {
+        *s->best = s->cur;
+        s->best->score = score;
+        s->best->pat = s->pat;
+    }
+}
+
+static void search(Search *s, int ei, int ci, int score)
+{
+    const PPat *p = s->pp;
+    if (ei == p->n) {
+        if (s->cur.first >= 0) leaf(s, score);
+        return;
+    }
+    const PEl *el = &p->el[ei];
+    if (el->opt) {
+        s->cur.bind[ei] = -1;
+        search(s, ei + 1, ci, score);
+    }
+    int pen = 0;
+    bool started = s->cur.first >= 0;
+    for (int k = ci; k < s->cl->c1; k++) {
+        if (s->used[k]) {
+            if (started) break;
+            continue;
+        }
+        const Chunk *c = &s->x->ch[k];
+        if (el_match(s, el, c)) {
+            int f = s->cur.first, l = s->cur.last;
+            s->cur.bind[ei] = k;
+            if (!started) s->cur.first = k;
+            s->cur.last = k;
+            search(s, ei + 1, k + 1, score + el_score(el) - pen);
+            s->cur.bind[ei] = -1;
+            s->cur.first = f;
+            s->cur.last = l;
+        }
+        if (started) {
+            /* skipping a person or a thing usually means the pattern is about something else */
+            if (c->kind == 'n' && (c->nk == NK_ACTOR || c->nk == NK_PROP || c->nk == NK_IT)) break;
+            /* ... or a body part it comes with: "sprawls back with one arm over the table" is the arm
+             * over it (but "slides from her shoulder to his head" goes on past the shoulder) */
+            if (c->kind == 'n' && c->nk == NK_PART && c->noun && c->t0 > 0 && !strcmp(s->x->tok[c->t0 - 1].w, "with")) break;
+            /* ... and so does skipping "to give": "steps aside to give them room" isn't stepping to
+             * them (but "guides it to rest on her waist" is the hand's resting: the object's) */
+            if (c->kind == 'w' && c->t0 > 0 && (!strcmp(s->x->tok[c->t0 - 1].w, "to") || ends_with(s->x->tok[c->t0 - 1].w, "_to")) &&
+                is_verbish(&s->x->tok[c->head])) {
+                bool obj = false;
+                for (int e = 0; e < ei && !obj; e++) obj = s->cur.bind[e] >= 0 && s->x->ch[s->cur.bind[e]].kind == 'n';
+                if (!obj) break;
+            }
+            pen += c->kind == 'n' ? 2 : 1;
+            if (k - ci + 1 > MAX_GAP) break;
+        }
+    }
+}
+
+static void light_verb(Ctx *x, const Clause *cl, const bool *used, int subj, Match *best, int cover)
+{
+    for (int k = cl->c0; k < cl->c1; k++) {
+        const Chunk *c = &x->ch[k];
+        if (used[k] || c->kind != 'w' || (cover >= 0 && k != cover)) continue;
+        bool lv = false;
+        for (int i = 0; LEX_LIGHT_VERBS[i] && !lv; i++) lv = lem_has(&x->tok[c->head].lem, LEX_LIGHT_VERBS[i]);
+        if (!lv) continue;
+        int j = k + 1, ia = -1, an = -1, t = -1;
+        if (j < cl->c1 && !used[j] && x->ch[j].kind == 'n' && x->ch[j].nk == NK_ACTOR && x->ch[j].actor >= 0) ia = j++;
+        if (j < cl->c1 && !used[j] && x->ch[j].kind == 'n' && x->ch[j].nk == NK_ACTNOUN) an = j++;
+        else continue;
+        int last = j - 1;
+        if (j + 1 < cl->c1 && !used[j] && !used[j + 1] && x->ch[j].kind == 'w' &&
+            in_list(x->tok[x->ch[j].head].w, LOOK_PREPS) && slot_ok(x, 'T', &x->ch[j + 1], subj)) {
+            t = j + 1;
+            last = j + 1;
+        }
+        int score = 3 + 5 + (ia >= 0 ? 4 : 0) + (t >= 0 ? 7 : 0) + 1;
+        if (score > best->score) {
+            memset(best, 0, sizeof *best);
+            for (int e = 0; e < MAX_EL; e++) best->bind[e] = -1;
+            best->pat = -1;
+            best->score = score;
+            best->first = k;
+            best->last = last;
+            best->lvAct = an;
+            best->lvTarget = t >= 0 ? t : ia;
+        }
+    }
+}
+
+extern bool emote_debug_chunks;
+
+/* The clause's main verb: the first verb after its subject ("He slowly reaches for...",
+ * "Leaning against the pillar"), or -1 when there's none ("arms loose at his sides"). */
+static int main_verb(Ctx *x, const Clause *cl)
+{
+    int k = cl->c0;
+    while (k < cl->c1 && (x->ch[k].kind == 'p' || skip_lead(x, &x->ch[k]))) k++;
+    for (; k < cl->c1; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->kind != 'w') continue;
+        const Tok *t = &x->tok[c->head];
+        if (is_func(t->w) || in_list(t->w, BE) || (ends_with(t->w, "ly") && !is_verbish(t))) continue;
+        /* "You feel her hand on your shoulder", "sees him flinch": what's felt or seen is what happens */
+        static const char *const PERCEIVE[] = { "feel", "sense", "notice", "see", "hear", "watch", "find", NULL };
+        for (int i = 0; PERCEIVE[i]; i++)
+            if (lem_has(&t->lem, PERCEIVE[i])) return -1;
+        /* "I start slowly moving my hand", "keeps stroking", "begins to pace": the verb after it */
+        static const char *const ASPECT[] = { "start", "begin", "keep", "continue", "resume", "try", "go_on", NULL };
+        bool aspect = false;
+        for (int i = 0; ASPECT[i] && !aspect; i++) aspect = lem_has(&t->lem, ASPECT[i]);
+        if (aspect) {
+            int j = k + 1;
+            while (j < cl->c1 && x->ch[j].kind == 'w' && (ends_with(x->tok[x->ch[j].head].w, "ly") || !strcmp(x->tok[x->ch[j].head].w, "to"))) j++;
+            if (j < cl->c1 && x->ch[j].kind == 'w' && is_verbish(&x->tok[x->ch[j].head])) {
+                k = j - 1;
+                continue;
+            }
+        }
+        return is_verbish(t) ? k : -1;
+    }
+    return -1;
+}
+
+/* "eases back to reach up", "steps aside to give them room": a "to" before it makes a second
+ * thing they do, not a description */
+static bool infinitive(const Ctx *x, const Clause *cl, const Match *m)
+{
+    const Chunk *c = &x->ch[m->first];
+    if (c->kind != 'w' || c->t0 <= x->ch[cl->c0].t0) return false;
+    const char *w = x->tok[c->t0 - 1].w;
+    /* "walks over_to pick it up" (not "guides it to rest on her waist": the object does that) */
+    if (!strcmp(w, "to") || ends_with(w, "_to")) {
+        int k = m->first - 2;   /* before the "to" */
+        if (k >= cl->c0) {
+            const Chunk *o = &x->ch[k];
+            if (o->kind == 'n' && (o->nk == NK_ACTOR || o->nk == NK_IT || o->nk == NK_PART) && o->t1 == c->t0 - 1) return false;
+        }
+        return true;
+    }
+    /* "snorts from where she's kneeling by the crate": a subject of its own, so a clause of its own */
+    if (m->first > cl->c0) {
+        const Chunk *p = &x->ch[m->first - 1];
+        if (p->kind == 'n' && p->nk == NK_ACTOR && p->pg && p->pc == PC_SUBJ) return true;   /* not "feeling him press" */
+    }
+    return false;
+}
+
+
+/* What a clause's leftover words may still say once its main verb is read: the face, the eyes,
+ * the head, a sound, a pose of one's own body. Nothing that moves them, sits them down or puts a
+ * hand on anyone. */
+static bool aside_action(const Ctx *x, const Match *m, int subj)
+{
+    EmoteAction a;
+    if (m->pat >= 0) {
+        const LexPattern *lp = &LEX_PATTERNS[m->pat];
+        if (lp->flags & LX_NOTHING) return true;
+        a = lp->action;
+    } else
+        a = m->lvAct >= 0 ? (EmoteAction)LEX_ACTNOUNS[x->ch[m->lvAct].actnoun].a : EA_NONE;
+    switch (a) {
+    case EA_LOOK: case EA_GLANCE: case EA_LOOK_AWAY: case EA_NOD: case EA_SHAKE_HEAD: case EA_TILT_HEAD:
+    case EA_LOWER_HEAD: case EA_RAISE_HEAD: case EA_EXPRESS: case EA_SIGH: case EA_LAUGH: case EA_TREMBLE:
+    case EA_SHRUG: case EA_FLINCH: case EA_PIECE:
+        return true;
+    case EA_ARMS: case EA_BEHAVIOUR:
+        /* their own arms ("arms crossed"), not a hold on someone else */
+        if (m->pat < 0) return a == EA_ARMS;
+        for (int e = 0; e < g_pats[m->pat].n; e++) {
+            int k = m->bind[e];
+            if (k < 0) continue;
+            const Chunk *c = &x->ch[k];
+            if (c->noun && (c->nk == NK_ACTOR || c->nk == NK_PART) && c->actor >= 0 && c->actor != subj) return false;
+        }
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* "looks down AT the hand on his breastplate": the reading after the main verb is what a
+ * preposition of it is about, so description; "taps her fingers against her knee" reads the
+ * verb's own object, so it's what's done */
+static bool prep_between(const Ctx *x, int mv, int first)
+{
+    static const char *const PREPS[] = {
+        "at", "to", "toward", "towards", "on", "upon", "onto", "into", "in", "over", "under", "across", "against",
+        "with", "of", "from", "by", "near", "beside", "behind", "around", "through", "along", "for", "about",
+        "after", "past", "between", "before", "like", "as", "down_at", "up_at", "back_at", "over_at", "toward",
+        NULL
+    };
+    if (first <= mv) return false;
+    for (int k = mv + 1; k < first; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->kind == 'w' && (in_list(x->tok[c->head].w, PREPS) || ends_with(x->tok[c->head].w, "_at"))) return true;
+    }
+    return false;
+}
+
+static void best_match(Ctx *x, const Clause *cl, const bool *used, int subj, bool canInherit, int cover,
+                       EmotePart subjPart, bool garment, int thing, Match *best)
+{
+    memset(best, 0, sizeof *best);
+    best->score = -1;
+    Search s = { .x = x, .cl = cl, .used = used, .subj = subj, .canInherit = canInherit, .cover = cover,
+                 .subjPart = subjPart, .garment = garment, .thing = thing, .best = best };
+    for (int p = 0; p < LEX_PATTERN_COUNT; p++) {
+        if (LEX_PATTERNS[p].action == EA_NONE && !(LEX_PATTERNS[p].flags & LX_NOTHING)) continue;   /* didn't resolve */
+        if (LEX_PATTERNS[p].flags & LX_MANNER) continue;   /* only colours what was done */
+        s.pat = p;
+        s.pp = &g_pats[p];
+        memset(&s.cur, 0, sizeof s.cur);
+        for (int e = 0; e < MAX_EL; e++) s.cur.bind[e] = -1;
+        s.cur.first = s.cur.last = -1;
+        search(&s, 0, cl->c0, 0);
+    }
+    light_verb(x, cl, used, subj, best, cover);
+}
+
+/* Is the match something done, not description: it reads the clause's main verb, or a verb of
+ * its own ("to reach up", "it to rest on her waist", "where she's kneeling") */
+static bool predicate(const Ctx *x, const Clause *cl, const Match *m, int mv, int subj)
+{
+    if (mv >= 0 && m->first <= mv && mv <= m->last) return true;
+    if (infinitive(x, cl, m)) return true;
+    /* "steadies him with a hand on his back": the hand is how they do it */
+    if (with_part(x, &x->ch[m->first]) && (x->ch[m->first].actor < 0 || x->ch[m->first].actor == subj)) return true;
+    if (m->pat < 0) return false;
+    const PPat *pp = &g_pats[m->pat];
+    for (int e = 0; e < pp->n; e++) {
+        int k = m->bind[e];
+        if (k <= m->first || pp->el[e].kind != 'w') continue;
+        const Chunk *c = &x->ch[k];
+        if (!is_verbish(&x->tok[c->head]) || c->t0 < 1) continue;
+        const char *w = x->tok[c->t0 - 1].w;
+        if (!strcmp(w, "to") || ends_with(w, "_to")) return true;
+    }
+    return false;
+}
+
+static int find_matches(Ctx *x, const Clause *cl, int subj, bool canInherit, Match *out, int max, bool *aside)
+{
+    bool used[MAX_CHUNK];
+    memset(used, 0, sizeof used);
+    int n = 0;
+    *aside = false;
+    /* "lets the silence stretch", "lets her tunic pull taut", "lets that hang": whatever is let do
+     * something isn't a body, so neither is what it does ("lets her eyes close" is) */
+    for (int k = cl->c0; k + 1 < cl->c1; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->kind != 'w' || !(lem_has(&x->tok[c->head].lem, "let") || lem_has(&x->tok[c->head].lem, "allow"))) continue;
+        const Chunk *d = &x->ch[k + 1];
+        static const char *const things[] = {
+            "that", "this", "it", "silence", "quiet", "moment", "pause", "word", "words", "question", "tension",
+            "comment", "remark", "statement", "offer", "threat", "thought", "implication", "admission", "answer",
+            "beat", "name", "joke", "promise", "warning", "sound", "noise", "tunic", "robe", "cloak", "dress",
+            "skirt", "sash", "shirt", "coat", "cape", "hood", "blanket", "fabric", "cloth", NULL
+        };
+        bool thing = (d->kind == 'n' && (d->nk == NK_OTHER || (d->nk == NK_IT && d->prop < 0))) ||
+                     (d->kind == 'w' && in_list(x->tok[d->head].w, things));
+        /* clothes are listed as body parts too ("tunic" is the chest), but "lets her tunic pull taut"
+         * is the cloth; "lets her eyes close" is her */
+        for (int t = d->t0; t < d->t1 && !thing && d->nk != NK_ACTOR; t++) thing = in_list(x->tok[t].w, things);
+        if (!thing) continue;
+        for (int j = k; j < cl->c1; j++) used[j] = true;
+        *aside = true;
+        break;
+    }
+    /* "feeling him press against her", "sees Mira flinch": what someone is seen or felt doing is
+     * theirs, not the one feeling it (and who it's aimed at, from their side, isn't known); "I
+     * feel myself slipping" is still mine */
+    for (int k = cl->c0; k + 2 < cl->c1; k++) {
+        const Chunk *c = &x->ch[k], *who = &x->ch[k + 1], *v = &x->ch[k + 2];
+        if (c->kind != 'w' || !(lem_has(&x->tok[c->head].lem, "feel") || lem_has(&x->tok[c->head].lem, "sense") ||
+                                lem_has(&x->tok[c->head].lem, "hear") || lem_has(&x->tok[c->head].lem, "notice") ||
+                                lem_has(&x->tok[c->head].lem, "see")))
+            continue;
+        if (who->kind != 'n' || who->nk != NK_ACTOR || who->pc == PC_SUBJ || who->pc == PC_REFL || v->kind != 'w' || !is_verbish(&x->tok[v->head]) ||
+            ends_with(x->tok[v->head].w, "ly"))
+            continue;
+        for (int j = k + 2; j < cl->c1; j++) used[j] = true;
+        break;
+    }
+    EmotePart subjPart;
+    bool garment;
+    int thing;
+    clause_part_subject(x, cl, &subjPart, &garment, &thing);
+    int mv = main_verb(x, cl);
+    while (n < max) {
+        Match best;
+        best_match(x, cl, used, subj, canInherit && n == 0, -1, subjPart, garment, thing, &best);
+        if (best.score < 3) break;
+        bool own = predicate(x, cl, &best, mv, subj);
+        /* the main verb's reading first, when what scores higher elsewhere is only description
+         * ("looks down at the hand on his breastplate") */
+        if (n == 0 && !own && mv >= 0 && !used[mv] && prep_between(x, mv, best.first)) {
+            Match bm;
+            best_match(x, cl, used, subj, canInherit, mv, subjPart, garment, thing, &bm);
+            if (bm.score >= 3) {
+                best = bm;
+                own = true;
+            }
+        }
+        /* What's left of a clause once its main verb has its words is mostly description: "the
+         * orange tunic shifting at her hips", "the hand on his breastplate". Only what a face, eyes,
+         * head or one's own arms do is read there, or a verb of its own ("eases back to reach up");
+         * anything else would be a second action made of a scrap of description, and a wrong
+         * action is worse than none. */
+        if (n > 0 && !own && !aside_action(x, &best, subj)) {
+            for (int k = best.first; k <= best.last; k++) used[k] = true;
+            if (emote_debug_chunks) fprintf(stderr, "    (dropped: %s)\n", best.pat >= 0 ? emote_pattern_spec(best.pat) : "(light verb)");
+            continue;
+        }
+        for (int k = best.first; k <= best.last; k++) used[k] = true;
+        if (best.pat >= 0) {
+            /* "watches you sit", "watches your lips meet the rim": the verb after whoever is
+             * watched is what they do, not the watcher */
+            EmoteAction a = LEX_PATTERNS[best.pat].action;
+            int j = best.last + 1;
+            const Chunk *o = &x->ch[best.last];
+            if ((a == EA_LOOK || a == EA_GLANCE) && j < cl->c1 && o->kind == 'n' && (o->nk == NK_ACTOR || o->nk == NK_PART) &&
+                x->ch[j].kind == 'w' && is_verbish(&x->tok[x->ch[j].head]) && !is_func(x->tok[x->ch[j].head].w) &&
+                !ends_with(x->tok[x->ch[j].head].w, "ly") && !ends_with(x->tok[x->ch[j].head].w, "ed"))   /* "looks at her, startled" */
+                for (; j < cl->c1; j++) used[j] = true;
+        }
+        if (emote_debug_chunks) {
+            fprintf(stderr, "    match %d score=%d [", n, best.score);
+            for (int k = best.first; k <= best.last; k++)
+                for (int t = x->ch[k].t0; t < x->ch[k].t1; t++) fprintf(stderr, "%s%s", k > best.first || t > x->ch[k].t0 ? " " : "", x->tok[t].w);
+            fprintf(stderr, "]  %s\n", best.pat >= 0 ? emote_pattern_spec(best.pat) : "(light verb)");
+        }
+        out[n++] = best;
+    }
+    /* in the order they're written */
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && out[j].first < out[j - 1].first; j--) {
+            Match t = out[j];
+            out[j] = out[j - 1];
+            out[j - 1] = t;
+        }
+    return n;
+}
+
+/* ------------------------------------------------------------------ commands */
+
+static void cmd_init(EmoteCmd *c, int actor, EmoteAction act, EmoteMode mode)
+{
+    memset(c, 0, sizeof *c);
+    c->actor = actor;
+    c->action = act;
+    c->mode = mode;
+    c->intensity = 1;
+    c->speed = 1;
+    c->clause = -1;
+}
+
+static EmoteRef ref_of(Ctx *x, const Chunk *c, int actor)
+{
+    EmoteRef r = { 0 };
+    const Tok *t = &x->tok[c->head];
+    if (c->kind == 'w' && !c->noun) {
+        const LexWord *d = word_exact(LEX_DIRS, t->w);
+        if (d) { r.kind = ER_DIR; r.id = d->a; }
+        return r;
+    }
+    switch (c->nk) {
+    case NK_ACTOR:
+        if (c->actor >= 0) { r.kind = ER_ACTOR; r.id = c->actor; }
+        break;
+    case NK_GROUP:
+        r.kind = ER_ACTOR;
+        r.id = other_actor(x, actor);
+        break;
+    case NK_PART: {
+        int o = c->actor;
+        /* "leans back on one hand", "props herself up on an elbow": a hand no one owns that someone
+         * leans or sits on is their own (but "guides one hand down" is someone else's, and "the hand
+         * on his breastplate" one already there) */
+        bool own = x->refOwnEff && (c->partFlags & 1) && !in_list(x->tok[c->t0].w, DEFINITE);
+        if (o < 0) o = (c->partFlags & 2) || own ? actor : other_actor(x, actor);
+        r.kind = ER_ACTOR;
+        r.id = o;
+        r.part = c->part;
+        r.side = c->side ? c->side : (c->plural && pairable(c->part)) ? ES_BOTH : ES_ANY;
+        break;
+    }
+    case NK_PROP:
+    case NK_IT:
+        if (c->prop >= 0) { r.kind = ER_PROP; r.id = c->prop; }
+        break;
+    case NK_SURFACE:
+        r.kind = ER_SURFACE;
+        r.id = c->surface;
+        break;
+    case NK_DIRNOUN:
+        r.kind = ER_DIR;
+        r.id = c->dir;
+        break;
+    default:
+        break;
+    }
+    return r;
+}
+
+static int addressee_for(const Ctx *x, int actor)
+{
+    if (x->addressee >= 0 && x->addressee != actor) return x->addressee;
+    if (x->you >= 0 && x->you != actor) return x->you;
+    for (int a = 0; a < x->cast->actorCount; a++)
+        if (a != actor && x->cast->actors[a].player) return a;
+    return -1;
+}
+
+static bool has_gaze(const Ctx *x, int actor)
+{
+    for (int i = x->clauseCmd0; i < x->out->count; i++) {
+        const EmoteCmd *c = &x->out->cmds[i];
+        if (c->actor == actor && (c->action == EA_LOOK || c->action == EA_GLANCE || c->action == EA_LOOK_AWAY ||
+                                  c->action == EA_TURN_AWAY))
+            return true;
+    }
+    return false;
+}
+
+static bool posture(EmoteAction a)
+{
+    return a == EA_SIT || a == EA_LIE || a == EA_KNEEL || a == EA_CROUCH || a == EA_LEAN || a == EA_STAND ||
+           a == EA_CRAWL;
+}
+
+/* Who's with whom: a touch, a kiss, a position, kneeling at someone's feet or sitting in their
+ * lap pairs the two of them, for the pronouns of the messages after ("I kiss her" is whoever was
+ * just with you). */
+static void note_partners(Ctx *x, const EmoteCmd *c)
+{
+    if (c->implied || c->mode == EM_STOP || c->target.kind != ER_ACTOR || c->actor < 0) return;
+    int t = c->target.id;
+    if (t < 0 || t == c->actor || t >= EMOTE_MAX_ACTORS || c->actor >= EMOTE_MAX_ACTORS) return;
+    bool pairs = false;
+    switch (c->action) {
+    case EA_PLACE: case EA_TOUCH: case EA_PAT: case EA_STROKE: case EA_HOLD: case EA_SHAKE: case EA_PUSH:
+    case EA_PULL: case EA_HUG: case EA_POKE: case EA_KISS: case EA_HANDSHAKE: case EA_SEX:
+    case EA_KNEEL: case EA_SIT: case EA_LIE: case EA_TEMPO:
+        pairs = true;
+        break;
+    case EA_BEHAVIOUR: {
+        const EmoteBehaviour *b = emote_behaviour_get(c->ext);
+        pairs = b && b->position;
+        break;
+    }
+    case EA_MOVE: case EA_APPROACH:
+        pairs = c->near > 0.0f && c->near < 0.6f;   /* right up to them */
+        break;
+    default:
+        break;
+    }
+    if (!pairs) return;
+    /* someone in a position stays paired with the one they're in it with: a hand on a bystander
+     * ("I reach for Mira's hand" while kneeling for William) doesn't change whom "him" is */
+    bool position = c->action == EA_SEX || (c->action == EA_BEHAVIOUR && emote_behaviour_get(c->ext)->position);
+    if (!position && ((x->inPos[c->actor] && x->partner[c->actor] != t) || (x->inPos[t] && x->partner[t] != c->actor)))
+        return;
+    if (position) {
+        for (int a = 0; a < EMOTE_MAX_ACTORS; a++)
+            if (x->inPos[a] && (a == c->actor || a == t || x->partner[a] == c->actor || x->partner[a] == t)) x->inPos[a] = false;
+        x->inPos[c->actor] = x->inPos[t] = true;
+    }
+    x->partner[c->actor] = t;
+    x->partner[t] = c->actor;
+}
+
+static void emit(Ctx *x, EmoteCmd *c)
+{
+    EmoteScript *o = x->out;
+    if (o->count >= EMOTE_MAX_CMDS) return;
+    /* "presses into the adventurer's palm", "hips shifting into his grip": into someone's hand is
+     * leaning into it, not walking over to it */
+    if (c->action == EA_MOVE && c->target.kind == ER_ACTOR && c->target.id != c->actor &&
+        (c->target.part == EP_HAND || c->target.part == EP_FINGER || c->target.part == EP_FIST)) {
+        c->action = EA_LEAN;
+        c->rel = EREL_NONE;
+    }
+    /* "watches with hooded eyes", "lifts her gaze": eyes look, they aren't looked at or held */
+    if (c->target.kind == ER_ACTOR && c->target.id == c->actor && c->target.part == EP_EYES && c->mode != EM_STOP) {
+        if (c->action == EA_HOLD || c->action == EA_TOUCH) return;
+        if (c->action == EA_LOOK || c->action == EA_GLANCE) {
+            c->target.kind = ER_NONE;
+            c->target.id = -1;
+            c->target.part = EP_NONE;
+        }
+    }
+    /* looking at, holding or grabbing their whole self ("eyes fixed on the two of them" read as
+     * himself, "catches herself"): a misreading, and acting it out is worse than nothing */
+    if (c->target.kind == ER_ACTOR && c->target.id == c->actor && c->target.part == EP_NONE && c->mode != EM_STOP) {
+        switch (c->action) {
+        case EA_LOOK: case EA_GLANCE: case EA_HOLD: case EA_TOUCH: case EA_PAT: case EA_PLACE: case EA_PUSH:
+        case EA_PULL: case EA_POKE: case EA_KISS: case EA_HUG: case EA_SHAKE: case EA_STRIKE: case EA_APPROACH:
+        case EA_MOVE: case EA_HANDSHAKE:
+            return;
+        case EA_SIT: case EA_KNEEL: case EA_CROUCH: case EA_LIE: case EA_LEAN: case EA_STAND:
+            /* "settles cross-legged beside them" read as beside himself: just the posture */
+            c->target.kind = ER_NONE;
+            c->target.id = -1;
+            c->rel = EREL_NONE;
+            break;
+        default:
+            break;
+        }
+    }
+    /* the same thing said twice in one breath ("glares, jaw clenched"; "hops onto the table and sits") */
+    if (x->groupUsed) {
+        for (int i = 0; i < o->count; i++) {
+            const EmoteCmd *p = &o->cmds[i];
+            if (p->group != x->group || p->actor != c->actor || p->action != c->action || p->ext != c->ext) continue;
+            bool sameTarget = p->target.kind == c->target.kind && p->target.id == c->target.id &&
+                              p->target.part == c->target.part;
+            if (sameTarget && p->expr == c->expr && p->arms == c->arms && p->mode == c->mode) return;
+            if (posture(c->action) && c->target.kind == ER_NONE) return;
+        }
+        /* "walks over and kneels beside the chest", "drops to all fours and crawls to the door":
+         * the bare step is part of the one that says where */
+        if (c->target.kind != ER_NONE && (c->action == EA_MOVE || posture(c->action))) {
+            for (int i = o->count - 1; i >= 0; i--) {
+                const EmoteCmd *p = &o->cmds[i];
+                /* ... and so is a step with nowhere said ("steps close behind him") */
+                bool step = p->action == EA_MOVE && p->target.kind == ER_DIR && p->target.id == ED_FORWARD && p->mode == EM_ONCE;
+                if (p->group != x->group || p->actor != c->actor || (p->target.kind != ER_NONE && !step)) continue;
+                if (p->action != EA_APPROACH && !step && !(p->action == c->action && posture(c->action))) continue;
+                memmove(&o->cmds[i], &o->cmds[i + 1], sizeof o->cmds[0] * (size_t)(o->count - i - 1));
+                o->count--;
+                if (x->clauseCmd0 > i) x->clauseCmd0--;
+            }
+        }
+    }
+    open_group(x);
+    c->group = x->group;
+    c->clause = x->clauseIdx;
+    o->cmds[o->count++] = *c;
+    if (x->clauseIdx >= 0) o->clauses[x->clauseIdx].group = x->group;
+    note_partners(x, c);
+}
+
+/* rewrites that read better as something else */
+static void apply_rules(EmoteCmd *c, bool weapon)
+{
+    if (c->action == EA_LOOK && c->target.kind == ER_DIR && c->target.id == ED_AWAY) {
+        c->action = EA_LOOK_AWAY;
+        memset(&c->target, 0, sizeof c->target);
+    }
+    bool self = c->target.kind == ER_ACTOR && c->target.id == c->actor;
+    EmotePart p = c->target.part;
+    if ((c->action == EA_PLACE || c->action == EA_TOUCH || c->action == EA_HOLD || c->action == EA_STROKE) && self) {
+        int arms = -1;
+        if (p == EP_HIP && weapon) arms = EAR_HILT;
+        else if ((p == EP_HIP || p == EP_WAIST) && c->action == EA_PLACE) arms = EAR_HIPS;
+        else if (p == EP_CHEST && c->action != EA_STROKE) arms = EAR_HEART;
+        if (arms >= 0) {
+            c->action = EA_ARMS;
+            c->arms = arms;
+            c->mode = EM_HOLD;
+            if (!c->effSide) c->effSide = c->target.side == ES_BOTH ? ES_ANY : ES_RIGHT;
+            else if (c->effSide == ES_BOTH) c->effSide = ES_ANY;
+            memset(&c->target, 0, sizeof c->target);
+            c->eff = EP_NONE;
+            return;
+        }
+    }
+    if (c->action == EA_SHAKE && c->target.kind == ER_ACTOR && !self && p == EP_HAND) {
+        c->action = EA_HANDSHAKE;
+        c->mode = EM_ONCE;
+        c->target.part = EP_NONE;
+        c->target.side = ES_ANY;
+        c->axis = EX_NONE;
+        c->eff = EP_NONE;
+    }
+    if (c->action == EA_HUG && self) {
+        c->action = EA_ARMS;
+        c->arms = EAR_HUG_SELF;
+        c->mode = EM_HOLD;
+        memset(&c->target, 0, sizeof c->target);
+    }
+}
+
+static bool wants_addressee(EmoteAction a)
+{
+    switch (a) {
+    case EA_WAVE: case EA_BOW: case EA_CURTSY: case EA_SALUTE: case EA_NOD: case EA_BECKON: case EA_OFFER_HAND:
+    case EA_HANDSHAKE: case EA_HUG: case EA_GIVE: case EA_SHRUG:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool gaze_target(const EmoteCmd *c)
+{
+    return (c->target.kind == ER_ACTOR && c->target.id != c->actor) || c->target.kind == ER_PROP;
+}
+
+static void finish_cmd(Ctx *x, EmoteCmd *c, const Cues *cu, bool gaze, bool weapon)
+{
+    apply_rules(c, weapon);
+    if (c->target.kind == ER_NONE && wants_addressee(c->action)) {
+        int a = addressee_for(x, c->actor);
+        if (a >= 0) {
+            c->target.kind = ER_ACTOR;
+            c->target.id = a;
+            gaze = true;
+        }
+    }
+    apply_cues(c, cu);
+    emit(x, c);
+    if (c->action == EA_HOLD && c->target.kind == ER_PROP && c->actor >= 0 && c->actor < EMOTE_MAX_ACTORS &&
+        holdable(x, c->target.id))
+        x->held[c->actor] = c->target.id;
+    if ((c->action == EA_GIVE || c->action == EA_RELEASE || c->action == EA_THROW) && c->actor >= 0 &&
+        c->actor < EMOTE_MAX_ACTORS) {
+        if (c->action == EA_GIVE && c->target.kind == ER_ACTOR && c->target.id < EMOTE_MAX_ACTORS)
+            x->held[c->target.id] = c->obj.kind == ER_PROP ? c->obj.id : x->held[c->actor];
+        x->held[c->actor] = -1;
+    }
+    if (c->target.kind != ER_NONE && c->target.kind != ER_DIR) x->sentTarget = c->target;
+    if ((touch_like(c->action) || c->action == EA_KISS) && c->mode != EM_STOP && c->actor >= 0 && c->actor < EMOTE_MAX_ACTORS &&
+        c->target.kind == ER_ACTOR)
+        x->touchTarget[c->actor] = c->target;
+    if (gaze && gaze_target(c) && !has_gaze(x, c->actor) && c->action != EA_LOOK && c->action != EA_GLANCE &&
+        c->mode != EM_STOP) {
+        EmoteCmd l;
+        cmd_init(&l, c->actor, EA_LOOK, EM_HOLD);
+        l.target = c->target;
+        if (l.target.kind == ER_ACTOR) {
+            l.target.part = EP_NONE;
+            l.target.side = ES_ANY;
+        }
+        l.implied = true;
+        emit(x, &l);
+    }
+}
+
+static bool contact_action(EmoteAction a)
+{
+    switch (a) {
+    case EA_PLACE: case EA_TOUCH: case EA_PAT: case EA_STROKE: case EA_HOLD: case EA_SHAKE: case EA_PUSH:
+    case EA_PULL: case EA_POKE: case EA_STRIKE: case EA_KICK: case EA_KNOCK: case EA_WAVE: case EA_POINT:
+    case EA_OPEN: case EA_CLOSE: case EA_POUR:
+    case EA_OFFER_HAND: case EA_RAISE_HAND: case EA_FIST: case EA_LEAN: case EA_ARMS:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* how fast the verb walks: "runs to the door", "creeps toward it" (x the usual pace) */
+static const struct { const char *w; float k; } GAITS[] = {
+    { "run", 2.2f }, { "sprint", 2.8f }, { "dash", 2.6f }, { "race", 2.6f }, { "rush", 2.0f }, { "hurry", 1.6f },
+    { "hasten", 1.6f }, { "jog", 1.7f }, { "bolt", 2.6f }, { "charge", 2.4f }, { "dart", 2.2f }, { "lope", 1.4f },
+    { "scurry", 1.6f }, { "scamper", 1.7f }, { "stride", 1.25f }, { "march", 1.15f }, { "storm", 1.4f },
+    { "flee", 2.4f }, { "hustle", 1.6f }, { "scramble", 1.5f }, { "trot", 1.5f }, { "barrel", 2.2f }, { "zip", 2.0f },
+    { "stroll", 0.75f }, { "saunter", 0.7f }, { "amble", 0.7f }, { "wander", 0.7f }, { "mosey", 0.7f },
+    { "meander", 0.65f }, { "creep", 0.45f }, { "tiptoe", 0.5f }, { "sneak", 0.55f }, { "sidle", 0.7f },
+    { "edge", 0.6f }, { "inch", 0.4f }, { "shuffle", 0.6f }, { "trudge", 0.6f }, { "limp", 0.55f },
+    { "stagger", 0.7f }, { "slink", 0.6f }, { "plod", 0.6f }, { "totter", 0.6f }, { "hobble", 0.5f },
+    { "drag", 0.6f }, { "lumber", 0.7f }, { "prowl", 0.7f }, { "glide", 0.85f }, { "drift", 0.7f }, { "pad", 0.85f },
+};
+
+static float gait_speed(Ctx *x, const PPat *pp, const Match *m)
+{
+    for (int e = 0; e < pp->n; e++) {
+        if (pp->el[e].kind != 'w' || m->bind[e] < 0) continue;
+        const Tok *t = &x->tok[x->ch[m->bind[e]].head];
+        for (size_t i = 0; i < sizeof GAITS / sizeof GAITS[0]; i++)
+            if (lem_has(&t->lem, GAITS[i].w)) return GAITS[i].k;
+        return 1.0f;   /* only the verb */
+    }
+    return 1.0f;
+}
+
+/* "carries the box to the table": picks it up (unless it's in hand), takes it there, and puts it
+ * down on it, or hands it over to someone. One after the other. */
+static void emit_carry(Ctx *x, const Match *m, int actor, const Cues *cu)
+{
+    const PPat *pp = &g_pats[m->pat];
+    int hk = -1, dk = -1;
+    for (int e = 0; e < pp->n; e++) {
+        int k = m->bind[e];
+        if (k < 0 || pp->el[e].kind != 's') continue;
+        if (pp->el[e].slot == 'H') hk = k;
+        else if (strchr("TAOP", pp->el[e].slot)) dk = k;
+    }
+    bool mine = actor >= 0 && actor < EMOTE_MAX_ACTORS;
+    EmoteRef what = { 0 }, where = { 0 };
+    if (hk >= 0) what = ref_of(x, &x->ch[hk], actor);
+    else if (mine && x->held[actor] >= 0) {
+        what.kind = ER_PROP;
+        what.id = x->held[actor];
+    }
+    if (dk >= 0) where = ref_of(x, &x->ch[dk], actor);
+    EmoteCmd c;
+    if (what.kind == ER_PROP && !(mine && x->held[actor] == what.id)) {
+        cmd_init(&c, actor, EA_HOLD, EM_HOLD);
+        c.target = what;
+        finish_cmd(x, &c, cu, false, false);
+        boundary(x);
+    }
+    if (where.kind == ER_NONE || (where.kind == ER_PROP && where.id == what.id)) return;
+    if (what.kind == ER_PROP) boundary(x);   /* "picks up the box and carries it over": once it's in hand */
+    cmd_init(&c, actor, EA_MOVE, EM_HOLD);
+    c.target = where;
+    c.rel = EREL_TO;
+    c.speed *= 0.85f * gait_speed(x, pp, m);   /* a load slows them */
+    finish_cmd(x, &c, cu, true, false);
+    if (what.kind != ER_PROP) return;
+    boundary(x);
+    bool surface = (where.kind == ER_PROP && where.id >= 0 && where.id < x->cast->propCount &&
+                    (x->cast->props[where.id].flags & (EMOTE_PROP_SURFACE | EMOTE_PROP_SEAT))) ||
+                   (where.kind == ER_SURFACE && where.id == EMS_FLOOR);
+    if (where.kind == ER_ACTOR && where.id != actor) {
+        cmd_init(&c, actor, EA_GIVE, EM_ONCE);
+        c.target = where;
+        c.target.part = EP_NONE;
+        c.obj = what;
+        finish_cmd(x, &c, cu, true, false);
+    } else if (surface) {
+        cmd_init(&c, actor, EA_RELEASE, EM_ONCE);
+        c.target = where;
+        c.obj = what;
+        finish_cmd(x, &c, cu, false, false);
+    }
+}
+
+static EmoteMatchHook g_matchHook;
+static void *g_matchUser;
+void emote_set_match_hook(EmoteMatchHook fn, void *user)
+{
+    g_matchHook = fn;
+    g_matchUser = user;
+}
+
+/* the word each choice of the phrase matched (emote_set_match_hook) */
+static void report_match(const Ctx *x, const Clause *cl, const Match *m)
+{
+    const PPat *pp = &g_pats[m->pat];
+    const char *words[MAX_EL];
+    static char nouns[MAX_EL][WLEN + 1];
+    int n = 0;
+    for (int e = 0; e < pp->n; e++) {
+        const PEl *el = &pp->el[e];
+        if (el->kind == 's' || el->nalt < 2) continue;
+        const char *got = "-";
+        int k = m->bind[e];
+        if (k >= 0) {
+            const Tok *t = &x->tok[x->ch[k].head];
+            got = t->w;
+            for (int a = 0; a < el->nalt; a++)
+                if (!strcmp(t->w, el->alt[a]) || lem_has(&t->lem, el->alt[a])) { got = el->alt[a]; break; }
+        }
+        if (el->kind == 'n' && k >= 0) {   /* a noun's choice: "#hand" */
+            snprintf(nouns[n], sizeof nouns[n], "#%s", got);
+            got = nouns[n];
+        }
+        words[n++] = got;
+    }
+    int a = x->tok[x->ch[cl->c0].t0].start, b = x->tok[x->ch[cl->c1 - 1].t1 - 1].end;
+    g_matchHook(m->pat, n, words, x->text + a, b - a, g_matchUser);
+}
+
+static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, const Cues *cu)
+{
+    const LexPattern *lp = &LEX_PATTERNS[m->pat];
+    if (g_matchHook) report_match(x, cl, m);
+    if (lp->flags & LX_NOTHING) return;
+    if (lp->flags & LX_CARRY) {
+        emit_carry(x, m, actor, cu);
+        return;
+    }
+    const PPat *pp = &g_pats[m->pat];
+    EmoteCmd c;
+    cmd_init(&c, actor, lp->action, lp->mode);
+    c.weak = (lp->flags & LX_WEAK) != 0;
+    c.ext = lp->ext;
+    c.expr = lp->expr;
+    c.arms = lp->arms;
+    c.rel = lp->rel;
+    c.axis = lp->axis;
+    if (lp->intensity > 0) c.intensity = lp->intensity;
+    if (lp->speed > 0) c.speed = lp->speed;
+    if (lp->count > 0) c.count = lp->count;
+    c.near = lp->near;
+    int q = -1, otherHand = -1;
+    bool weapon = false, recip = false, slotted = false;
+    for (int e = 0; e < pp->n; e++) slotted |= pp->el[e].kind == 's' && strchr("TAOPHQ", pp->el[e].slot) != NULL;
+    x->refOwnEff = posture(lp->action);
+    for (int e = 0; e < pp->n; e++) {
+        int k = m->bind[e];
+        if (k < 0) continue;
+        const PEl *el = &pp->el[e];
+        const Chunk *ch = &x->ch[k];
+        const Tok *t = &x->tok[ch->head];
+        if (el->kind == 's') {
+            switch (el->slot) {
+            case 'T': case 'A': case 'O': case 'P':
+                if (el->slot == 'O' && c.target.kind == ER_ACTOR && c.target.id != actor) {
+                    /* "pushes her against the wall": she's the target, the wall is where */
+                    if (c.obj.kind == ER_NONE) c.obj = ref_of(x, ch, actor);
+                    break;
+                }
+                /* "she holds him tight against her": the second "her" is herself (it'd be
+                 * "herself" only as the object), so he's still the one held */
+                if (c.target.kind == ER_ACTOR && c.target.id != actor && ch->kind == 'n' && ch->nk == NK_ACTOR &&
+                    ch->pg != PG_NONE && ch->pc == PC_OBJ && gender_is(x, actor, ch->pg))
+                    break;
+                c.target = ref_of(x, ch, actor);
+                weapon = ch->nk == NK_PART && ch->weapon;
+                if (ch->nk == NK_GROUP) recip = true;
+                break;
+            case 'H':
+                if (c.action == EA_HOLD) c.target = ref_of(x, ch, actor);
+                else c.obj = ref_of(x, ch, actor);
+                break;
+            case 'Q': q = k; break;
+            case 'E':
+                c.eff = ch->part;
+                c.effSide = ch->side ? ch->side : (ch->plural && pairable(ch->part)) ? ES_BOTH : ES_ANY;
+                break;
+            case 'D': c.target = ref_of(x, ch, actor); break;
+            case 'X': c.axis = axis_of(t->w); break;
+            }
+        } else if (el->kind == 'n' && ch->noun) {
+            if (ch->nk == NK_PART && (ch->partFlags & 1) && (ch->actor < 0 || ch->actor == actor) && c.eff == EP_NONE &&
+                contact_action(c.action) && ch->part != EP_HEAD) {
+                if (c.action == EA_ARMS) {
+                    /* arm poses use both arms unless the text says one: "a hand on her hip" */
+                    if (!c.effSide) c.effSide = ch->side ? ch->side : (ch->plural || ch->both) ? ES_ANY : ES_RIGHT;
+                } else {
+                    c.eff = ch->part;
+                    c.effSide = ch->side ? ch->side : (ch->plural && pairable(ch->part)) ? ES_BOTH : ES_ANY;
+                }
+            }
+            /* "pressing his palm against her sash", "puts your hand on her chest": someone else's
+             * hand put somewhere is that person's touch (she only guides it) */
+            bool handish = ch->nk == NK_PART && (ch->part == EP_HAND || ch->part == EP_FINGER || ch->part == EP_FIST);
+            /* ... but "William places his hand on your sash" is his own, though "his" fits you too */
+            bool ownByPronoun = handish && ch->ownerPerson < 0 && ch->ownerPg && ch->ownerPg != PG_YOU && gender_is(x, actor, ch->ownerPg);
+            if (c.action == EA_PLACE && handish && (ch->partFlags & 1) && ch->actor >= 0 && ch->actor != actor &&
+                !ownByPronoun && otherHand < 0) {
+                otherHand = k;
+                continue;
+            }
+            if (c.action == EA_PLACE && ownByPronoun && c.eff == EP_NONE) {
+                c.eff = ch->part;
+                c.effSide = ch->side ? ch->side : (ch->plural && pairable(ch->part)) ? ES_BOTH : ES_ANY;
+                continue;
+            }
+            if ((ch->nk == NK_PART || ch->nk == NK_ACTNOUN) && ch->actor >= 0 && ch->actor != actor &&
+                c.target.kind == ER_NONE) {
+                c.target.kind = ER_ACTOR;   /* "meets his gaze" */
+                c.target.id = ch->actor;
+            }
+            /* "unlaces her trousers", "loosens my sash": a touch with no slot for where is on the
+             * part it names, whoever's it is (not the hand doing it) */
+            bool handles = c.action == EA_STROKE || c.action == EA_TOUCH || c.action == EA_HOLD || c.action == EA_PULL ||
+                           c.action == EA_PAT || c.action == EA_PLACE;
+            if (ch->nk == NK_PART && ch->actor >= 0 && handles && !slotted && !(lp->flags & LX_SELF) &&
+                (c.target.kind == ER_NONE || (c.target.kind == ER_ACTOR && c.target.id == ch->actor && !c.target.part)) &&
+                !(ch->actor == actor && (ch->partFlags & 1))) {
+                c.target.kind = ER_ACTOR;
+                c.target.id = ch->actor;
+                c.target.part = ch->part;
+                c.target.side = ch->side ? ch->side : (ch->plural && pairable(ch->part)) ? ES_BOTH : ES_ANY;
+            }
+            if (ch->nk == NK_PART && ch->weapon) weapon = true;
+            /* "drops to one knee" kneels on one; "falls to her knees" (and plain kneeling) on both */
+            if (c.action == EA_KNEEL && ch->nk == NK_PART && ch->part == EP_KNEE && !ch->plural && !ch->both &&
+                (ch->actor < 0 || ch->actor == actor)) {
+                c.eff = EP_KNEE;
+                c.effSide = ch->side ? ch->side : ES_RIGHT;
+            }
+            /* pieces are written for the right side: "pumps her left fist" mirrors it */
+            if (c.action == EA_PIECE && ch->nk == NK_PART && ch->side && (ch->actor < 0 || ch->actor == actor) && !c.effSide)
+                c.effSide = ch->side;
+        } else if (el->kind == 'w') {
+            int r = rel_of(t->w);
+            if (r && c.rel == EREL_NONE &&
+                (c.action == EA_KNEEL || c.action == EA_CROUCH || c.action == EA_SIT || c.action == EA_STAND ||
+                 c.action == EA_CRAWL || c.action == EA_COWER || c.action == EA_MOVE))
+                c.rel = r;
+        }
+    }
+    x->refOwnEff = false;
+    /* "pats his shoulder": the part alone says whose */
+    if (q >= 0 && c.target.kind == ER_NONE && x->ch[q].actor >= 0 && x->ch[q].actor != actor) {
+        c.target.kind = ER_ACTOR;
+        c.target.id = x->ch[q].actor;
+    }
+    if (q >= 0 && c.target.kind == ER_ACTOR) {
+        const Chunk *qc = &x->ch[q];
+        if (qc->actor >= 0) c.target.id = qc->actor;
+        c.target.part = qc->part;
+        c.target.side = qc->side ? qc->side : (qc->plural && pairable(qc->part)) ? ES_BOTH : ES_ANY;
+    }
+    if (c.target.kind == ER_NONE && lp->dir) {
+        c.target.kind = ER_DIR;
+        c.target.id = lp->dir;
+    }
+    if (c.target.kind == ER_NONE && (lp->flags & LX_SELF)) {
+        c.target.kind = ER_ACTOR;
+        c.target.id = actor;
+        c.target.part = lp->part;
+        for (int k = m->first; k < cl->c1; k++) {
+            const Chunk *o = &x->ch[k];
+            /* (a "his" that fits the one doing it is their own: "wipes his mouth") */
+            if (o->kind == 'n' && (o->nk == NK_PART || o->nk == NK_ACTOR) && o->actor >= 0 && o->actor != actor &&
+                !(o->nk == NK_PART && o->ownerPg && pron_fits(x, actor, o->ownerPg))) {
+                c.target.id = o->actor;
+                break;
+            }
+        }
+    }
+    if (c.target.kind == ER_ACTOR && c.target.part == EP_NONE && lp->tpart) c.target.part = lp->tpart;
+    /* "lifts the lid", "slams the lid shut": the lid's thing (a chest's) is what opens */
+    if ((c.action == EA_OPEN || c.action == EA_CLOSE) && c.target.kind == ER_NONE)
+        for (int e = 0; e < pp->n; e++) {
+            int k = m->bind[e];
+            if (k >= 0 && pp->el[e].kind == 'n' && x->ch[k].nk == NK_PROP && x->ch[k].prop >= 0) {
+                c.target = ref_of(x, &x->ch[k], actor);
+                break;
+            }
+        }
+    /* "pours a drink", "pours her mug": a cup is what it goes into, not what it comes from */
+    if (c.action == EA_POUR && c.obj.kind == ER_PROP && c.target.kind != ER_PROP && c.obj.id >= 0 &&
+        c.obj.id < x->cast->propCount) {
+        static const char *const cups[] = { "mug", "cup", "goblet", "glass", "tankard", "bowl", "chalice", "horn", NULL };
+        if (in_list(x->cast->props[c.obj.id].name, cups)) {
+            c.target = c.obj;
+            memset(&c.obj, 0, sizeof c.obj);
+        }
+    }
+    if (otherHand >= 0) {
+        const Chunk *h = &x->ch[otherHand];
+        if (!(c.target.kind == ER_ACTOR && c.target.id == h->actor)) {
+            c.actor = h->actor;
+            c.eff = h->part;
+            c.effSide = h->side ? h->side : (h->plural && pairable(h->part)) ? ES_BOTH : ES_ANY;
+        }
+    }
+    /* "hooks one leg around his hip": a leg reaches with its foot */
+    if ((c.eff == EP_NONE || c.eff == EP_LEG || c.eff == EP_KNEE) && (lp->flags & LX_FOOT)) c.eff = EP_FOOT;
+    if (lp->flags & LX_ONE) {
+        if (c.action == EA_KNEEL) c.eff = EP_KNEE;
+        if (c.effSide == ES_ANY || c.effSide == ES_BOTH) c.effSide = ES_RIGHT;
+    }
+    if (c.eff == EP_NONE && lp->part && !(lp->flags & LX_SELF)) c.eff = lp->part;
+    if (c.target.kind == ER_NONE && (lp->flags & LX_RECIP) && cl->nsubj > 1)   /* "they kiss": each the other */
+        for (int i = 0; i < cl->nsubj; i++)
+            if (cl->subj[i] == actor) {
+                c.target.kind = ER_ACTOR;
+                c.target.id = cl->subj[(i + 1) % cl->nsubj];
+                if (lp->tpart) c.target.part = lp->tpart;   /* "they hold hands": each other's */
+                break;
+            }
+    if (c.target.kind == ER_NONE && (lp->flags & LX_NEEDT)) c.target = x->sentTarget;
+    if (c.target.kind == ER_NONE && (lp->flags & LX_NEEDT) && x->touchCarry && touch_like(c.action) && actor >= 0 &&
+        actor < EMOTE_MAX_ACTORS)
+        c.target = x->touchTarget[actor];
+    /* "my hand slides lower", "the other drifts up": a hand moving on with nothing named is on
+     * whatever it last touched, or (the start of a message) whoever they're with */
+    if (c.target.kind == ER_NONE && (lp->flags & LX_CONTEXT) && actor >= 0 && actor < EMOTE_MAX_ACTORS) {
+        if (touch_like(c.action) || c.action == EA_KISS) c.target = x->touchTarget[actor];
+        /* a kiss isn't on your own mouth: "his lips pressing softly" after he kisses you */
+        if (c.action == EA_KISS && c.target.kind == ER_ACTOR && c.target.id == actor) c.target.kind = ER_NONE;
+        if (c.target.kind == ER_NONE) {
+            /* in a position: the one they're in it with */
+            int a = x->inPos[actor] && x->partner[actor] >= 0 && x->partner[actor] != actor ? x->partner[actor]
+                                                                                          : addressee_for(x, actor);
+            if (a >= 0) {
+                c.target.kind = ER_ACTOR;
+                c.target.id = a;
+                if (lp->tpart) c.target.part = lp->tpart;
+            }
+        }
+    }
+    /* "I work the knot with my fingers": a hand at it with nothing named isn't on the one doing it */
+    if ((lp->flags & LX_CONTEXT) && !(lp->flags & LX_SELF) && c.target.kind == ER_ACTOR && c.target.id == actor &&
+        c.target.part == EP_NONE) {
+        int a = addressee_for(x, actor);
+        c.target.kind = a >= 0 ? ER_ACTOR : ER_NONE;
+        c.target.id = a;
+        if (a >= 0 && lp->tpart) c.target.part = lp->tpart;
+    }
+    (void)recip;
+    if (c.action == EA_MOVE || c.action == EA_APPROACH || c.action == EA_RETREAT || c.action == EA_PACE ||
+        c.action == EA_CIRCLE || c.action == EA_CRAWL)
+        c.speed *= gait_speed(x, pp, m);
+    /* nobody walks to, leans on, kisses or hugs a part of their own body ("shifting at her hips",
+     * "props her chin on her hand", "licks his bottom lip"): the words are read, and nothing is
+     * played (another reading of them, or a touch carried over, would be a guess) */
+    if (c.target.kind == ER_ACTOR && c.target.id == c.actor && c.target.part != EP_NONE && aimed_elsewhere(c.action) &&
+        !(lp->flags & (LX_SELF | LX_OWN))) {
+        /* ... though "leans back on one hand" still leans back */
+        bool back = false;
+        for (int e = 0; e < pp->n && c.action == EA_LEAN; e++)
+            back |= m->bind[e] >= 0 && pp->el[e].kind == 'w' && (lem_has(&x->tok[x->ch[m->bind[e]].head].lem, "back") ||
+                                                                lem_has(&x->tok[x->ch[m->bind[e]].head].lem, "backward"));
+        if (!back) return;
+        memset(&c.target, 0, sizeof c.target);
+        c.target.kind = ER_DIR;
+        c.target.id = ED_BACK;
+    }
+    finish_cmd(x, &c, cu, (lp->flags & LX_GAZE) != 0, weapon);
+    if (lp->also) {
+        EmoteCmd a;
+        cmd_init(&a, actor, lp->also, lp->also == EA_EXPRESS && c.mode == EM_HOLD ? EM_HOLD : EM_ONCE);
+        a.expr = lp->alsoExpr;
+        a.ext = lp->alsoExt;
+        if (lp->also == EA_PIECE) a.mode = emote_piece_get(a.ext)->mode;
+        apply_cues(&a, cu);
+        emit(x, &a);
+    }
+    /* "pours a drink and hands it over", "opens the chest and gasps": done before what follows */
+    if (c.action == EA_POUR || c.action == EA_THROW || c.action == EA_OPEN || c.action == EA_CLOSE) boundary(x);
+}
+
+/* "waves happily", "walks angrily to the door": a feeling adverb on something done shows on the
+ * face too, from the "manner" lines (adjectives there: "happily" is looked up as "happy") */
+static void manner_face(Ctx *x, const Clause *cl, const int *subj, int ns)
+{
+    for (int k = cl->c0; k < cl->c1; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->kind != 'w') continue;
+        const char *w = x->tok[c->head].w;
+        size_t L = strlen(w);
+        static const char *const notManner[] = { "hardly", "barely", "nearly", "really", "only", "early", "likely",
+                                                 "simply", "merely", "fairly", "rarely", "scarcely", "lately",
+                                                 "shortly", "directly", "closely", "mostly", "fully", "wholly",
+                                                 "deadly", "hourly", "lonely", NULL };
+        if (L < 5 || L >= WLEN || !ends_with(w, "ly") || in_list(w, notManner)) continue;
+        char cand[4][WLEN];
+        int nc = 0;
+        snprintf(cand[nc++], WLEN, "%.*s", (int)(L - 2), w);                                     /* calmly */
+        snprintf(cand[nc++], WLEN, "%.*sle", (int)(L - 2), w);                                   /* gently */
+        if (ends_with(w, "ily")) snprintf(cand[nc++], WLEN, "%.*sy", (int)(L - 3), w);           /* happily */
+        if (ends_with(w, "ically")) snprintf(cand[nc++], WLEN, "%.*s", (int)(L - 4), w);         /* stoically */
+        int pat = -1;
+        for (int p = 0; p < LEX_PATTERN_COUNT && pat < 0; p++) {
+            if (!(LEX_PATTERNS[p].flags & LX_MANNER) || LEX_PATTERNS[p].action == EA_NONE) continue;
+            const PPat *pp = &g_pats[p];
+            if (pp->n < 1 || pp->el[0].kind != 'w') continue;
+            for (int a = 0; a < pp->el[0].nalt && pat < 0; a++)
+                for (int q = 0; q < nc && pat < 0; q++)
+                    if (!strcmp(pp->el[0].alt[a], cand[q])) pat = p;
+        }
+        if (pat < 0) continue;
+        Cues plain;
+        memset(&plain, 0, sizeof plain);
+        plain.intensity = plain.speed = 1;
+        for (int s = 0; s < ns; s++) {
+            /* a face already said ("smiles warmly", "glares coldly") */
+            bool face = false;
+            for (int i = x->clauseCmd0; i < x->out->count && !face; i++) {
+                const EmoteCmd *e = &x->out->cmds[i];
+                face = e->actor == subj[s] && (e->action == EA_EXPRESS || e->action == EA_BEHAVIOUR ||
+                                               e->action == EA_LAUGH || e->action == EA_SIGH);
+            }
+            if (face) continue;
+            Match mm;
+            memset(&mm, 0, sizeof mm);
+            for (int e = 0; e < MAX_EL; e++) mm.bind[e] = -1;
+            mm.pat = pat;
+            mm.bind[0] = mm.first = mm.last = k;
+            emit_pattern(x, cl, &mm, subj[s], &plain);
+        }
+        return;
+    }
+}
+
+static void emit_actnoun(Ctx *x, const Chunk *an, int target, int actor, const Cues *cu, int other)
+{
+    const LexWord *w = &LEX_ACTNOUNS[an->actnoun];
+    EmoteAction act = (EmoteAction)w->a;
+    EmoteCmd c;
+    cmd_init(&c, actor, act, emote_action_default_mode(act));
+    if (act == EA_EXPRESS) c.expr = w->b;
+    if (target >= 0) c.target = ref_of(x, &x->ch[target], actor);
+    else if (other >= 0) {                              /* "they exchange a glance" */
+        c.target.kind = ER_ACTOR;
+        c.target.id = other;
+    } else if (an->actor >= 0 && an->actor != actor) {   /* "returns his smile" */
+        c.target.kind = ER_ACTOR;
+        c.target.id = an->actor;
+    }
+    if (act == EA_LOOK && c.target.kind == ER_NONE) c.mode = EM_ONCE;
+    /* the adjectives inside the noun phrase ("a small smile", "a slow nod") are in the clause cues */
+    finish_cmd(x, &c, cu, true, false);
+    if (act == EA_LOOK && w->b) {
+        EmoteCmd e;
+        cmd_init(&e, actor, EA_EXPRESS, EM_HOLD);
+        e.expr = w->b;
+        apply_cues(&e, cu);
+        emit(x, &e);
+    }
+}
+
+/* ------------------------------------------------------------------ clauses */
+
+static bool negated(const Cues *cu, int fromTok, int toTok)
+{
+    for (int i = 0; i < cu->nneg; i++)
+        if (cu->neg[i] >= fromTok && cu->neg[i] < toTok) return true;
+    return false;
+}
+
+/* "her hands shoot out, one grabs your arm, the other slaps against the wall": one hand,
+ * then the other, of whoever's hands came up */
+static void hand_subject(Ctx *x, Clause *cl)
+{
+    if (x->handOwner < 0 || (cl->how && cl->how != 'a')) return;
+    int k = cl->c0;
+    while (k < cl->c1 && skip_lead(x, &x->ch[k])) k++;
+    if (k + 1 >= cl->c1) return;
+    Chunk *c = &x->ch[k];
+    const char *w0 = x->tok[c->t0].w;
+    bool one = c->kind == 'w' && !strcmp(w0, "one") && x->ch[k + 1].kind == 'w' && is_verbish(&x->tok[x->ch[k + 1].head]);
+    bool other = c->kind == 'n' && !strcmp(w0, "the") && c->t1 - c->t0 >= 2 && !strcmp(x->tok[c->t0 + 1].w, "other") &&
+                 (c->t1 - c->t0 == 2 || (c->t1 - c->t0 == 3 && !strcmp(x->tok[c->t0 + 2].w, "one"))) && x->ch[k + 1].kind == 'w';
+    if (!one && !other) return;
+    if (cl->how == 'a' && !(cl->nsk == 1 && cl->sk[0] == k)) return;
+    const LexWord *lw = word_exact(LEX_PARTS, "hand");
+    int head = c->head;
+    chunk_clear(c);
+    c->kind = 'n';
+    c->noun = true;
+    c->nk = NK_PART;
+    c->part = EP_HAND;
+    c->partFlags = lw ? lw->b : 1;
+    c->owner = c->actor = x->handOwner;
+    c->t0 = x->ch[k].t0;
+    c->t1 = head + 1;
+    c->head = head;
+    lemmas("hand", &x->tok[head].lem);
+    cl->how = 'p';
+    cl->nsk = 1;
+    cl->sk[0] = k;
+}
+
+/* "glances at the door, then back at you", "his eyes drop to your boots, then back to your
+ * face", "then at William": no verb, only where to. *tk: the target chunk (-1: "then back") */
+static bool elliptic(Ctx *x, const Clause *cl, int *tk)
+{
+    int k = cl->c0;
+    while (k < cl->c1 && skip_lead(x, &x->ch[k])) k++;
+    if (k >= cl->c1 || x->ch[k].kind != 'w') return false;
+    const char *w = x->tok[x->ch[k].head].w;
+    bool back = !strcmp(w, "back") || !strncmp(w, "back_", 5);
+    if (!back && !in_list(w, LOOK_PREPS)) return false;
+    *tk = -1;
+    for (int j = k + 1; j < cl->c1; j++) {
+        const Chunk *d = &x->ch[j];
+        if (d->kind == 'p') continue;
+        if (d->kind == 'w') {
+            const char *v = x->tok[d->head].w;
+            if (in_list(v, LOOK_PREPS) || is_func(v) || !strcmp(v, "back") || ends_with(v, "ly") ||
+                word_in(LEX_CUES, &x->tok[d->head].lem))
+                continue;
+            return false;   /* a verb of its own */
+        }
+        if (*tk < 0) *tk = j;
+    }
+    return back || *tk >= 0;
+}
+
+static bool repeat_elliptic(Ctx *x, const Clause *cl, int s0, const Cues *cu, int start, int end)
+{
+    int tk;
+    if (s0 < 0 || !elliptic(x, cl, &tk)) return false;
+    /* the last thing they did, said in full */
+    const EmoteCmd *pc = NULL;
+    for (int i = x->out->count - 1; i >= 0 && !pc; i--)
+        if (x->out->cmds[i].actor == s0 && !x->out->cmds[i].implied) pc = &x->out->cmds[i];
+    if (!pc) return false;
+    EmoteRef r;
+    memset(&r, 0, sizeof r);
+    if (tk >= 0) {
+        if (!slot_ok(x, 'T', &x->ch[tk], s0)) return false;
+        r = ref_of(x, &x->ch[tk], s0);
+    } else {
+        /* "then back": to whoever they were on before */
+        for (int i = x->out->count - 1; i >= 0 && r.kind == ER_NONE; i--) {
+            const EmoteCmd *q = &x->out->cmds[i];
+            if (q->actor == s0 && q != pc && q->target.kind == ER_ACTOR && q->target.id != s0 &&
+                !(pc->target.kind == ER_ACTOR && pc->target.id == q->target.id)) {
+                r.kind = ER_ACTOR;
+                r.id = q->target.id;
+            }
+        }
+        if (r.kind == ER_NONE) {
+            int a = addressee_for(x, s0);
+            if (a < 0) a = other_actor(x, s0);
+            if (a < 0) return false;
+            r.kind = ER_ACTOR;
+            r.id = a;
+        }
+    }
+    EmoteAction act = pc->action;
+    bool same = act == EA_LOOK || act == EA_GLANCE || act == EA_POINT || act == EA_NOD || act == EA_MOVE ||
+                act == EA_APPROACH || act == EA_TURN || act == EA_WAVE || act == EA_BECKON;
+    if (!same) act = EA_LOOK;
+    x->clauseIdx = record_clause(x, start, end, ECS_MATCHED, s0);
+    x->clauseCmd0 = x->out->count;
+    EmoteCmd c;
+    cmd_init(&c, s0, act, same ? (pc->mode == EM_LOOP ? EM_ONCE : pc->mode) : EM_HOLD);
+    if (act == EA_MOVE) c.rel = EREL_TO;
+    c.target = r;
+    finish_cmd(x, &c, cu, act != EA_LOOK && act != EA_GLANCE, false);
+    return true;
+}
+
+/* "William steps in closer, chest nearly flush with yours", "she moves in, close enough to touch":
+ * how close says where the move before it in the sentence ends up, and the person it names is
+ * who it was toward, when it didn't say */
+static void near_back(Ctx *x, const Clause *cls, int ci, int s0, float near)
+{
+    EmoteScript *o = x->out;
+    int sentStart = x->tok[x->ch[cls[0].c0].t0].start;
+    for (int i = o->count - 1; i >= 0; i--) {
+        EmoteCmd *c = &o->cmds[i];
+        if (c->clause < 0 || o->clauses[c->clause].start < sentStart) break;
+        if (c->actor != s0 || !moves_to(c)) continue;
+        set_near(c, near);
+        if (c->target.kind == ER_NONE) {
+            const Clause *cl = &cls[ci];
+            for (int k = cl->c0; k < cl->c1 && c->target.kind == ER_NONE; k++) {
+                const Chunk *h = &x->ch[k];
+                if (h->noun && (h->nk == NK_ACTOR || h->nk == NK_PART) && h->actor >= 0 && h->actor != s0) {
+                    c->target.kind = ER_ACTOR;
+                    c->target.id = h->actor;
+                }
+            }
+        }
+        return;
+    }
+}
+
+/* began after "as", "while", "when", "because", "though": hangs off another clause */
+static bool subordinate(const Ctx *x, const Clause *cl)
+{
+    static const char *const SUB[] = { "as", "while", "whilst", "when", "because", "though", "although", NULL };
+    return cl->sw >= 0 && in_list(x->tok[x->ch[cl->sw].head].w, SUB);
+}
+
+/* the actor a chunk names outright ("Mira", "the adventurer", "the adventurer's hair"), -1 */
+static int named_actor(const Chunk *d)
+{
+    if (!d->noun || d->pg || d->ownerPg) return -1;
+    if (d->nk == NK_ACTOR && d->person < 0) return d->actor;
+    if (d->owner >= 0) return d->owner;
+    return -1;
+}
+
+static void process_clause(Ctx *x, Clause *cls, int n, int ci)
+{
+    Clause *cl = &cls[ci];
+    int t0 = x->ch[cl->c0].t0, t1 = x->ch[cl->c1 - 1].t1;
+    int start = x->tok[t0].start, end = x->tok[t1 - 1].end;
+    hand_subject(x, cl);
+    x->handSubj = false;
+    if (!cl->how && ci > 0 && cls[ci - 1].how == 'p' && cls[ci - 1].nsk > 0) {
+        EmotePart hp = x->ch[cls[ci - 1].sk[0]].part;
+        x->handSubj = hp == EP_HAND || hp == EP_FINGER || hp == EP_FIST || hp == EP_ARM;
+    }
+    /* "her gloved fingers rise to his belt": a hand rising isn't its owner getting up */
+    if (cl->how == 'p' && cl->nsk > 0) {
+        EmotePart hp = x->ch[cl->sk[0]].part;
+        x->handSubj |= hp == EP_HAND || hp == EP_FINGER || hp == EP_FIST || hp == EP_ARM;
+    }
+
+    /* who */
+    int subj[MAX_SUBJ], ns = 0;
+    /* "Dorran laughs as the adventurer's arm hooks around him, his shoulders shaking": the
+     * "his" trailing after an as/while clause is the sentence's main subject's */
+    if (cl->how == 'p' && cl->sw < 0 && cl->nsk == 1 && x->ch[cl->sk[0]].ownerPg && ci > 0 && subordinate(x, &cls[ci - 1])) {
+        for (int j = ci - 2; j >= 0; j--) {
+            if (subordinate(x, &cls[j]) || !cls[j].nsubj || !(cls[j].how == 'a' || cls[j].how == 'p')) continue;
+            x->nsubj = 1;
+            x->subj[0] = cls[j].subj[0];
+            break;
+        }
+    }
+    if (cl->how == 'a' || cl->how == 'p' || cl->how == 'n') ns = subject_actors(x, cl, subj);
+    /* "He fists a hand in the adventurer's hair": a "he" isn't someone the same clause goes on
+     * to name (they'd be "himself"), so it's whoever else fits, the latest doer first */
+    if (ns == 1 && cl->nsk == 1 && (cl->how == 'a' || cl->how == 'p')) {
+        Chunk *sc = &x->ch[cl->sk[0]];
+        int pg = sc->nk == NK_ACTOR ? sc->pg : sc->ownerPg;
+        bool named = false;
+        if ((pg == PG_HE || pg == PG_SHE) && !(sc->nk == NK_ACTOR && sc->pc == PC_REFL))
+            for (int k = cl->sk[0] + 1; k < cl->c1 && !named; k++) named = named_actor(&x->ch[k]) == subj[0];
+        if (named) {
+            int alt = -1;
+            for (int i = 0; i < x->nsubjHist && alt < 0; i++)
+                if (x->subjHist[i] != subj[0] && pron_fits(x, x->subjHist[i], pg)) alt = x->subjHist[i];
+            for (int i = 0; i < x->nrecent && alt < 0; i++)
+                if (x->recent[i] != subj[0] && pron_fits(x, x->recent[i], pg)) alt = x->recent[i];
+            for (int a = 0; a < x->cast->actorCount && alt < 0; a++)
+                if (a != subj[0] && pron_fits(x, a, pg)) alt = a;
+            if (alt >= 0) subj[0] = sc->actor = alt;
+        }
+    }
+    /* "the iron bars shudder and sink into the floor": still the bars, not whoever came up last
+     * (but "he steps back, mug in hand, and turns" is still him) */
+    if (ns == 0 && !cl->how && ci > 0 && cls[ci - 1].how == 'x') {
+        bool someone = false, verb = false;
+        for (int j = 0; j < ci; j++) someone |= cls[j].how == 'a' || cls[j].how == 'p' || cls[j].how == 'n';
+        for (int k = cls[ci - 1].c0 + 1; k < cls[ci - 1].c1; k++) verb |= x->ch[k].kind == 'w';   /* not just "The cool," */
+        if (!someone && verb) cl->how = 'x';
+    }
+    if (ns == 0 && cl->how != 'x') {
+        if (ci > 0 && cls[ci - 1].nsubj > 0) {
+            ns = cls[ci - 1].nsubj;
+            memcpy(subj, cls[ci - 1].subj, sizeof subj);
+        } else if (ci == 0) {
+            for (int j = ci + 1; j < n && !ns; j++)   /* "Smiling, she waves" */
+                if (cls[j].how == 'a' || cls[j].how == 'p') ns = subject_actors(x, &cls[j], subj);
+        }
+        if (!ns && x->nsubj) {
+            ns = x->nsubj;
+            memcpy(subj, x->subj, sizeof subj);
+        }
+        if (!ns && x->deflt >= 0) subj[ns++] = x->deflt;
+    }
+    cl->nsubj = ns;
+    memcpy(cl->subj, subj, sizeof subj);
+    int s0 = ns ? subj[0] : -1;
+    int keptSubj[MAX_SUBJ], nkept = x->nsubj;
+    memcpy(keptSubj, x->subj, sizeof keptSubj);
+    if (ns) {
+        x->nsubj = ns;
+        memcpy(x->subj, subj, sizeof subj);
+        if (cl->how == 'a' || cl->how == 'p' || cl->how == 'n') {
+            int k = 0, keep[4];
+            keep[k++] = subj[0];
+            for (int i = 0; i < x->nsubjHist && k < 4; i++)
+                if (x->subjHist[i] != subj[0]) keep[k++] = x->subjHist[i];
+            memcpy(x->subjHist, keep, sizeof keep);
+            x->nsubjHist = k;
+        }
+        if (ns > 1) {
+            x->nplural = ns;
+            memcpy(x->plural, subj, sizeof subj);
+        }
+    }
+
+    /* the subject was resolved as one ("William steps closer, his hand on your chest": his is
+     * William's); again as a possessive it would skip the subject and find the other "he" */
+    for (int k = cl->c0; k < cl->c1; k++) {
+        bool isSubj = false;
+        for (int s = 0; s < cl->nsk; s++) isSubj |= cl->sk[s] == k && (cl->how == 'a' || cl->how == 'p' || cl->how == 'n');
+        if (!isSubj) resolve_chunk(x, &x->ch[k], s0, false);
+        /* "from the adventurer's shoulder to the back of his neck": once named, the player is the
+         * "he" just mentioned, for the rest of the clause too */
+        const Chunk *c = &x->ch[k];
+        if (x->you >= 0 && c->noun && c->actor == x->you && !c->pg && !c->ownerPg &&
+            (c->nk == NK_ACTOR || c->nk == NK_PART || c->nk == NK_OTHER) && c->actor != s0) {
+            x->youNamed = true;
+            x->youNamedClause = x->clauseNo;
+            push_recent(x, x->you);
+        }
+    }
+    /* "pushing her hand towards Mira's cup": a "her" isn't whoever the same clause goes on to
+     * name (that'd be "her own"), so it's the other one */
+    for (int k = cl->c0; k < cl->c1; k++) {
+        Chunk *c = &x->ch[k];
+        int pg = c->nk == NK_ACTOR ? c->pg : c->ownerPg;
+        if (!c->noun || c->actor < 0 || !(pg == PG_HE || pg == PG_SHE) || (c->nk == NK_ACTOR && c->pc == PC_REFL)) continue;
+        bool named = false;
+        for (int j = k + 1; j < cl->c1 && !named; j++) {
+            const Chunk *d = &x->ch[j];
+            named = d->noun && d->actor == c->actor && !d->pg && !d->ownerPg &&
+                    (d->nk == NK_ACTOR || d->owner >= 0 || d->ownerPerson >= 0);
+        }
+        if (!named) continue;
+        int alt = -1;
+        for (int i = 0; i < x->nrecent && alt < 0; i++)
+            if (x->recent[i] != c->actor && x->recent[i] != s0 && pron_fits(x, x->recent[i], pg)) alt = x->recent[i];
+        for (int a = 0; a < x->cast->actorCount && alt < 0; a++)
+            if (a != c->actor && a != s0 && pron_fits(x, a, pg)) alt = a;
+        if (alt >= 0) c->actor = alt;
+    }
+    /* "arms braced behind him", "hands clasped behind his back", "wings spread behind her": a
+     * body part held somehow (no verb of its own, so no one else's doing) is placed about its
+     * owner, and a "him" or "his" after behind, beside or at is the owner (as in "looks behind him") */
+    if (s0 >= 0) {
+        int k = cl->c0;
+        while (k < cl->c1 && (x->ch[k].kind == 'p' || skip_lead(x, &x->ch[k]))) k++;
+        const Chunk *lead = k + 1 < cl->c1 ? &x->ch[k] : NULL;
+        const Tok *pt = lead ? &x->tok[x->ch[k + 1].head] : NULL;
+        bool held = lead && lead->kind == 'n' && lead->nk == NK_PART && (lead->actor < 0 || lead->actor == s0) &&
+                    x->ch[k + 1].kind == 'w' && (ends_with(pt->w, "ed") || ends_with(pt->w, "ing") || in_list(pt->w, HELD_WORDS));
+        for (int j = k + 2; held && j < cl->c1; j++) {
+            Chunk *c = &x->ch[j];
+            int pg = c->nk == NK_ACTOR ? c->pg : c->ownerPg;
+            if (!c->noun || c->actor < 0 || c->actor == s0 || !(c->nk == NK_ACTOR || c->nk == NK_PART) || !pg ||
+                !gender_is(x, s0, pg) || c->t0 < 1 || (c->nk == NK_ACTOR && c->pc != PC_OBJ))
+                continue;
+            if (in_list(x->tok[c->t0 - 1].w, BESIDE_WORDS)) c->actor = s0;
+        }
+    }
+    /* "the adventurer", "the adventurer's hip": from here on "he" may be the player */
+    for (int k = cl->c0; k < cl->c1 && x->you >= 0; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->noun && c->actor == x->you && !c->pg && !c->ownerPg && (c->nk == NK_ACTOR || c->nk == NK_PART || c->nk == NK_OTHER))
+            x->youNamed = true;
+    }
+
+    /* "if he moves", "she could hug him", "wants to", a question: told, not acted */
+    if (cl->unreal) {
+        record_clause(x, start, end, ECS_UNREAL, s0);
+        for (int s = ns - 1; s >= 0; s--) push_recent(x, subj[s]);
+        for (int k = cl->c0; k < cl->c1; k++) {
+            const Chunk *c = &x->ch[k];
+            if (c->noun && (c->nk == NK_ACTOR || c->nk == NK_PART) && c->actor >= 0 && c->actor != s0) push_recent(x, c->actor);
+        }
+        return;
+    }
+
+    Cues cu;
+    scan_cues(x, t0, t1, &cu);
+    if (x->hasPendingCues) {
+        merge_cues(&cu, &x->pendingCues);
+        x->hasPendingCues = false;
+    }
+    if (cu.near > 0 && ci > 0) near_back(x, cls, ci, s0 >= 0 ? s0 : cls[ci - 1].nsubj ? cls[ci - 1].subj[0] : -1, cu.near);
+    if (cu.pause) {
+        boundary(x);
+        x->pending += cu.pauseLen;
+    }
+
+    if (cl->how == 'x') {
+        record_clause(x, start, end, ECS_NO_ACTOR, -1);
+        return;
+    }
+    /* "as if testing how trapped he is", "like a man settling in to talk": how, not what */
+    {
+        const char *w0 = x->tok[t0].w;
+        if (!strcmp(w0, "if") || !strcmp(w0, "though") || !strcmp(w0, "like")) {
+            record_clause(x, start, end, ECS_NO_ACTOR, -1);
+            return;
+        }
+    }
+    if (!cl->how && repeat_elliptic(x, cl, s0, &cu, start, end)) return;
+
+    bool canInherit = x->sentTarget.kind != ER_NONE;
+    x->clauseNo++;
+    /* "rests a hand on her shoulder. His thumb brushes once": the hand still there touches it
+     * again, and so does "I keep stroking" */
+    x->touchCarry = false;
+    if (!canInherit && s0 >= 0 && s0 < EMOTE_MAX_ACTORS && x->touchTarget[s0].kind != ER_NONE) {
+        bool hand = x->handSubj;
+        if (cl->how == 'p' && cl->nsk > 0) {
+            const Chunk *sc = &x->ch[cl->sk[0]];
+            hand |= sc->actor == s0 && (sc->part == EP_HAND || sc->part == EP_FINGER || sc->part == EP_FIST);
+        }
+        for (int i = t0; i < t1 && !hand; i++)
+            hand = !x->tok[i].punct && (lem_has(&x->tok[i].lem, "keep") || lem_has(&x->tok[i].lem, "continue"));
+        x->touchCarry = hand;
+    }
+    Match ms[4];
+    bool aside = false;
+    int nm = find_matches(x, cl, s0, canInherit, ms, 4, &aside);
+    /* "her hips shift, then roll toward your hands": the hips do the rolling too. The body part
+     * the clause before was about stands in (in the separator's slot) for this clause's own. */
+    Clause vcl;
+    int vk = -1;
+    Chunk vsaved;
+    if (nm == 0 && !aside && !cl->how && ci > 0 && cls[ci - 1].how == 'p' && cls[ci - 1].nsk > 0 && cls[ci - 1].c1 < cl->c0) {
+        vk = cl->c0 - 1;
+        vsaved = x->ch[vk];
+        x->ch[vk] = x->ch[cls[ci - 1].sk[0]];
+        vcl = *cl;
+        vcl.c0 = vk;
+        vcl.how = 'p';
+        vcl.sk[0] = vk;
+        vcl.nsk = 1;
+        nm = find_matches(x, &vcl, s0, canInherit, ms, 4, &aside);
+        if (nm > 0 && ms[0].first == vk) cl = &vcl;
+        else {
+            x->ch[vk] = vsaved;
+            vk = -1;
+            nm = find_matches(x, cl, s0, canInherit, ms, 4, &aside);
+        }
+    }
+    /* "she's furious", "Mira is very pale", "her eyes are sad": how someone is reads the way
+     * how they look does, so "is" (or the 's on "she's") stands in as "seems" for a second try */
+    int bk = -1;
+    Chunk bchSaved;
+    Tok btSaved;
+    if (nm == 0 && !aside && vk < 0) {
+        for (int k = cl->c0; k + 1 < cl->c1 && bk < 0; k++) {
+            const Chunk *c = &x->ch[k];
+            const Tok *t = &x->tok[c->head];
+            if ((c->kind == 'w' && in_list(t->w, BE)) || (c->kind == 'n' && t->be && c->head == c->t1 - 1)) bk = k;
+        }
+        if (bk >= 0) {
+            bchSaved = x->ch[bk];
+            btSaved = x->tok[bchSaved.head];
+            Tok *t = &x->tok[bchSaved.head];
+            snprintf(t->w, WLEN, "seem");
+            memset(&t->lem, 0, sizeof t->lem);
+            t->lem.n = 1;
+            snprintf(t->lem.w[0], WLEN, "seem");
+            t->be = false;
+            Chunk *c = &x->ch[bk];
+            c->kind = 'w';
+            c->noun = false;
+            c->nk = NK_NONE;
+            c->t0 = c->head;
+            nm = find_matches(x, cl, s0, canInherit, ms, 4, &aside);
+            if (nm == 0) {
+                x->ch[bk] = bchSaved;
+                x->tok[bchSaved.head] = btSaved;
+                bk = -1;
+                aside = false;
+            }
+        }
+    }
+    bool actnoun = false;   /* "half a laugh", "almost a sigh" are something */
+    for (int k = cl->c0; k < cl->c1; k++) actnoun |= x->ch[k].kind == 'n' && x->ch[k].nk == NK_ACTNOUN;
+    if (nm == 0 && !cl->how && !actnoun) {
+        /* "more to herself than to you", "From the shadows beside the far archway", "lets that hang" */
+        int k = cl->c0;
+        while (k < cl->c1 && x->ch[k].kind == 'p') k++;
+        const char *w0 = k < cl->c1 ? x->tok[x->ch[k].t0].w : "";
+        if (aside || in_list(w0, ASIDE_LEADS) || (is_func(w0) && strcmp(w0, "back"))) {
+            record_clause(x, start, end, ECS_NO_ACTOR, -1);
+            return;
+        }
+    }
+    if (nm == 0 && aside && !actnoun) {
+        record_clause(x, start, end, ECS_NO_ACTOR, s0);
+        return;
+    }
+    if (cl->how == 'n') {
+        /* "a smile tugs at her lips": the verb belongs to the smile, so only patterns about the
+         * smile itself count ("her smile widens") */
+        int an = cl->c0;
+        while (an < cl->c1 && x->ch[an].kind != 'n') an++;
+        int k = 0;
+        for (int i = 0; i < nm; i++)
+            if (ms[i].first == an && ms[i].pat >= 0) ms[k++] = ms[i];
+        nm = k;
+    }
+    if (nm == 0 && bk >= 0) {
+        x->ch[bk] = bchSaved;
+        x->tok[bchSaved.head] = btSaved;
+        bk = -1;
+    }
+
+    x->clauseIdx = -1;
+    x->clauseCmd0 = x->out->count;
+    bool fragment = false;
+    if (nm == 0 && !cl->how && cl->c1 - cl->c0 <= 3) {
+        fragment = true;
+        for (int k = cl->c0; k < cl->c1; k++) {
+            const Chunk *c = &x->ch[k];
+            if (c->kind == 'n' && (c->nk == NK_ACTOR || c->nk == NK_PART || c->nk == NK_PROP || c->nk == NK_SURFACE ||
+                                   c->nk == NK_ACTNOUN))
+                fragment = false;
+            /* "His voice drops." opening a sentence: how they sound (later in one, "she breathes,
+             * voice catching" goes with the clause before) */
+            if (ci == 0 && c->kind != 'p' && set_has_lem(&g_voice, &x->tok[c->head].lem)) fragment = false;
+        }
+    }
+    if (fragment) {
+        /* "warm and genuine", "slowly": colours the clause next to it, in this sentence (the one
+         * recorded last may be a sentence before, when this one's first clause wasn't recorded) */
+        EmoteScript *o = x->out;
+        int sentStart = x->tok[x->ch[cls[0].c0].t0].start;
+        bool prevInSentence = ci > 0 && o->clauseCount > 0 && o->clauses[o->clauseCount - 1].start >= sentStart;
+        if (prevInSentence) {
+            EmoteClause *pc = &o->clauses[o->clauseCount - 1];
+            if (end > pc->start + pc->len && pc->status != ECS_SPEECH) pc->len = end - pc->start;
+            Cues c2 = cu;
+            c2.nneg = 0;
+            for (int i = 0; i < o->count; i++)
+                if (o->cmds[i].clause == o->clauseCount - 1 && !o->cmds[i].implied) {
+                    EmoteCmd *c = &o->cmds[i];
+                    c->intensity *= c2.intensity;
+                    c->speed *= c2.speed;
+                    if (c2.loop && repeatable(c->action) && c->mode == EM_ONCE) c->mode = EM_LOOP;
+                }
+        } else if (!cu.pause) {
+            x->pendingCues = cu;
+            x->hasPendingCues = true;
+        }
+        if (cu.pause && !prevInSentence) record_clause(x, start, end, ECS_MATCHED, s0);
+        return;
+    }
+
+    x->clauseIdx = record_clause(x, start, end, ECS_UNKNOWN, s0);
+    int made = 0, negs = 0, firstPat = -2, matched = 0;
+    int prevEnd = t0;
+    bool usedChunk[MAX_CHUNK];
+    memset(usedChunk, 0, sizeof usedChunk);
+    for (int i = 0; i < nm; i++) {
+        const Match *m = &ms[i];
+        for (int k = m->first; k <= m->last; k++) usedChunk[k] = true;
+        int mt0 = x->ch[m->first].t0;
+        if (negated(&cu, prevEnd, mt0)) {
+            negs++;
+            prevEnd = x->ch[m->last].t1;
+            continue;
+        }
+        prevEnd = x->ch[m->last].t1;
+        matched++;
+        if (firstPat == -2) firstPat = m->pat;
+        /* "I let him guide me", "letting her get close": whoever is let does it */
+        int letActor = -1;
+        if (m->first >= cl->c0 + 2) {
+            const Chunk *lv = &x->ch[m->first - 2], *who = &x->ch[m->first - 1];
+            if (lv->kind == 'w' && (lem_has(&x->tok[lv->head].lem, "let") || lem_has(&x->tok[lv->head].lem, "allow")) &&
+                who->kind == 'n' && who->nk == NK_ACTOR && who->actor >= 0 && !(ns == 1 && who->actor == subj[0]))
+                letActor = who->actor;
+        }
+        for (int s = 0; s < ns; s++) {
+            int a = letActor >= 0 ? letActor : subj[s];
+            if (letActor >= 0 && s > 0) break;
+            /* "her hand finds his shoulder": the hand's owner does it */
+            if (m->pat >= 0 && ns == 1) {
+                const PPat *pp = &g_pats[m->pat];
+                int k0 = m->bind[0];
+                if (k0 >= 0 && pp->el[0].kind == 'n' && x->ch[k0].kind == 'n' && x->ch[k0].nk == NK_PART &&
+                    x->ch[k0].actor >= 0)
+                    a = x->ch[k0].actor;
+            }
+            int before = x->out->count;
+            if (m->pat >= 0) emit_pattern(x, cl, m, a, &cu);
+            else {
+                static const char *const mutual[] = { "exchange", "share", "trade", "swap", NULL };
+                int other = -1;
+                if (ns > 1 && m->lvTarget < 0) {
+                    const Lemmas *l = &x->tok[x->ch[m->first].head].lem;
+                    for (int q = 0; mutual[q]; q++)
+                        if (lem_has(l, mutual[q])) other = subj[(s + 1) % ns];
+                }
+                emit_actnoun(x, &x->ch[m->lvAct], m->lvTarget, a, &cu, other);
+            }
+            made += x->out->count - before;
+        }
+    }
+    /* "with a smile", "a smile tugs at her lips", "returns his smile" */
+    for (int k = cl->c0; k < cl->c1; k++) {
+        const Chunk *c = &x->ch[k];
+        if (usedChunk[k] || c->kind != 'n' || c->nk != NK_ACTNOUN) continue;
+        if (aside && nm == 0) break;   /* "lets the silence stretch" */
+        if (negated(&cu, t0, c->t0)) { negs++; continue; }
+        EmoteAction act = (EmoteAction)LEX_ACTNOUNS[c->actnoun].a;
+        if (act != EA_EXPRESS && act != EA_NOD && act != EA_SIGH && act != EA_LAUGH && act != EA_SHRUG &&
+            act != EA_GLANCE && act != EA_LOOK && act != EA_TREMBLE && act != EA_STRETCH)
+            continue;
+        if (firstPat == -2) firstPat = -1;
+        matched++;
+        /* "watches the adventurer's blush spread", "sees William's smile fade": the one looked at
+         * blushes ("returns his smile" is still the subject's own) */
+        if (c->actor >= 0 && (c->owner >= 0 || c->ownerPerson >= 0) && !(ns == 1 && c->actor == subj[0])) {
+            bool looked = false;
+            for (int i = 0; i < x->out->count; i++) {
+                const EmoteCmd *p = &x->out->cmds[i];
+                looked |= p->clause == x->clauseIdx && (p->action == EA_LOOK || p->action == EA_GLANCE) &&
+                          p->target.kind == ER_ACTOR && p->target.id == c->actor;
+            }
+            /* "catches Sela's grin", "ignores William's frown": named as someone else's, it's
+             * theirs (but "returns / mirrors Mira's smile" is the subject's too) */
+            bool echo = false;
+            for (int i = t0; i < t1 && !echo; i++)
+                echo = lem_has(&x->tok[i].lem, "return") || lem_has(&x->tok[i].lem, "mirror") ||
+                       lem_has(&x->tok[i].lem, "match") || lem_has(&x->tok[i].lem, "answer") || lem_has(&x->tok[i].lem, "share");
+            if (looked || (c->owner >= 0 && !echo)) {
+                int before = x->out->count;
+                emit_actnoun(x, c, -1, c->actor, &cu, -1);
+                made += x->out->count - before;
+                continue;
+            }
+        }
+        for (int s = 0; s < ns; s++) {
+            int before = x->out->count;
+            emit_actnoun(x, c, -1, subj[s], &cu, -1);
+            made += x->out->count - before;
+        }
+    }
+
+    /* "leads her to the table", "guides him over to the bed": both of them go there */
+    if (made > 0) {
+        int pullAt = -1, dest = -1;
+        for (int i = x->clauseCmd0; i < x->out->count; i++) {
+            const EmoteCmd *q = &x->out->cmds[i];
+            if (q->action == EA_PULL && q->target.kind == ER_ACTOR && q->target.id != q->actor && q->actor >= 0) pullAt = i;
+        }
+        bool lead = false;
+        for (int i = t0; i < t1 && pullAt >= 0 && !lead; i++) {
+            static const char *const LEAD[] = { "lead", "guide", "usher", "steer", "walk", "take", "bring", "escort", NULL };
+            for (int k = 0; LEAD[k] && !lead; k++) lead = lem_has(&x->tok[i].lem, LEAD[k]);
+        }
+        for (int k = cl->c0 + 1; k < cl->c1 && lead && dest < 0; k++) {
+            const Chunk *c = &x->ch[k];
+            if (!(c->kind == 'n' && c->nk == NK_PROP && c->prop >= 0) || c->t0 < 1) continue;
+            const char *w = x->tok[c->t0 - 1].w;
+            if (!strcmp(w, "to") || !strcmp(w, "toward") || !strcmp(w, "towards") || !strcmp(w, "over_to") ||
+                !strcmp(w, "across_to") || !strcmp(w, "into") || !strcmp(w, "onto"))
+                dest = k;
+        }
+        if (dest >= 0) {
+            EmoteCmd q = x->out->cmds[pullAt];
+            int who[2] = { q.actor, q.target.id };
+            for (int j = 0; j < 2; j++) {
+                EmoteCmd m;
+                cmd_init(&m, who[j], EA_MOVE, EM_HOLD);
+                m.rel = EREL_TO;
+                m.target = ref_of(x, &x->ch[dest], who[j]);
+                m.clause = q.clause;
+                m.implied = true;
+                emit(x, &m);
+            }
+        }
+    }
+    if (made > 0) manner_face(x, cl, subj, ns);
+
+    EmoteClauseStatus st = ECS_UNKNOWN;
+    if (made > 0 || matched > 0 || (cu.pause && nm == 0)) st = ECS_MATCHED;
+    else if (negs > 0) st = ECS_NEGATED;
+    else {
+        for (int k = cl->c0; k < cl->c1; k++)
+            if (x->ch[k].kind == 'w' && set_has_lem(&g_speech, &x->tok[x->ch[k].head].lem)) st = ECS_SPEECH;
+        /* "I step closer as she tells me, taking her hand": the one taking is still me */
+        if (st == ECS_SPEECH && cl->sw >= 0 && nkept > 0) {
+            const char *w = x->tok[x->ch[cl->sw].head].w;
+            if (!strcmp(w, "as") || !strcmp(w, "while") || !strcmp(w, "when") || !strcmp(w, "because")) {
+                x->nsubj = nkept;
+                memcpy(x->subj, keptSubj, sizeof keptSubj);
+                /* and what comes after it ("...as he says and straddle her knees") is still mine */
+                cl->nsubj = nkept;
+                memcpy(cl->subj, keptSubj, sizeof keptSubj);
+            }
+        }
+        /* "her voice drops", "his tone is dry", "a low sound escapes her" */
+        for (int k = cl->c0; k < cl->c1 && st == ECS_UNKNOWN; k++)
+            if (x->ch[k].kind != 'p' && set_has_lem(&g_voice, &x->tok[x->ch[k].head].lem)) st = ECS_SPEECH;
+        /* "she stays on the bench a moment longer", "he holds there", "doesn't move": a beat */
+        int v = cl->c0;
+        while (v < cl->c1 && x->ch[v].kind != 'w') v++;
+        bool still = v < cl->c1 && set_has_lem(&g_stay, &x->tok[x->ch[v].head].lem);
+        for (int k = cl->c0; k < cl->c1 && cu.nneg > 0 && !still; k++)
+            still = x->ch[k].kind == 'w' && set_has_lem(&g_stillNeg, &x->tok[x->ch[k].head].lem);
+        if (st == ECS_UNKNOWN && still) {
+            st = ECS_MATCHED;
+            boundary(x);
+            x->pending += 0.6f;
+        }
+        /* "his lips are red", "you're close enough", "he's utterly still": how someone is, not
+         * something they do (stillness is a beat) */
+        int be = -1;
+        for (int i = t0; i < t1 && be < 0 && st == ECS_UNKNOWN; i++)
+            if (!x->tok[i].punct && (in_list(x->tok[i].w, BE) || x->tok[i].be)) be = i;
+        if (be >= 0) {
+            int j = be + 1;
+            while (j < t1 && !x->tok[j].punct && (ends_with(x->tok[j].w, "ly") || in_list(x->tok[j].w, DEGREE))) j++;
+            const char *w = j < t1 && !x->tok[j].punct ? x->tok[j].w : "";
+            if (!ends_with(w, "ing")) {
+                st = ECS_MATCHED;
+                if (in_list(w, STILL_WORDS)) {
+                    boundary(x);
+                    x->pending += 0.6f;
+                }
+            }
+        }
+        /* "Her eyes," left hanging, "his beard faintly damp", "violet eyes unreadable", "old
+         * parchment": no verb, so no one does anything (a body part is described) */
+        if (st == ECS_UNKNOWN && cl->how != 'a') {
+            bool verbless = true;
+            for (int k = cl->c0; k < cl->c1 && verbless; k++) {
+                const Chunk *c = &x->ch[k];
+                if (c->kind != 'w') continue;
+                const Tok *t = &x->tok[c->head];
+                if (is_func(t->w) || in_list(t->w, DEGREE) || (ends_with(t->w, "ly") && strlen(t->w) > 4)) continue;
+                /* the pattern words are adjectives too ("damp", "hot"), so it takes a verb's ending */
+                bool irregular = false;
+                for (int i = 0; LEX_IRREGULAR[i][0] && !irregular; i++) irregular = !strcmp(t->w, LEX_IRREGULAR[i][0]);
+                /* "lips sealed", "her breath ragged", "teeth bared": said of a body part, an -ed
+                 * word is how it is (the prose is in the present tense) */
+                bool participle = cl->how == 'p' && !irregular && ends_with(t->w, "ed");
+                if (!participle && (irregular || ends_with(t->w, "s") || ends_with(t->w, "ed") || ends_with(t->w, "ing"))) verbless = false;
+            }
+            if (verbless) st = cl->how == 'p' ? ECS_MATCHED : ECS_NO_ACTOR;
+        }
+    }
+    /* "Ysolde, from across the room, gives a chuckle", "then Ysolde": only someone named, who
+     * does what the next clause says (or nothing) */
+    if (st == ECS_UNKNOWN && cl->how == 'a') {
+        bool named = true;
+        for (int k = cl->c0; k < cl->c1 && named; k++) {
+            const Chunk *c = &x->ch[k];
+            if (c->kind == 'p') continue;
+            if (c->kind == 'n' && c->nk == NK_ACTOR) continue;
+            named = c->kind == 'w' && (!strcmp(x->tok[c->head].w, "then") || !strcmp(x->tok[c->head].w, "and") ||
+                                       !strcmp(x->tok[c->head].w, "or") || !strcmp(x->tok[c->head].w, "too"));
+        }
+        if (named) st = ECS_MATCHED;
+    }
+    /* "he doesn't resist", "I don't rush it": whatever it is, it isn't happening */
+    if (st == ECS_UNKNOWN && negated(&cu, t0, t1)) st = ECS_NEGATED;
+    if (x->clauseIdx >= 0) {
+        x->out->clauses[x->clauseIdx].status = st;
+        x->out->clauses[x->clauseIdx].pattern = firstPat >= 0 ? firstPat : -1;
+    }
+
+    /* remember who came up */
+    for (int s = ns - 1; s >= 0; s--) push_recent(x, subj[s]);
+    for (int k = cl->c0; k < cl->c1; k++) {
+        const Chunk *c = &x->ch[k];
+        if (!c->noun) continue;
+        if ((c->nk == NK_ACTOR || c->nk == NK_PART) && c->actor >= 0 && c->actor != s0) push_recent(x, c->actor);
+        if ((c->nk == NK_PROP) && c->prop >= 0) {
+            x->lastProp = c->prop;
+            x->lastPartActor = -1;
+        }
+        if (c->nk == NK_PART && (c->part == EP_HAND || c->part == EP_FIST || c->part == EP_FINGER)) {
+            /* "braces one hand beside your head, the other...": a hand no one owns is the subject's */
+            if (c->actor >= 0) x->handOwner = c->actor;
+            else if (s0 >= 0) x->handOwner = s0;
+        }
+        if (c->nk == NK_PART && c->actor >= 0 && c->actor == s0 && (c->plural || c->part == EP_EYES) && c->part != EP_BODY) {
+            x->ownPartActor = c->actor;
+            x->ownPart = c->part;
+            x->ownPartSide = ES_BOTH;
+            x->ownPartClause = x->clauseNo;
+        }
+        if ((c->nk == NK_ACTOR && c->plural) || c->nk == NK_GROUP) x->ownPartActor = x->lastPartActor = -1;
+        /* someone else's part, or one of theirs that others get their hands on ("his chest is cold,
+         * and I start rubbing it") */
+        bool touchable = c->part == EP_GROIN || c->part == EP_REAR || c->part == EP_CHEST;
+        if (c->nk == NK_PART && c->actor >= 0 && (c->actor != s0 || touchable) && c->part != EP_BODY) {
+            x->partClause = x->clauseNo;
+            x->lastPartActor = c->actor;
+            x->lastPart = c->part;
+            x->lastPartSide = c->side ? c->side : (c->plural && pairable(c->part)) ? ES_BOTH : ES_ANY;
+        }
+    }
+    if (vk >= 0) x->ch[vk] = vsaved;
+    if (bk >= 0) {
+        x->ch[bk] = bchSaved;
+        x->tok[bchSaved.head] = btSaved;
+    }
+}
+
+/* set to print every sentence's chunks to stderr (the test's --chunks) */
+bool emote_debug_chunks = false;
+
+static void dump_chunks(Ctx *x, int c0, int c1)
+{
+    static const char *const nk[] = { "-", "actor", "part", "prop", "surface", "actnoun", "it", "dir", "group", "other" };
+    for (int k = c0; k < c1; k++) {
+        const Chunk *c = &x->ch[k];
+        fprintf(stderr, "  %c [", c->kind);
+        for (int t = c->t0; t < c->t1; t++) fprintf(stderr, "%s%s", t > c->t0 ? " " : "", x->tok[t].w);
+        fprintf(stderr, "]");
+        if (c->noun) fprintf(stderr, " %s actor=%d part=%d prop=%d pg=%d", nk[c->nk], c->actor, c->part, c->prop, c->pg ? c->pg : c->ownerPg);
+        fputc('\n', stderr);
+    }
+}
+
+static bool quote_mark(const char *t, int i, int e)
+{
+    const unsigned char *u = (const unsigned char *)t;
+    if (u[i] == '"') return true;
+    return i + 2 < e && u[i] == 0xE2 && u[i + 1] == 0x80 && (u[i + 2] == 0x9C || u[i + 2] == 0x9D);
+}
+
+/* Does text[ps, pe) of the sentence just read name actor a, one of their parts, or a pronoun
+ * that fits them? */
+static bool mentioned(const Ctx *x, int ps, int pe, int a)
+{
+    for (int k = 0; k < x->nch; k++) {
+        const Chunk *c = &x->ch[k];
+        int s = x->tok[c->t0].start;
+        if (s >= ps && s < pe && c->noun && (c->nk == NK_ACTOR || c->nk == NK_PART) && c->actor == a) return true;
+    }
+    for (int i = 0; i < x->ntok; i++) {
+        const Tok *t = &x->tok[i];
+        const Pron *p = t->start >= ps && t->start < pe ? pronoun(t->w) : NULL;
+        if (p && pron_fits(x, a, p->pg)) return true;
+    }
+    return false;
+}
+
+/* One piece of a sentence's description, text[ps, pe) (no quotes in it), as something to tell:
+ * with the groups its own clauses made, or on its own before what comes next. */
+static void add_narration(Ctx *x, int ps, int pe, int sentEnd, int clause0, int cmd0)
+{
+    EmoteScript *o = x->out;
+    const char *t = x->text;
+    if (o->narrCount >= EMOTE_MAX_NARR) return;
+    while (ps < pe && (isspace((unsigned char)t[ps]) || strchr(",;:-", t[ps]) || quote_mark(t, ps, pe)))
+        ps += quote_mark(t, ps, pe) && t[ps] != '"' ? 3 : 1;
+    while (pe > ps && (isspace((unsigned char)t[pe - 1]) || t[pe - 1] == '"')) pe--;
+    while (pe - ps >= 3 && quote_mark(t, pe - 3, pe) && t[pe - 3] != '"') pe -= 3;
+    /* a speech tag in front ("he says, leaning against the wall"): the words have told that */
+    for (;;) {
+        const EmoteClause *first = NULL, *next = NULL;
+        for (int k = clause0; k < o->clauseCount; k++) {
+            const EmoteClause *cl = &o->clauses[k];
+            if (cl->said || cl->start < ps || cl->start >= pe) continue;
+            if (!first || cl->start < first->start) { next = first; first = cl; }
+            else if (!next || cl->start < next->start) next = cl;
+        }
+        if (!first || !next || first->status != ECS_SPEECH || first->start + first->len > next->start) break;
+        ps = next->start;
+    }
+    int letters = 0;
+    for (int i = ps; i < pe; i++) letters += isalnum((unsigned char)t[i]) ? 1 : 0;
+    if (letters == 0) return;
+
+    bool tagsOnly = true, anyClause = false;
+    for (int k = clause0; k < o->clauseCount; k++) {
+        const EmoteClause *cl = &o->clauses[k];
+        if (cl->said || cl->start < ps || cl->start >= pe) continue;
+        anyClause = true;
+        if (cl->status != ECS_SPEECH) tagsOnly = false;
+    }
+    int gmin = EMOTE_MAX_CLAUSES, gmax = -1, cmds = 0, after = EMOTE_MAX_CLAUSES;
+    for (int i = cmd0; i < o->count; i++) {
+        int ci = o->cmds[i].clause;
+        if (ci < 0 || ci >= o->clauseCount) continue;
+        int cs = o->clauses[ci].start;
+        if (cs >= ps && cs < pe) {
+            cmds++;
+            if (o->cmds[i].group < gmin) gmin = o->cmds[i].group;
+            if (o->cmds[i].group > gmax) gmax = o->cmds[i].group;
+        } else if (cs >= pe && cs < sentEnd && o->cmds[i].group < after) {
+            after = o->cmds[i].group;
+        }
+    }
+    /* nothing but a speech tag ("she says."): the words tell it already */
+    if (tagsOnly && anyClause && cmds == 0 && letters <= 20) return;
+    for (int k = clause0; k < o->clauseCount; k++)   /* words said after it, in this sentence */
+        if (o->clauses[k].said && o->clauses[k].start >= pe && o->clauses[k].start < sentEnd && o->clauses[k].group < after)
+            after = o->clauses[k].group;
+
+    EmoteNarration *nr = &o->narr[o->narrCount++];
+    nr->start = ps;
+    nr->len = pe - ps;
+    nr->with = gmax >= 0;
+    nr->group = nr->with ? gmin : after < EMOTE_MAX_CLAUSES ? after : x->group;
+    nr->lastGroup = nr->with ? gmax : nr->group;
+    /* who it shows: everyone acting in it is one person (the implied commands count only when
+     * there's nothing else) */
+    nr->actor = -1;
+    for (int pass = 0; pass < 2 && nr->actor < 0; pass++) {
+        int who = -1;
+        bool one = true;
+        for (int i = cmd0; i < o->count; i++) {
+            int ci = o->cmds[i].clause;
+            if (ci < 0 || ci >= o->clauseCount || o->clauses[ci].start < ps || o->clauses[ci].start >= pe) continue;
+            if (o->cmds[i].implied != (pass == 1)) continue;
+            if (who < 0) who = o->cmds[i].actor;
+            else if (o->cmds[i].actor != who) one = false;
+        }
+        if (one) nr->actor = who;
+    }
+    /* no one acting in it: whoever it's about, if it names them or says "he" or "her" for them
+     * ("His voice drops, rough at the edges"; not "the only sound is a torch's crackle") */
+    if (nr->actor < 0 && cmds == 0) {
+        int who = -1;
+        bool one = true;
+        for (int k = clause0; k < o->clauseCount; k++) {
+            const EmoteClause *cl = &o->clauses[k];
+            if (cl->said || cl->start < ps || cl->start >= pe || cl->actor < 0 || cl->status == ECS_NO_ACTOR) continue;
+            if (who < 0) who = cl->actor;
+            else if (cl->actor != who) one = false;
+        }
+        if (one && who >= 0 && !x->cast->actors[who].player && mentioned(x, ps, pe, who)) nr->actor = who;
+    }
+}
+
+/* The sentence just read (chunks c0..c1, c1 its full stop if there is one), as something to
+ * tell: in pieces, cut where it quotes someone ("She stands, \"I'm done,\" and walks off": the
+ * standing is told, then said, then the walking off is told). */
+static void record_narration(Ctx *x, int c0, int c1, int clause0, int cmd0)
+{
+    EmoteScript *o = x->out;
+    if (c1 <= c0) return;
+    int start = x->tok[x->ch[c0].t0].start;
+    const Chunk *last = &x->ch[c1 < x->nch ? c1 : c1 - 1];
+    int end = x->tok[last->t1 - 1].end;
+    if (end <= start) return;
+    int ps = start;
+    for (int k = clause0; k < o->clauseCount; k++) {
+        const EmoteClause *cl = &o->clauses[k];
+        if (!cl->said || cl->start < ps || cl->start >= end) continue;
+        add_narration(x, ps, cl->start, end, clause0, cmd0);
+        ps = cl->start + cl->len;
+    }
+    add_narration(x, ps, end, end, clause0, cmd0);
+}
+
+/* ------------------------------------------------------------------ what isn't happening */
+
+static bool lem_in(const Lemmas *l, const char *const *list)
+{
+    for (int i = 0; list[i]; i++)
+        if (lem_has(l, list[i])) return true;
+    return false;
+}
+
+static const char *const MODALS[] = { "could", "would", "might", "may", "should", "shall", "will", "can", NULL };
+/* "wants to hug him", "means to leave": wanted, not done */
+static const char *const INTENT_VERBS[] = {
+    "want", "wish", "long", "mean", "intend", "plan", "hope", "yearn", "need", "desire", "crave", "itch", "ache",
+    "aim", "dream", "threaten", "promise", "offer", "refuse", NULL
+};
+/* "tells William to sit", "motions for him to come closer": the one asked hasn't done it */
+static const char *const REQUEST_VERBS[] = {
+    "tell", "ask", "order", "command", "beg", "urge", "invite", "want", "need", "expect", "dare", "beckon", "motion",
+    "gesture", "signal", "wave", "nod", "warn", "instruct", "encourage", "challenge", "bid", "implore", "plead",
+    "wait", "allow", "let", "permit", "forbid", NULL
+};
+/* "checks if the door is locked": the if is "whether", the checking happens */
+static const char *const WHETHER_VERBS[] = {
+    "check", "see", "wonder", "ask", "know", "test", "decide", "notice", "judge", "gauge", "learn", "find", "guess",
+    "care", "watch", "look", "listen", "feel", "glance", "study", "search", "doubt", NULL
+};
+
+/* a modal, "wants to <verb>", "is going to / about to <verb>" in tokens [t0, t1) */
+static bool unreal_words(Ctx *x, int t0, int t1)
+{
+    static const char *const notModal[] = { "the", "her", "his", "my", "your", "their", "its", "a", "own", "free",
+                                            "'s", "of", "with", "against", "good", NULL };
+    static const char *const poised[] = { "going", "about", "ready", "set", "poised", "eager", "desperate", "tempted",
+                                          "dying", NULL };
+    for (int i = t0; i < t1; i++) {
+        const Tok *t = &x->tok[i];
+        if (t->punct) continue;
+        if (t->modal) return true;
+        if (in_list(t->w, MODALS) && !t->entEnd && !(i > t0 && in_list(x->tok[i - 1].w, notModal))) return true;
+        const Tok *v = i + 2 < t1 ? &x->tok[i + 2] : NULL;
+        if (v && !strcmp(x->tok[i + 1].w, "to") && !v->punct && !v->entEnd && !is_func(v->w) && !in_list(v->w, DETS) &&
+            is_verbish(v)) {
+            if (lem_in(&t->lem, INTENT_VERBS)) return true;
+            bool be = i > t0 && (in_list(x->tok[i - 1].w, BE) || x->tok[i - 1].be);
+            if (be && in_list(t->w, poised)) return true;
+        }
+    }
+    return false;
+}
+
+static bool cond_word(Ctx *x, int k, int c0)
+{
+    const Chunk *c = &x->ch[k];
+    if (c->kind != 'w') return false;
+    const char *w = x->tok[c->head].w;
+    if (strcmp(w, "if") && strcmp(w, "unless")) return false;
+    /* "as if nothing happened", "like if": how, not when (that's the aside path) */
+    if (k > c0 && x->ch[k - 1].kind == 'w' && (!strcmp(x->tok[x->ch[k - 1].head].w, "as") ||
+                                               !strcmp(x->tok[x->ch[k - 1].head].w, "like")))
+        return false;
+    /* "If anything, she leans closer", "if so", "if not": an aside, and what follows happens */
+    if (!strcmp(w, "if") && k + 2 < x->nch && x->ch[k + 2].kind == 'p') {
+        const char *n = x->tok[x->ch[k + 1].head].w;
+        if (!strcmp(n, "anything") || !strcmp(n, "so") || !strcmp(n, "anyway")) return false;
+    }
+    return true;
+}
+
+/* "motions for William to sit", "tells him to leave": k is the "to" */
+static bool request_to(Ctx *x, int k, int start, int c1)
+{
+    if (k - 2 < start || k + 1 >= c1) return false;
+    const Chunk *to = &x->ch[k], *who = &x->ch[k - 1], *v = &x->ch[k - 2], *next = &x->ch[k + 1];
+    if (to->kind != 'w' || strcmp(x->tok[to->head].w, "to")) return false;
+    if (who->kind != 'n' || who->nk != NK_ACTOR) return false;
+    if (next->kind != 'w' || !is_verbish(&x->tok[next->head])) return false;
+    if (v->kind != 'w') return false;
+    const Tok *vt = &x->tok[v->head];
+    return !strcmp(vt->w, "for") || lem_in(&vt->lem, REQUEST_VERBS);
+}
+
+static bool only_leads(Ctx *x, int a, int b)
+{
+    for (int k = a; k < b; k++)
+        if (!skip_lead(x, &x->ch[k])) return false;
+    return true;
+}
+
+static void mark_unreal(Ctx *x, Clause *cls, int n, int c1, bool leadIf)
+{
+    bool question = c1 < x->nch && x->ch[c1].kind == 'p' && x->tok[x->ch[c1].head].punct == '?';
+    for (int i = 0; i < n; i++) {
+        Clause *cl = &cls[i];
+        int t0 = x->ch[cl->c0].t0, t1 = x->ch[cl->c1 - 1].t1;
+        if (question || leadIf || cl->cond) cl->unreal = true;
+        if (unreal_words(x, t0, t1)) cl->unreal = true;
+        /* "having just come through the first floor": done before, told, not acted now */
+        for (int k = cl->c0; k < cl->c1; k++) {
+            if (skip_lead(x, &x->ch[k])) continue;
+            if (x->ch[k].kind == 'w' && !strcmp(x->tok[x->ch[k].head].w, "having")) cl->unreal = true;
+            break;
+        }
+        /* "she slaps him if he moves": the slap waits on it too (but "checks if it's locked") */
+        if (cl->cond == 'i' && i > 0) {
+            const Clause *p = &cls[i - 1];
+            bool whether = false;
+            for (int k = p->c0; k < p->c1 && !whether; k++)
+                whether = x->ch[k].kind == 'w' && lem_in(&x->tok[x->ch[k].head].lem, WHETHER_VERBS);
+            if (!whether) cls[i - 1].unreal = true;
+        }
+    }
+    /* "she could hug him, kiss him and leave": the rest of it goes with the could (but not "but
+     * doesn't", "then ...", or someone else) */
+    for (int i = 1; i < n; i++) {
+        Clause *cl = &cls[i];
+        if (cl->unreal || !cls[i - 1].unreal || cl->how || cl->seq || cls[i - 1].cond == 'r') continue;
+        const char *w = cl->sw >= 0 ? x->tok[x->ch[cl->sw].head].w : "";
+        if (cl->sw >= 0 && strcmp(w, "and") && strcmp(w, "or") && strcmp(w, "nor")) continue;
+        /* "would like to kiss him, and leans closer": a verb of its own tense is what she does */
+        int k = cl->c0;
+        while (k < cl->c1 && skip_lead(x, &x->ch[k])) k++;
+        if (k < cl->c1 && x->ch[k].kind == 'w') {
+            const char *v = x->tok[x->ch[k].head].w;
+            size_t L = strlen(v);
+            if ((L > 3 && ends_with(v, "s") && !ends_with(v, "ss")) || (L > 3 && ends_with(v, "ed"))) continue;
+        }
+        cl->unreal = true;
+    }
+}
+
+/* "William is hugged by Mira": Mira does the hugging. The two swap who they are (each keeps its
+ * place in the text), so it reads "Mira hugged by William" and the verb takes the one after it. */
+static void passive_swap(Ctx *x, Clause *cl)
+{
+    static const char *const getBe[] = { "gets", "got", "get", "getting", "been", "being", NULL };
+    int a = cl->c0;
+    while (a < cl->c1 && skip_lead(x, &x->ch[a])) a++;
+    if (a + 3 >= cl->c1) return;
+    Chunk *ca = &x->ch[a];
+    if (ca->kind != 'n' || ca->nk != NK_ACTOR || ca->pc == PC_OBJ || ca->pc == PC_POSS) return;
+    int k = a + 1;
+    bool be = false;
+    while (k < cl->c1 && x->ch[k].kind == 'w' && (in_list(x->tok[x->ch[k].head].w, BE) ||
+                                                  in_list(x->tok[x->ch[k].head].w, getBe) ||
+                                                  skip_lead(x, &x->ch[k]))) {
+        be |= !skip_lead(x, &x->ch[k]);
+        k++;
+    }
+    if (!be && x->tok[ca->t1 - 1].be) be = true;   /* "he's hugged by her" */
+    if (!be || k >= cl->c1 || x->ch[k].kind != 'w') return;
+    const Tok *v = &x->tok[x->ch[k].head];
+    bool part = ends_with(v->w, "ed");
+    for (int i = 0; LEX_IRREGULAR[i][0] && !part; i++) part = !strcmp(v->w, LEX_IRREGULAR[i][0]);
+    if (!part || !is_verbish(v)) return;
+    int by = k + 1;
+    while (by < cl->c1 && x->ch[by].kind == 'w' &&
+           (skip_lead(x, &x->ch[by]) || (ends_with(x->tok[x->ch[by].head].w, "ly") && strlen(x->tok[x->ch[by].head].w) > 4)))
+        by++;
+    if (by + 1 >= cl->c1 || x->ch[by].kind != 'w' || strcmp(x->tok[x->ch[by].head].w, "by")) return;
+    Chunk *cb = &x->ch[by + 1];
+    if (cb->kind != 'n' || cb->nk != NK_ACTOR) return;
+    Chunk ta = *ca, tb = *cb;
+    *ca = tb;
+    *cb = ta;
+    ca->t0 = ta.t0, ca->t1 = ta.t1, ca->head = ta.head;
+    cb->t0 = tb.t0, cb->t1 = tb.t1, cb->head = tb.head;
+    if (ca->pg) ca->pc = PC_SUBJ;
+    if (cb->pg) cb->pc = PC_OBJ;
+}
+
+static void process_sentence(Ctx *x, int c0, int c1)
+{
+    if (emote_debug_chunks) dump_chunks(x, c0, c1);
+    Clause cls[MAX_CLAUSE_PER_SENT];
+    int n = 0;
+    int start = c0;
+    bool seq = false, leadIf = false;
+    char cond = 0;
+    int sw = -1;
+#define ADD_CLAUSE(a, b)                                                                           \
+    do {                                                                                           \
+        if (n < MAX_CLAUSE_PER_SENT) {                                                             \
+            memset(&cls[n], 0, sizeof cls[n]);                                                     \
+            cls[n].c0 = (a);                                                                       \
+            cls[n].c1 = (b);                                                                       \
+            cls[n].seq = seq;                                                                      \
+            cls[n].sw = sw;                                                                        \
+            cls[n].cond = cond;                                                                    \
+            n++;                                                                                   \
+            seq = false;                                                                           \
+            cond = 0;                                                                              \
+        }                                                                                          \
+    } while (0)
+    for (int k = c0; k <= c1; k++) {
+        bool split = k == c1;
+        char sk = 0;
+        if (!split && k > start && that_clause(x, k, c1)) {
+            ADD_CLAUSE(start, k);
+            sw = -1;
+            start = k;
+            continue;
+        }
+        if (!split && (cond_word(x, k, c0) || request_to(x, k, start, c1))) {
+            const char *w = x->tok[x->ch[k].head].w;
+            bool req = !strcmp(w, "to");
+            bool even = k > c0 && x->ch[k - 1].kind == 'w' && !strcmp(x->tok[x->ch[k - 1].head].w, "even");
+            if (k > start && !only_leads(x, start, k)) ADD_CLAUSE(start, k);
+            else if (!req && n == 0 && !strcmp(w, "if") && !even) leadIf = true;
+            cond = req ? 'r' : (!strcmp(w, "unless") || even) ? 'u' : 'i';
+            sw = -1;
+            start = k + 1;
+            continue;
+        }
+        if (!split && x->ch[k].kind == 'p') { split = true; sk = 'p'; }
+        else if (!split && splitter(x, k, c0, c1, &sk)) split = true;
+        if (split) {
+            if (k > start) ADD_CLAUSE(start, k);
+            if (sk == 's') seq = true;
+            sw = sk && x->ch[k].kind == 'w' ? k : -1;
+            start = k + 1;
+        }
+    }
+#undef ADD_CLAUSE
+    boundary(x);
+    memset(&x->sentTarget, 0, sizeof x->sentTarget);
+    int clause0 = x->out->clauseCount, cmd0 = x->out->count;
+    for (int i = 0; i < n; i++) passive_swap(x, &cls[i]);
+    for (int i = 0; i < n; i++) detect_subject(x, &cls[i]);
+    mark_unreal(x, cls, n, c1, leadIf);
+    for (int i = 0; i < n; i++) {
+        flush_quotes(x, x->tok[x->ch[cls[i].c0].t0].start);
+        if (cls[i].seq) boundary(x);
+        process_clause(x, cls, n, i);
+    }
+    record_narration(x, c0, c1, clause0, cmd0);
+}
+
+static void process_action(Ctx *x, int s, int e)
+{
+    x->ntok = 0;
+    x->nquote = x->quoteNext = 0;
+    tokenize(x, s, e);
+    apply_joins(x);
+    for (int i = 0; i < x->ntok; i++) lemmas(x->tok[i].w, &x->tok[i].lem);
+    mark_entities(x);
+    build_chunks(x);
+    boundary(x);
+    int c = 0;
+    while (c < x->nch) {
+        int c1 = c;
+        while (c1 < x->nch && !(x->ch[c1].kind == 'p' && strchr(".!?", x->tok[x->ch[c1].head].punct))) c1++;
+        if (c1 > c) process_sentence(x, c, c1);
+        c = c1 + 1;
+    }
+    flush_quotes(x, e + 1);
+}
+
+/* ------------------------------------------------------------------ who says it */
+
+/* Something in text[a, b) that separates a quote from the clause next to it: a word, or a new
+ * line (a new paragraph is usually someone else). */
+static bool apart(const char *t, int a, int b)
+{
+    for (int i = a; i < b; i++)
+        if (isalnum((unsigned char)t[i]) || t[i] == '\n') return true;
+    return false;
+}
+
+static bool new_line_between(const char *t, int a, int b)
+{
+    for (int i = a; i < b; i++)
+        if (t[i] == '\n') return true;
+    return false;
+}
+
+/* A narrator's quotes belong to someone: the tag next to them ("...," Dorran says / Mira asks,
+ * "..."), else whoever the paragraph was about just before ("Dorran grunts. \"Took you long
+ * enough.\""), else just after. The adventurer only speaks when a tag says so. */
+static void attribute_quotes(const char *text, const EmoteCast *cast, EmoteScript *out)
+{
+    int n = out->clauseCount, ord[EMOTE_MAX_CLAUSES];
+    for (int i = 0; i < n; i++) {
+        int j = i;
+        while (j > 0 && out->clauses[ord[j - 1]].start > out->clauses[i].start) { ord[j] = ord[j - 1]; j--; }
+        ord[j] = i;
+    }
+    for (int k = 0; k < n; k++) {
+        EmoteClause *q = &out->clauses[ord[k]];
+        if (!q->said || q->actor >= 0) continue;
+        int qs = q->start, qe = q->start + q->len;
+        const EmoteClause *prev = NULL, *next = NULL;
+        for (int j = k - 1; j >= 0 && !prev; j--)
+            if (!out->clauses[ord[j]].said) prev = &out->clauses[ord[j]];
+        for (int j = k + 1; j < n && !next; j++)
+            if (!out->clauses[ord[j]].said) next = &out->clauses[ord[j]];
+        int who = -1;
+        /* a tag after it: "...," she says / "...!" he shouts / "..." Dorran says */
+        if (next && next->actor >= 0 && !apart(text, qe, next->start)) {
+            bool comma = (qe > qs && text[qe - 1] == ',');
+            for (int i = qe; i < next->start; i++) comma |= text[i] == ',';
+            bool lower = islower((unsigned char)text[next->start]);
+            if (next->status == ECS_SPEECH || comma || lower) who = next->actor;
+        }
+        /* a tag before it: Mira says, "..." */
+        if (who < 0 && prev && prev->actor >= 0 && prev->status == ECS_SPEECH && !apart(text, prev->start + prev->len, qs))
+            who = prev->actor;
+        /* the beat before it in the paragraph, then the one after */
+        for (int j = k - 1; j >= 0 && who < 0; j--) {
+            const EmoteClause *c = &out->clauses[ord[j]];
+            if (new_line_between(text, c->start + c->len, qs)) break;
+            if (!c->said && c->actor >= 0 && !cast->actors[c->actor].player) who = c->actor;
+        }
+        for (int j = k + 1; j < n && who < 0; j++) {
+            const EmoteClause *c = &out->clauses[ord[j]];
+            if (new_line_between(text, qe, c->start)) break;
+            if (!c->said && c->actor >= 0 && !cast->actors[c->actor].player) who = c->actor;
+        }
+        /* anyone before, then after */
+        for (int j = k - 1; j >= 0 && who < 0; j--) {
+            const EmoteClause *c = &out->clauses[ord[j]];
+            if (!c->said && c->actor >= 0 && !cast->actors[c->actor].player) who = c->actor;
+        }
+        for (int j = k + 1; j < n && who < 0; j++) {
+            const EmoteClause *c = &out->clauses[ord[j]];
+            if (!c->said && c->actor >= 0 && !cast->actors[c->actor].player) who = c->actor;
+        }
+        q->actor = who;
+    }
+}
+
+/* ------------------------------------------------------------------ entry point */
+
+
+/* Does the clause say a word from the list (as a word of its own)? */
+static bool clause_says(const Ctx *x, const EmoteClause *cl, const char *const *words)
+{
+    for (int i = cl->start; i < cl->start + cl->len;) {
+        while (i < cl->start + cl->len && !isalpha((unsigned char)x->text[i])) i++;
+        int w0 = i;
+        while (i < cl->start + cl->len && isalpha((unsigned char)x->text[i])) i++;
+        char w[WLEN];
+        lower_copy(w, WLEN, x->text + w0, i - w0);
+        if (i > w0 && in_list(w, words)) return true;
+    }
+    return false;
+}
+
+/* "steps in closer": closer to someone. Whoever they lay hands on next ("steps closer and cups
+ * your cheek"); not when what's next, or what they were turned to, is a thing ("strides over and
+ * lifts the lid", "head cocked toward the door ... a step closer"); else, when it says closer,
+ * whoever they're talking to. (Done at the end: a bare step is dropped when the next command says
+ * where it goes, "walks over and kneels beside the chest".) */
+static void approach_targets(Ctx *x)
+{
+    static const char *const CLOSER[] = { "closer", "nearer", "close", "in", NULL };
+    EmoteScript *o = x->out;
+    for (int i = 0; i < o->count; i++) {
+        EmoteCmd *c = &o->cmds[i];
+        /* "steps back around to the front": of whoever they were dealing with last (the one they
+         * stepped behind), else whoever they're talking to */
+        if (c->action == EA_MOVE && c->target.kind == ER_NONE && c->actor >= 0 &&
+            (c->rel == EREL_FRONT || c->rel == EREL_BEHIND || c->rel == EREL_NEXT_TO)) {
+            int who = -1;
+            for (int j = i - 1; j >= 0 && who < 0; j--) {
+                const EmoteCmd *d = &o->cmds[j];
+                if (d->actor == c->actor && d->target.kind == ER_ACTOR && d->target.id != c->actor) who = d->target.id;
+            }
+            if (who < 0) who = addressee_for(x, c->actor);
+            if (who >= 0) {
+                c->target.kind = ER_ACTOR;
+                c->target.id = who;
+            }
+            continue;
+        }
+        if (c->action != EA_APPROACH || c->target.kind != ER_NONE || c->actor < 0) continue;
+        int who = -1;
+        bool thing = false;
+        for (int j = i + 1; j < o->count && who < 0 && !thing; j++) {
+            const EmoteCmd *d = &o->cmds[j];
+            if (d->group > c->group + 1) break;
+            if (d->actor != c->actor || d->target.kind == ER_NONE || d->target.kind == ER_DIR) continue;
+            if (d->target.kind == ER_ACTOR && d->target.id != c->actor) who = d->target.id;
+            else if (d->target.kind != ER_ACTOR) thing = true;
+        }
+        for (int j = i - 1; j >= 0 && who < 0 && !thing; j--) {
+            const EmoteCmd *d = &o->cmds[j];
+            if (d->actor != c->actor || d->target.kind == ER_NONE || d->target.kind == ER_DIR) continue;
+            if (d->target.kind != ER_ACTOR) thing = true;
+            break;
+        }
+        if (thing) continue;
+        if (who < 0 && c->clause >= 0 && clause_says(x, &o->clauses[c->clause], CLOSER)) who = addressee_for(x, c->actor);
+        if (who < 0) continue;
+        c->target.kind = ER_ACTOR;
+        c->target.id = who;
+    }
+}
+
+/* Text between from and to: quoted parts are speech, the rest is actions. */
+static void split_quotes(Ctx *x, int from, int to)
+{
+    const char *text = x->text;
+    int i = from, segStart = from;
+    while (i <= to) {
+        int ql = 0;
+        char m = 0;
+        if (i < to) {
+            if (text[i] == '"') { m = '"'; ql = 1; }
+            else if ((unsigned char)text[i] >= 0x80 && utf8_mark(text + i, to - i, &ql) == '"') m = '"';
+        }
+        if (m || i == to) {
+            if (i > segStart) process_action(x, segStart, i);
+            if (i == to) break;
+            int q0 = i + ql, q1 = q0, cl = 1;
+            while (q1 < to) {
+                int l;
+                if (text[q1] == '"') { cl = 1; break; }
+                if ((unsigned char)text[q1] >= 0x80 && utf8_mark(text + q1, to - q1, &l) == '"') { cl = 3; break; }
+                q1++;
+            }
+            speech(x, q0, q1, true);
+            i = q1 < to ? q1 + cl : to;
+            segStart = i;
+            continue;
+        }
+        i++;
+    }
+}
+
+/* ------------------------------------------------------------------ the conversation */
+
+void emote_context_init(EmoteContext *c)
+{
+    memset(c, 0, sizeof *c);
+    for (int a = 0; a < EMOTE_MAX_ACTORS; a++) c->partner[a] = c->poseOn[a] = -1;
+    c->lastSubj = -1;
+}
+
+static bool body_cmd(EmoteAction a)
+{
+    switch (a) {
+    case EA_STAND: case EA_SIT: case EA_KNEEL: case EA_CROUCH: case EA_LIE: case EA_CRAWL: case EA_LEAN: case EA_SLUMP:
+    case EA_COWER: case EA_MOVE: case EA_APPROACH: case EA_RETREAT: case EA_PACE: case EA_CIRCLE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* how a command leaves someone's body */
+static void note_pose(EmoteContext *cx, const EmoteCmd *c)
+{
+    if (c->actor < 0 || c->actor >= EMOTE_MAX_ACTORS || c->mode == EM_STOP) return;
+    int a = c->actor;
+    bool person = c->target.kind == ER_ACTOR && c->target.id != a;
+    switch (c->action) {
+    case EA_STAND: case EA_MOVE: case EA_APPROACH: case EA_RETREAT: case EA_PACE: case EA_CIRCLE:
+        cx->pose[a] = EPOSE_STAND;
+        break;
+    case EA_KNEEL: case EA_CROUCH: case EA_COWER: cx->pose[a] = EPOSE_KNEEL; break;
+    case EA_CRAWL: cx->pose[a] = EPOSE_FOURS; break;
+    case EA_LIE: cx->pose[a] = EPOSE_LIE; break;
+    case EA_SIT:
+        cx->pose[a] = person && c->rel == EREL_ON ? EPOSE_ASTRIDE : EPOSE_SIT;
+        cx->poseOn[a] = cx->pose[a] == EPOSE_ASTRIDE ? c->target.id : -1;
+        return;
+    case EA_LEAN:
+        /* bent over a table or a crate (not leaning back on it, or against a wall) */
+        if (c->target.kind == ER_PROP && (c->rel == EREL_FRONT || c->intensity >= 1.3f)) cx->pose[a] = EPOSE_BENT;
+        break;
+    default:
+        return;
+    }
+    cx->poseOn[a] = -1;
+}
+
+static int position_with(const EmoteContext *cx, int a)
+{
+    for (int k = 0; k < cx->npos; k++)
+        if (cx->pos[k].actor == a || cx->pos[k].partner == a) return k;
+    return -1;
+}
+
+static EmoteCmd position_cmd(const EmotePosition *p, EmoteMode mode)
+{
+    EmoteCmd c;
+    memset(&c, 0, sizeof c);
+    c.action = EA_BEHAVIOUR;
+    c.ext = p->beh;
+    c.actor = p->actor;
+    c.target.kind = ER_ACTOR;
+    c.target.id = p->partner;
+    c.mode = mode;
+    c.intensity = c.speed = 1.0f;
+    c.clause = -1;
+    return c;
+}
+
+typedef struct CmdOut { EmoteCmd *v; int n; } CmdOut;
+
+static void put_cmd(CmdOut *o, const EmoteCmd *c)
+{
+    if (o->n < EMOTE_MAX_CMDS) o->v[o->n++] = *c;
+}
+
+/* someone got up or went elsewhere: what the position held them in (the head where it was, the
+ * hands on the other, the rhythm) lets go; their own posture is what the text says next */
+static void end_position(EmoteContext *cx, int k, const EmoteCmd *at, const EmoteCast *cast, CmdOut *o)
+{
+    EmoteCmd inv = position_cmd(&cx->pos[k], EM_STOP), lines[32];
+    int n = emote_behaviour_lines(&inv, cast, false, lines, 32, NULL);
+    for (int i = 0; i < n; i++) {
+        if (body_cmd(lines[i].action) || lines[i].action == EA_LOOK) continue;
+        lines[i].group = at->group;
+        lines[i].clause = at->clause;
+        lines[i].implied = true;
+        lines[i].mode = EM_STOP;
+        put_cmd(o, &lines[i]);
+    }
+    cx->pos[k] = cx->pos[--cx->npos];
+}
+
+/* the position "sex" means here, from how the two of them are: who does it (*actor) to whom */
+static int pick_position(const EmoteContext *cx, int *actor, int *partner, bool *told)
+{
+    int a = *actor, t = *partner;
+    *told = true;
+    int riding = emote_behaviour_find("riding"), behind = emote_behaviour_find("from_behind");
+    if (cx->pose[t] == EPOSE_ASTRIDE && cx->poseOn[t] == a) { *actor = t; *partner = a; return riding; }
+    if (cx->pose[a] == EPOSE_ASTRIDE && cx->poseOn[a] == t) return riding;
+    if (cx->pose[t] == EPOSE_BENT || cx->pose[t] == EPOSE_FOURS) return behind;
+    if (cx->pose[a] == EPOSE_BENT || cx->pose[a] == EPOSE_FOURS) { *actor = t; *partner = a; return behind; }
+    if (cx->pose[t] == EPOSE_LIE) return riding;
+    if (cx->pose[a] == EPOSE_LIE) { *actor = t; *partner = a; return riding; }
+    *told = false;   /* nothing says how: from behind, the likeliest */
+    return behind;
+}
+
+/* the position these two are in together, -1 */
+static int pair_position(const EmoteContext *cx, int a, int b)
+{
+    for (int k = 0; k < cx->npos; k++)
+        if ((cx->pos[k].actor == a && cx->pos[k].partner == b) || (cx->pos[k].actor == b && cx->pos[k].partner == a)) return k;
+    return -1;
+}
+
+/* is either of them in a position with someone other than the other one? */
+static bool other_position(const EmoteContext *cx, int a, int b)
+{
+    for (int k = 0; k < cx->npos; k++) {
+        const EmotePosition *p = &cx->pos[k];
+        bool hasA = p->actor == a || p->partner == a, hasB = p->actor == b || p->partner == b;
+        if (hasA != hasB) return true;
+    }
+    return false;
+}
+
+/* a position's rhythm again (its loop lines), as strong and quick as `c` says; one loop per line
+ * however many times a message says it */
+static void tempo(EmoteContext *cx, int k, const EmoteCmd *c, const EmoteCast *cast, CmdOut *o)
+{
+    EmoteCmd inv = position_cmd(&cx->pos[k], EM_ONCE);
+    EmoteCmd lines[32];
+    inv.intensity = c->intensity;
+    inv.speed = c->speed;
+    int n = emote_behaviour_lines(&inv, cast, true, lines, 32, NULL);
+    for (int l = 0; l < n && l < 32; l++) {
+        lines[l].group = c->group;
+        lines[l].clause = c->clause;
+        lines[l].implied = c->implied;
+        bool merged = false;
+        for (int j = 0; j < o->n && !merged; j++) {
+            EmoteCmd *p = &o->v[j];
+            if (p->group != c->group || p->actor != lines[l].actor || p->action != lines[l].action ||
+                p->ext != lines[l].ext || p->mode != lines[l].mode)
+                continue;
+            if (lines[l].intensity > p->intensity) p->intensity = lines[l].intensity;
+            if (lines[l].speed > p->speed) p->speed = lines[l].speed;
+            merged = true;
+        }
+        if (!merged) put_cmd(o, &lines[l]);
+    }
+}
+
+/* Positions with the conversation so far: starting one (and ending what either of them was in),
+ * "keeps going" / "faster" (tempo) playing its rhythm again, "sex" picked from how they are, and
+ * someone getting up or walking off ending theirs. Runs before the behaviours are expanded. */
+/* "goes round to the far side of the bed, sitting on its edge", "pulls the stool nearer,
+ * sitting with his elbows on his knees": a posture with nothing to be on, just after going to (or pulling
+ * over) something it fits, is on that. */
+static void posture_props(EmoteScript *out, const EmoteCast *cast)
+{
+    for (int i = 0; i < out->count; i++) {
+        EmoteCmd *c = &out->cmds[i];
+        /* "rolls onto her side", "lies on her back": their own way of lying, not someone to lie
+         * on (whoever "her" was read as) */
+        if (c->action == EA_LIE && c->target.kind == ER_ACTOR && c->rel == EREL_NONE) {
+            c->target.kind = ER_NONE;
+            c->target.id = -1;
+            c->target.part = EP_NONE;
+            c->target.side = ES_ANY;
+        }
+        if ((c->action != EA_SIT && c->action != EA_LIE && c->action != EA_KNEEL) || c->mode == EM_STOP || c->target.kind != ER_NONE)
+            continue;
+        unsigned need = c->action == EA_SIT ? EMOTE_PROP_SEAT : EMOTE_PROP_LIE;
+        for (int j = i - 1; j >= 0; j--) {
+            const EmoteCmd *m = &out->cmds[j];
+            if (m->group < c->group - 1) break;
+            if (m->actor != c->actor) continue;
+            bool goes = ((m->action == EA_MOVE || m->action == EA_APPROACH) && (m->rel == EREL_NONE || m->rel == EREL_TO)) ||
+                        m->action == EA_PULL;
+            if (!goes) {
+                if (m->action == EA_LOOK || m->action == EA_GLANCE || m->action == EA_EXPRESS) continue;
+                break;
+            }
+            if (m->target.kind == ER_PROP && m->target.id >= 0 && m->target.id < cast->propCount &&
+                (cast->props[m->target.id].flags & need)) {
+                c->target = m->target;
+                c->target.part = EP_NONE;
+                c->target.side = ES_ANY;
+            }
+            break;
+        }
+    }
+}
+
+static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
+{
+    static EmoteCmd buf[EMOTE_MAX_CMDS];
+    CmdOut o = { buf, 0 };
+    for (int i = 0; i < out->count; i++) {
+        EmoteCmd c = out->cmds[i];
+        bool person = c.target.kind == ER_ACTOR && c.target.id >= 0 && c.target.id < EMOTE_MAX_ACTORS && c.target.id != c.actor;
+        if (c.actor < 0 || c.actor >= EMOTE_MAX_ACTORS) { put_cmd(&o, &c); continue; }
+        if (c.action == EA_SEX) {
+            if (c.mode == EM_STOP) continue;
+            /* the two of them in one already: its rhythm again; and one that only says so by
+             * itself (n=1) from someone in a position goes on with that one, whoever the part
+             * named was read as */
+            int k = person ? pair_position(cx, c.actor, c.target.id) : -1;
+            if (k < 0 && c.count == 1) k = position_with(cx, c.actor);
+            if (k >= 0) { tempo(cx, k, &c, cast, &o); continue; }
+            if (!person) continue;
+            int a = c.actor, t = c.target.id;
+            bool told;
+            int beh = pick_position(cx, &a, &t, &told);
+            if (beh < 0) continue;
+            /* n=1: only when how they are says which (not "pushes in closer") */
+            if (c.count == 1 && !told) continue;
+            c.count = 0;
+            c.action = EA_BEHAVIOUR;
+            c.ext = beh;
+            c.actor = a;
+            c.target.id = t;
+            c.mode = EM_ONCE;
+        }
+        /* What the bodies do starts one too: a mouth on someone's groin is oral, a hand working it
+         * stroking, when neither of them is in a position yet (the two of them in that one
+         * already: its rhythm again; in another: it's only what it is). One stroke (n=1, a hand
+         * at their laces) isn't working it. */
+        if (person && c.mode != EM_STOP && !c.implied && c.target.part == EP_GROIN &&
+            (c.action == EA_KISS || (c.action == EA_STROKE && c.eff != EP_FOOT && c.count != 1))) {
+            int want = emote_behaviour_find(c.action == EA_KISS ? "oral" : "stroking");
+            int k = pair_position(cx, c.actor, c.target.id);
+            if (want >= 0 && k >= 0 && cx->pos[k].beh == want) {
+                c.action = EA_TEMPO;
+            } else if (want >= 0 && k < 0 && position_with(cx, c.actor) < 0 && position_with(cx, c.target.id) < 0) {
+                c.action = EA_BEHAVIOUR;
+                c.ext = want;
+                c.mode = EM_ONCE;
+                c.eff = EP_NONE;
+                c.effSide = ES_ANY;
+            }
+        }
+        /* the hips of someone in a position ("her hips sway against his", "rolls his hips
+         * forward"): its rhythm, as well as the move itself */
+        if (c.action == EA_PIECE && !c.implied && c.mode != EM_STOP &&
+            (c.ext == emote_piece_find("hip_roll") || c.ext == emote_piece_find("hip_thrust"))) {
+            int k = person ? pair_position(cx, c.actor, c.target.id) : -1;
+            if (k < 0) k = position_with(cx, c.actor);
+            if (k >= 0) {
+                put_cmd(&o, &c);
+                tempo(cx, k, &c, cast, &o);
+                continue;
+            }
+        }
+        /* sitting on someone's face, mouth or head while in a position with them: not a seat */
+        if (c.action == EA_SIT && person && c.mode != EM_STOP &&
+            (c.target.part == EP_FACE || c.target.part == EP_MOUTH || c.target.part == EP_HEAD)) {
+            int k = pair_position(cx, c.actor, c.target.id);
+            if (k >= 0) tempo(cx, k, &c, cast, &o);
+            continue;
+        }
+        const EmoteBehaviour *b = c.action == EA_BEHAVIOUR ? emote_behaviour_get(c.ext) : NULL;
+        if (b && b->position && c.mode != EM_STOP) {
+            if (!person) continue;   /* a position needs two */
+            /* aimed at the face, mouth or head: not astride them; their rhythm if they're in something */
+            if (c.target.part == EP_FACE || c.target.part == EP_MOUTH || c.target.part == EP_HEAD) {
+                if (pair_position(cx, c.actor, c.target.id) < 0) continue;
+                c.action = EA_TEMPO;
+                b = NULL;
+            }
+        }
+        if (b && b->position && c.mode != EM_STOP) {
+            c.target.part = EP_NONE;
+            c.target.side = ES_ANY;
+            int k = position_with(cx, c.actor);
+            if (k >= 0 && cx->pos[k].beh == c.ext &&
+                ((cx->pos[k].actor == c.actor && cx->pos[k].partner == c.target.id) ||
+                 (cx->pos[k].actor == c.target.id && cx->pos[k].partner == c.actor))) {
+                c.action = EA_TEMPO;   /* already in it: its rhythm again */
+            } else if (other_position(cx, c.actor, c.target.id)) {
+                /* one of them is in a position with someone else: this one's touches, and nobody
+                 * moves out of the other one */
+                EmoteCmd lines[32];
+                int n = emote_behaviour_lines(&c, cast, false, lines, 32, NULL);
+                for (int l = 0; l < n && l < 32; l++) {
+                    if (body_cmd(lines[l].action)) continue;
+                    lines[l].group = c.group;
+                    lines[l].clause = c.clause;
+                    put_cmd(&o, &lines[l]);
+                }
+                continue;
+            } else {
+                for (int k2; (k2 = position_with(cx, c.actor)) >= 0;) end_position(cx, k2, &c, cast, &o);
+                for (int k2; (k2 = position_with(cx, c.target.id)) >= 0;) end_position(cx, k2, &c, cast, &o);
+                if (cx->npos < EMOTE_MAX_POSITIONS) cx->pos[cx->npos++] = (EmotePosition){ c.ext, c.actor, c.target.id };
+                /* kneeling in front of him in the same breath as the position: the position kneels her (when
+                 * it puts her somewhere itself: a hand on him leaves "steps close" as it was) */
+                EmoteCmd own[32];
+                int nown = emote_behaviour_lines(&c, cast, false, own, 32, NULL);
+                bool places = false;
+                for (int l = 0; l < nown && l < 32; l++) places |= own[l].actor == c.actor && body_cmd(own[l].action);
+                for (int j = o.n - 1; j >= 0 && places; j--) {
+                    const EmoteCmd *p = &o.v[j];
+                    if (p->actor == c.actor && body_cmd(p->action) && p->mode != EM_STOP && p->target.kind == ER_ACTOR &&
+                        p->target.id == c.target.id) {
+                        memmove(&o.v[j], &o.v[j + 1], sizeof o.v[0] * (size_t)(o.n - j - 1));
+                        o.n--;
+                    }
+                }
+                EmoteCmd lines[32];
+                int n = emote_behaviour_lines(&c, cast, false, lines, 32, NULL);
+                /* astride someone who's standing: they sit down first ("climbs into his lap") */
+                for (int l = 0; l < n && l < 32; l++) {
+                    const EmoteCmd *ln = &lines[l];
+                    if (ln->action != EA_SIT || ln->rel != EREL_ON || ln->target.kind != ER_ACTOR) continue;
+                    int under = ln->target.id;
+                    if (under < 0 || under >= EMOTE_MAX_ACTORS || cx->pose[under] != EPOSE_STAND) continue;
+                    EmoteCmd sit;
+                    memset(&sit, 0, sizeof sit);
+                    sit.action = EA_SIT;
+                    sit.actor = under;
+                    sit.target.kind = ER_NONE;
+                    sit.mode = EM_HOLD;
+                    sit.intensity = sit.speed = 1.0f;
+                    sit.group = c.group;
+                    sit.clause = c.clause;
+                    sit.implied = true;
+                    put_cmd(&o, &sit);
+                    note_pose(cx, &sit);
+                }
+                put_cmd(&o, &c);
+                for (int l = 0; l < n && l < 32; l++) note_pose(cx, &lines[l]);
+                continue;
+            }
+        }
+        if (c.action == EA_TEMPO) {
+            int k = person ? pair_position(cx, c.actor, c.target.id) : -1;
+            if (k < 0) k = position_with(cx, c.actor);
+            if (k < 0 && person) k = position_with(cx, c.target.id);
+            if (k < 0) continue;   /* nothing to go on with */
+            tempo(cx, k, &c, cast, &o);
+            continue;
+        }
+        /* the one whose mouth is on someone: the head is the rhythm's, so a head thrown back or a
+         * tilt mid-way would pull it off ("she lets her head fall back" is the other one's); and
+         * no one in a position turns around */
+        if (!c.implied && c.mode != EM_STOP &&
+            (c.action == EA_RAISE_HEAD || c.action == EA_TILT_HEAD || c.action == EA_LOWER_HEAD ||
+             c.action == EA_SHAKE_HEAD || c.action == EA_TURN)) {
+            int oral = emote_behaviour_find("oral");
+            bool busy = c.action == EA_TURN && position_with(cx, c.actor) >= 0;
+            for (int k = 0; k < cx->npos && !busy; k++) busy = cx->pos[k].actor == c.actor && cx->pos[k].beh == oral;
+            if (busy) continue;
+        }
+        if (body_cmd(c.action) && !c.implied && c.mode != EM_STOP && c.target.kind == ER_NONE) {
+            int k = position_with(cx, c.actor);
+            /* "pulling back just enough to speak": not off them */
+            if (k >= 0 && (c.action == EA_RETREAT || c.action == EA_MOVE) && c.intensity < 0.9f) continue;
+            /* "then sinks down again": onto them, not onto the nearest seat */
+            if (k >= 0 && (c.action == EA_SIT || c.action == EA_SLUMP || c.action == EA_LIE)) {
+                tempo(cx, k, &c, cast, &o);
+                continue;
+            }
+        }
+        if (body_cmd(c.action) && !c.implied) {
+            /* getting up or going somewhere else ends a position; moving in on the other one
+             * ("kneels in front of her", "steps closer to him") doesn't */
+            for (int k = cx->npos - 1; k >= 0 && c.mode != EM_STOP; k--) {
+                if (cx->pos[k].actor != c.actor && cx->pos[k].partner != c.actor) continue;
+                int other = cx->pos[k].actor == c.actor ? cx->pos[k].partner : cx->pos[k].actor;
+                bool toThem = c.target.kind == ER_ACTOR && c.target.id == other;
+                if (!toThem) end_position(cx, k, &c, cast, &o);
+            }
+            note_pose(cx, &c);
+        }
+        put_cmd(&o, &c);
+    }
+    memcpy(out->cmds, buf, sizeof buf[0] * (size_t)o.n);
+    out->count = o.n;
+}
+
+void emote_parse(const char *text, const EmoteCast *cast, EmoteScript *out)
+{
+    emote_parse_in(text, cast, NULL, out);
+}
+
+void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, EmoteScript *out)
+{
+    memset(out, 0, sizeof *out);
+    if (!text || !cast) return;
+    lex_init();
+    Ctx *x = calloc(1, sizeof *x);
+    if (!x) return;
+    x->text = text;
+    x->cast = cast;
+    x->out = out;
+    x->addressee = -1;
+    x->lastProp = -1;
+    x->lastPartActor = -1;
+    x->handOwner = -1;
+    x->clauseIdx = -1;
+    for (int i = 0; i < EMOTE_MAX_ACTORS; i++) x->held[i] = x->partner[i] = -1;
+    x->ownPartActor = -1;
+    x->lastSubj = -1;
+    x->youNamedClause = -9;
+    x->lastGroin = -1;
+    if (cx) {
+        memcpy(x->partner, cx->partner, sizeof x->partner);
+        memcpy(x->carried, cx->recent, sizeof x->carried);
+        x->ncarried = cx->nrecent;
+        x->youNamed = cast->speaker < 0 && cx->youNamed;
+        x->lastSubj = cast->speaker < 0 ? cx->lastSubj : -1;
+        for (int k = 0; k < cx->npos; k++) {
+            int a = cx->pos[k].actor, b = cx->pos[k].partner;
+            if (a < 0 || b < 0 || a >= EMOTE_MAX_ACTORS || b >= EMOTE_MAX_ACTORS) continue;
+            x->partner[a] = b;
+            x->partner[b] = a;
+            x->inPos[a] = x->inPos[b] = true;
+        }
+    }
+    if (cast->speaker >= 0) {
+        /* "I", "my", "me", "myself", "I'm" in what they do (not what they say: "*He winces*
+         * "I need a minute""): written in the first person */
+        bool anyStar = strchr(text, '*') != NULL, inStar = false, inQuote = false;
+        for (const char *q = text; *q && !x->firstPerson;) {
+            if (*q == '*') { inStar = !inStar; q++; continue; }
+            if (*q == '"') { inQuote = !inQuote; q++; continue; }
+            if (!isalpha((unsigned char)*q)) { q++; continue; }
+            const char *w = q;
+            while (isalpha((unsigned char)*q)) q++;
+            if (inQuote || (anyStar && !inStar)) continue;
+            char lw[8] = { 0 };
+            size_t n = (size_t)(q - w);
+            for (size_t k = 0; k < n && k < 7; k++) lw[k] = (char)tolower((unsigned char)w[k]);
+            x->firstPerson = (n == 1 && *w == 'I') || (n < 7 && (!strcmp(lw, "my") || !strcmp(lw, "me") || !strcmp(lw, "myself")));
+        }
+    }
+
+    int players = -1, firstNpc = -1;
+    for (int a = 0; a < cast->actorCount; a++) {
+        if (cast->actors[a].player && players < 0) players = a;
+        if (!cast->actors[a].player && firstNpc < 0) firstNpc = a;
+    }
+    x->me = cast->speaker;
+    if (cast->speaker < 0) x->you = players;
+    else if (cast->listener >= 0) x->you = cast->listener;
+    else if (x->me >= 0 && x->partner[x->me] >= 0 && x->partner[x->me] != x->me && x->partner[x->me] < cast->actorCount)
+        x->you = x->partner[x->me];   /* whoever they were just with */
+    else {
+        x->you = -1;
+        for (int a = 0; a < cast->actorCount && x->you < 0; a++)
+            if (a != cast->speaker && cast->actors[a].player) x->you = a;
+        for (int a = 0; a < cast->actorCount && x->you < 0; a++)
+            if (a != cast->speaker) x->you = a;
+    }
+    x->deflt = cast->speaker >= 0 ? cast->speaker : firstNpc >= 0 ? firstNpc : (cast->actorCount ? 0 : -1);
+    if (x->you >= 0) push_recent(x, x->you);
+
+    /* names before aliases, so the box's own name beats "box" as another word for a crate */
+    for (int a = 0; a < cast->actorCount; a++) add_ent(x, 'a', a, cast->actors[a].name);
+    for (int p = 0; p < cast->propCount; p++) add_ent(x, 'p', p, cast->props[p].name);
+    for (int a = 0; a < cast->actorCount; a++) add_ent_list(x, 'a', a, cast->actors[a].aliases);
+    for (int p = 0; p < cast->propCount; p++) add_ent_list(x, 'p', p, cast->props[p].aliases);
+
+    /* the actions: between asterisks, or if there are none, everything outside quotes. A
+     * narrator's prose outside the asterisks counts too ("Mira rolls her eyes."): it speaks only
+     * in quotes. */
+    int len = (int)strlen(text);
+    bool stars = false;
+    for (int i = 0; i < len; i++) stars |= text[i] == '*';
+    int i = 0;
+    if (stars) {
+        bool inside = false;
+        int segStart = 0;
+        while (i <= len) {
+            bool atStar = i < len && text[i] == '*';
+            if (atStar || i == len) {
+                if (inside) process_action(x, segStart, i);
+                else if (i > segStart) {
+                    /* outside the asterisks: speech, quoted or not (narrators: only quoted) */
+                    if (cast->speaker < 0) split_quotes(x, segStart, i);
+                    else speech(x, segStart, i, true);
+                }
+                if (i == len) break;
+                while (i < len && text[i] == '*') i++;   /* ** counts as one */
+                inside = !inside;
+                segStart = i;
+                continue;
+            }
+            i++;
+        }
+    } else {
+        split_quotes(x, 0, len);
+    }
+    approach_targets(x);
+    if (cx) {
+        /* who this message was about, then who the ones before were */
+        int r[8], n = 0;
+        for (int k = 0; k < x->nrecent && n < 8; k++) r[n++] = x->recent[k];
+        for (int k = 0; k < x->ncarried && n < 8; k++) {
+            bool dup = false;
+            for (int j = 0; j < n; j++) dup |= r[j] == x->carried[k];
+            if (!dup) r[n++] = x->carried[k];
+        }
+        memcpy(cx->recent, r, sizeof r);
+        cx->nrecent = n;
+        memcpy(cx->partner, x->partner, sizeof cx->partner);
+        if (cast->speaker < 0) {
+            cx->youNamed = x->youNamed;
+            if (x->nsubj > 0) cx->lastSubj = x->subj[0];
+        }
+    }
+    free(x);
+    if (cast->speaker < 0) attribute_quotes(text, cast, out);
+    EmoteContext alone;
+    if (!cx) {
+        emote_context_init(&alone);
+        cx = &alone;
+    }
+    posture_props(out, cast);
+    positions(out, cast, cx);
+    emote_expand_behaviours(out, cast);
+}

@@ -1,0 +1,218 @@
+# The key clauses: hand-checked readings of what matters in a message (who does what, to whom),
+# scored rather than passed or failed. Most are conversations (@conv): each message is read with
+# what the ones before it left, the way a scene goes: the pronouns, who's with whom, the
+# positions. Paraphrased from play logs. "+" lines must be acted, "-" lines must not (a wrong
+# reading is worse than none). See src/emote/emote_corpus.h for the format.
+#
+# floor: 85
+
+# ------------------------------------------------------------------ who "her" is, message to message
+
+@case carry-1
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@conv carry
+@text
+*Mira sits down on the bench beside the adventurer, close enough that their knees touch.*
+@key
++ Mira sit t=bench
+- Nyra
+@end
+
+@case carry-2
+@cast You player he; William he; Mira she; Nyra she
+@speaker You
+@conv carry
+@text
+*I kiss her cheek*
+@key
++ You kiss t=Mira.cheek
+- You kiss t=Nyra
+@end
+
+@case carry-3
+@cast You player he; William he; Mira she; Nyra she
+@speaker You
+@conv carry
+@text
+I take her hand in mine and squeeze it
+@key
++ You hold t=Mira.hand
+- You hold t=Nyra
+@end
+
+# ------------------------------------------------------------------ fail quiet: nothing beats the wrong thing
+
+@case quiet-silence
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*Mira lets the silence stretch, then adds, quieter,* "-"
+@key
+- Mira stretch
+@end
+
+@case quiet-if-anything
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*Mira doesn't flinch. If anything, she leans closer to the adventurer.*
+@key
++ Mira lean
+@end
+
+@case quiet-circle
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Three people glance up from a loose ring of crates and a bench.*
+@key
++ Mira look
++ William look
+- William circle
+- Mira circle
+@end
+
+@case quiet-catch-self
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*William stumbles, but catches himself on the table.*
+@key
+- William hold t=William
+@end
+
+@case quiet-eyes-on-them
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*William's grin fades, his eyes fixed on the two of them.*
+@key
+- William look t=William
+@end
+
+@case quiet-held-against
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Mira pulls the adventurer close and holds him tight against her.*
+@key
+- Mira hold t=Nyra
+- Mira hold t=Mira
+@end
+
+@case quiet-smooths-robe
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Nyra glances at Mira. Mira smooths her robe and smiles.*
+@key
+- Mira stroke t=Nyra
++ Mira express smile
+@end
+
+@case quiet-reach-down
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*Mira reaches down and runs a finger lightly along William's jaw.*
+@key
++ Mira stroke t=William
+- Mira offer_hand
+@end
+
+@case quiet-palm
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*Mira leans her weight just enough to press into the adventurer's hand.*
+@key
+- Mira move t=You
+- Mira approach t=You
+@end
+
+@case quiet-tosses-die
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*William tosses the die from hand to hand, grinning.*
+@key
++ William express grin
+- William arms
+@end
+
+@case quiet-props-chin
+@cast You player he; William he; Mira she
+@speaker narrator
+@text
+*Mira rests her chin on her hand, her smile lazy.*
+@key
+- Mira lean t=Mira.chin
++ Mira express smile
+@end
+
+@case bed-onto-knees
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Mira shifts up onto her knees, turning toward him. Nyra rises onto her knees behind him.*
+@key
++ Mira kneel
+- Mira move t=Mira.knee
++ Nyra kneel t=William
+- Nyra stand
+@end
+
+@case bed-heels-side
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Nyra watches Mira closely. Mira sits back on her heels, then shifts onto her side.*
+@key
++ Mira kneel
+- Mira sit t=Nyra
++ Mira lie
+@end
+
+@case bed-move-then-sit
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Mira goes round to the far side of the bed, sitting on its edge. Nyra pulls the stool nearer, sitting with her elbows on her knees.*
+@key
++ Mira sit t=bed
++ Nyra sit t=stool
+- Nyra kneel
+@end
+
+@case bed-next-to-on
+@cast You player he; William he; Mira she; Nyra she
+@speaker You
+@text
+I sit next to her on the bed
+@key
++ You sit obj=bed rel=next_to
+@end
+
+@case bed-wings-tail-laugh
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Mira stays on her stool, wings folded, her tail curling around a bedpost. Nyra hides a small laugh behind her hand.*
+@key
+- Mira cower
+- Mira sway
++ Nyra laugh
+- Nyra cower
+@end
+
+@case bed-other-bench
+@cast You player he; William he; Mira she; Nyra she
+@speaker narrator
+@text
+*Mira plants herself on the far bench, leaning forward, elbows on her knees.*
+@key
++ Mira sit t=bench
+- Mira sit t=You
+- Mira lean t=Nyra
+@end

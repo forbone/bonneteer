@@ -1,0 +1,142 @@
+# example mod - a few new gestures, to show how mods work.
+#
+# Everything here is in the format described at the top of data/emote/base.emote. Reload the
+# vocabulary (emote_mods_reload) to see changes; in the web demo, paste lines into the playground. Rename the folder to _example to
+# switch the mod off.
+
+# ------------------------------------------------------------------ pieces: new animations
+#
+# Keys: key <time> <bone> <x> <y> <z>, degrees from the rest pose (arms hanging down).
+# X negative swings a limb forward, Y twists (positive = to the character's left), Z negative
+# on the right side lifts the arm out sideways. Pieces are written for the right side.
+
+# "Yes!": the right fist goes up and is pulled down hard, twice, with a grin.
+piece fist_pump length=1.9 once face=grin fade=0.15
+    key 0.00 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.00 hand.r        -5    0    0
+    key 0.30 upperarm.r  -150    0  -10
+    key 0.30 forearm.r    -25    0    0
+    key 0.30 hand.r       -25    0    0
+    key 0.50 upperarm.r   -20    0   -8
+    key 0.50 forearm.r   -125   15    0
+    key 0.50 hand.r       -35    0    0
+    key 0.70 upperarm.r   -95    0  -10
+    key 0.70 forearm.r    -70   10    0
+    key 0.70 hand.r       -25    0    0
+    key 0.90 upperarm.r   -15    0   -8
+    key 0.90 forearm.r   -130   15    0
+    key 0.90 hand.r       -35    0    0
+    key 1.40 upperarm.r   -15    0   -8
+    key 1.40 forearm.r   -125   15    0
+    key 1.40 hand.r       -30    0    0
+    key 1.90 upperarm.r    -2    0    0
+    key 1.90 forearm.r     -9    0    0
+    key 1.90 hand.r        -5    0    0
+    # the body pulls in with each pump
+    key 0.00 spine          0    0    0
+    key 0.30 spine          3    2    0
+    key 0.50 spine         -7   -4    0
+    key 0.70 spine          0    0    0
+    key 0.90 spine         -8   -4    0
+    key 1.40 spine         -3   -2    0
+    key 1.90 spine          0    0    0
+    key 0.00 head           0    0    0
+    key 0.30 head           5    0    0
+    key 0.50 head          -6    0    0
+    key 0.70 head           3    0    0
+    key 0.90 head          -7    0    0
+    key 1.90 head           0    0    0
+end
+
+# Rubbing the hands together, eager or scheming. Both arms: "forearm" without .l/.r keys both
+# sides (mirrored); the hands go back and forth against each other with their own keys.
+piece rub_hands length=2.4 once face=smirk fade=0.3
+    key 0.00 upperarm      -2    0    0
+    key 0.35 upperarm     -25    0   -4
+    key 2.05 upperarm     -25    0   -4
+    key 2.40 upperarm      -2    0    0
+    key 0.00 forearm       -9    0    0
+    key 0.35 forearm      -78    0   42
+    key 2.05 forearm      -78    0   42
+    key 2.40 forearm       -9    0    0
+    key 0.00 hand.r         0    0    0
+    key 0.35 hand.r         0    0    0
+    key 0.60 hand.r       -14    0    0
+    key 0.85 hand.r        10    0    0
+    key 1.10 hand.r       -14    0    0
+    key 1.35 hand.r        10    0    0
+    key 1.60 hand.r       -14    0    0
+    key 1.85 hand.r        10    0    0
+    key 2.40 hand.r         0    0    0
+    key 0.00 hand.l         0    0    0
+    key 0.35 hand.l         0    0    0
+    key 0.60 hand.l        10    0    0
+    key 0.85 hand.l       -14    0    0
+    key 1.10 hand.l        10    0    0
+    key 1.35 hand.l       -14    0    0
+    key 1.60 hand.l        10    0    0
+    key 1.85 hand.l       -14    0    0
+    key 2.40 hand.l         0    0    0
+    key 0.00 chest          0    0    0
+    key 0.35 chest         -5    0    0
+    key 2.05 chest         -5    0    0
+    key 2.40 chest          0    0    0
+end
+
+# Bobbing the head to a beat. "add" layers it on top of whatever the head is doing (looking at
+# someone, nodding), so it doesn't take the head over.
+piece head_bob length=0.6 loop add fade=0.3
+    key 0.00 head           0    0    0
+    key 0.30 head          -9    0    2
+    key 0.60 head           0    0    0
+    key 0.00 neck           0    0    0
+    key 0.30 neck          -3    0    0
+    key 0.60 neck           0    0    0
+end
+
+# ------------------------------------------------------------------ behaviours: combinations
+#
+# One command per line, run one after another; "&" runs a line at the same time as the one
+# before it. t=@ is whoever (or whatever) the behaviour was aimed at.
+
+# a showy bow: a flourish of the hand, then the bow itself with a smile
+behaviour sweeping_bow
+    wave side=r i=1.3 spd=1.4 once
+    bow i=1.3 once
+    & express smile once
+end
+
+# winning: the fist pump at whoever is there, then a laugh
+behaviour victory
+    look t=@ hold
+    & fist_pump once
+    laugh once
+end
+
+# looking someone over, unimpressed
+behaviour size_up
+    look t=@ hold
+    & arms crossed hold
+    & express narrow once
+    tilt_head i=0.7 once
+end
+
+# ------------------------------------------------------------------ phrases: the words for them
+#
+# A mod's phrases go before the base ones, so these win over the base "pumps her fist" (which
+# plays cheer) and "bobs his head" (which plays nod).
+
+phrase pump #fist|arm ?in_the_air|into_the_air|skyward  =>  fist_pump once
+phrase give|do #pump  =>  fist_pump once
+phrase rub #hand|palm together|eagerly|gleefully|greedily  =>  rub_hands once
+phrase rub|wring #hand|palm in anticipation|glee|delight  =>  rub_hands once
+phrase bob #head ?along|to_the_music  =>  head_bob loop
+phrase nod #head along|to_the_music  =>  head_bob loop
+phrase bob|nod along|to_the_music  =>  head_bob loop
+phrase bow|sweep with ?a #flourish  =>  sweeping_bow
+phrase sweep|make|give ?a #bow ?with ?a ?#flourish  =>  sweeping_bow
+phrase sweep into #bow  =>  sweeping_bow
+phrase celebrate|exult|triumph ?at|over|toward ?@T  =>  victory
+phrase size @A up  =>  size_up need_target
+phrase look @A up_and_down  =>  size_up need_target

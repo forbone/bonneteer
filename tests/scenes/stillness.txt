@@ -1,0 +1,35 @@
+# Not moving: "he doesn't move", "stays where she is", "returns his gaze to you", "steps out of
+# the shadows" (toward you, not behind you).
+# In the room: a crate, a bench and a treasure chest
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Vesna (female, she/her), sentry
+#   Arlo (male, he/him), sentry
+
+NARRATOR:
+*A tall figure steps out of the shadows by the far wall. Vesna plants her boots and rests a hand on her sword hilt.* "Halt."
+? - Vesna move t=You rel=behind
+? Vesna not near You 0.6
+? + Vesna hilt
+
+NARRATOR:
+*Arlo leans against the crate, arms folded. He doesn't move, but his eyes follow you.* "She means it."
+? Arlo not leaning on it
+? - Arlo move
+? - Arlo approach
+
+NARRATOR:
+*Vesna's gaze flicks to Arlo, then returns to you.* "State your business."
+? - Vesna move
+? - Vesna approach
+? + Vesna look t=You
+
+YOU:
+I raise both hands. "Just passing through."
+? + You raise_hand
+
+NARRATOR:
+*Arlo stays where he is, but a slow grin spreads across his face.* "They all say that."
+? Arlo not leaning on it
+? - Arlo move
+? - Arlo approach

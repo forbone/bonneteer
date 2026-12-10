@@ -1,0 +1,46 @@
+# A made-up scene for stage_test: people on, around and over a bed (and a bench, a stool, a crate).
+# The adventurer (the player, "You"), male, he/him: x
+# People:
+#   Mira (female, she/her)
+#   Nyra (female, she/her)
+NARRATOR:
+*Mira sits cross-legged on the bed, mending a shirt. Nyra leans against the table.*
+
+YOU:
+I sit down next to her on the bed
+
+NARRATOR:
+*Mira smooths the blanket, then pats the bed beside her. Nyra pulls the stool nearer, sitting with her elbows on her knees.*
+
+NARRATOR:
+*Nyra goes round to the far side of the bed, sitting on its edge.*
+
+YOU:
+I lie down on the bed
+
+NARRATOR:
+*Mira kneels over him, smiling down at him. She rests a hand on his chest.*
+
+NARRATOR:
+*Nyra shifts to kneel beside his head and strokes his hair.*
+
+NARRATOR:
+*Mira sits back on her heels, then gets off the bed.*
+
+YOU:
+I sit up on the bed
+
+NARRATOR:
+*Nyra shifts onto her knees on the bed, then rolls onto her side.*
+
+YOU:
+I get up and bend over the bed
+
+NARRATOR:
+*Mira moves behind him and rests both hands on his waist.*
+
+NARRATOR:
+*Nyra climbs off the bed and plants herself on the other bench.*
+
+NARRATOR:
+*Mira sits on the crate.*

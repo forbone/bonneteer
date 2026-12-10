@@ -1,0 +1,32 @@
+# Things that go on: "starts rubbing", "keeps stroking", "moving her hands up and down" play as
+# loops on the right person, not once, and not as shaking her own hands.
+# In the room: a bench and a stool
+# The adventurer (the player, "You"), female (she/her)
+# People:
+#   Petra (female, she/her), stonemason
+
+NARRATOR:
+*Petra sits on the stool, rolling her stiff shoulders with a groan.* "Twelve hours on that wall."
+? Petra sitting (stool)
+
+YOU:
+I stand behind her and start rubbing her shoulders.
+? + You t=Petra.shoulder loop
+? You near Petra 0.8
+? Petra sitting (stool)
+
+YOU:
+I keep going, moving my hands up and down her back.
+? + You t=Petra.back loop
+? - You shake
+? Petra sitting (stool)
+
+NARRATOR:
+*Petra sighs and lets her head drop forward.* "Don't stop."
+? Petra sitting (stool)
+? You near Petra 0.8
+
+YOU:
+I knead harder along her shoulders, slowly.
+? + You t=Petra.shoulder
+? - You shake

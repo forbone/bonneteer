@@ -1,0 +1,32 @@
+# Words with two meanings in a furnished room: the chest (a box, or a body), the entrance (a
+# door, or not), the edge, "sits up" next to a mug.
+# In the room: a treasure chest, a bed and a table with a mug on it
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Dagny (female, she/her), sellsword
+
+YOU:
+I push her back onto the chest.
+? + You push t=Dagny
+? Dagny not standing
+? Dagny near You 1.2
+
+NARRATOR:
+*Dagny laughs as her back meets the chest's lid, and props herself up on her elbows.* "Bold."
+? Dagny not standing
+
+NARRATOR:
+*Dagny sits up, her chest rising and falling, and reaches for the mug.*
+? - Dagny sit t=mug
+? - Dagny lean t=chest
+? Dagny not standing
+
+YOU:
+I sit on the edge of the bed.
+? You sitting (bed)
+
+NARRATOR:
+*Dagny glances at the entrance, then back at you.* "Nobody's coming."
+? - Dagny push t=door
+? - Dagny move t=door
+? + Dagny glance

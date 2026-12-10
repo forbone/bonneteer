@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bonneteer: LLM roleplay text to character body language</title>
+<meta name="description" content="Turns the roleplay text LLMs write into body-language commands for game characters. Runs in your browser, with no LLM call.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>bonneteer <span class="sub">roleplay text &rarr; body language</span></h1>
+  <p class="status" id="status">Loading the parser&hellip;</p>
+</header>
+
+<main class="app">
+  <section class="stage" aria-label="Stage">
+    <div class="stage-view" id="stage-view">
+      <canvas id="stage-canvas" width="1280" height="720" tabindex="-1" aria-label="3D stage: You, William and Mira in a room with a table, a bench, crates and a chest"></canvas>
+      <img id="stage-still" src="stage.png" alt="The stage: William and Mira in a stone room with a bench, a table, crates, a barrel and a chest" hidden>
+      <p class="stage-note" id="stage-note" hidden></p>
+      <div class="stage-tools">
+        <button type="button" id="stage-replay" class="small">Replay</button>
+        <button type="button" id="stage-reset" class="small">Reset</button>
+      </div>
+    </div>
+    <form class="composer" id="composer">
+      <div class="composer-row">
+        <select id="speaker" aria-label="Written by"></select>
+        <textarea id="input" rows="3" placeholder='"Hello William!" *She waves at him, then sits on the crate.*' aria-label="Message"></textarea>
+        <button type="submit" class="primary">Play <kbd>Enter</kbd></button>
+      </div>
+      <p class="hint">Enter plays it, Shift+Enter starts a new line. Drag to turn the camera, middle-drag to pan, scroll to zoom. Each message is read with the ones before it, so
+        &ldquo;her&rdquo; and &ldquo;keeps going&rdquo; mean what they meant a message ago.</p>
+    </form>
+  </section>
+
+  <section class="convo" aria-labelledby="convo-h">
+    <div class="convo-head">
+      <h2 id="convo-h">Conversation</h2>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="show-json"> JSON</label>
+        <button type="button" id="clear" class="small">Clear</button>
+      </div>
+    </div>
+    <div class="examples" id="examples" aria-label="Examples"></div>
+    <ol class="messages" id="messages"></ol>
+    <ul class="legend" aria-label="Legend">
+      <li><span class="c-ok">acted out</span></li>
+      <li><span class="c-said">said</span></li>
+      <li><span class="c-unreal">not happening</span></li>
+      <li><span class="c-other">scenery</span></li>
+      <li><span class="c-unknown">not understood</span></li>
+    </ul>
+  </section>
+</main>
+
+<script type="module" src="stage.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

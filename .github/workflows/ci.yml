@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the stage tests open a (hidden) window: on Linux they run under Xvfb with Mesa's software
+          # OpenGL; the macOS and Windows runners have no OpenGL 3.3, so there they're skipped
+          - { name: Linux GCC, os: ubuntu-latest, cc: gcc, flags: "", ctest: "" }
+          - { name: Linux Clang + ASan/UBSan (parser), os: ubuntu-latest, cc: clang, flags: "-DBONNETEER_SANITIZE=ON -DBONNETEER_STAGE=OFF", ctest: "" }
+          - { name: macOS Clang, os: macos-latest, cc: clang, flags: "", ctest: "-LE stage" }
+          - { name: Windows MSVC, os: windows-latest, cc: cl, flags: "", ctest: "-LE stage" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux packages (raylib, Xvfb)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev xvfb
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "${{ matrix.cc }}" = "cl" ]; then
+            cmake -S . -B build ${{ matrix.flags }}
+          else
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }} ${{ matrix.flags }}
+          fi
+      - name: Build
+        run: cmake --build build --config Release -j 4
+      - name: Test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1280x720x24" ctest --test-dir build -C Release --output-on-failure ${{ matrix.ctest }}
+          else
+            ctest --test-dir build -C Release --output-on-failure ${{ matrix.ctest }}
+          fi
+      - name: Fuzz (portable, 50k inputs)
+        if: contains(matrix.flags, 'SANITIZE')
+        run: ./build/emote_fuzz --iterations 50000
+      - name: Benchmark
+        if: matrix.name == 'Linux GCC'
+        run: ./build/emote_bench --rounds 20
+      - name: Coverage of the recorded replies
+        if: matrix.name == 'Linux GCC'
+        run: |
+          ./build/emote_test --coverage | head -1
+          ./build/emote_test --phrases
+
+  libfuzzer:
+    name: libFuzzer (5 minutes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S . -B build-fuzz -DCMAKE_C_COMPILER=clang -DBONNETEER_FUZZ=ON -DBONNETEER_STAGE=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build-fuzz --target fuzz_parse -j 4
+      - name: Seeds
+        run: python3 fuzz/make_seeds.py
+      - name: Fuzz
+        run: ./build-fuzz/fuzz_parse -max_total_time=300 -max_len=4096 fuzz/corpus
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: crash-*
+
+  wasm:
+    name: WebAssembly build (parser + 3D stage)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - run: sh web/build.sh --dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-demo
+          path: web/dist

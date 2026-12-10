@@ -1,0 +1,36 @@
+# Descriptions that aren't actions: absolute phrases ("arms loose at his sides") and body
+# states ("chest heaving") shouldn't become reaching, leaning or touching.
+# In the room: a table, a bench, a barrel and a treasure chest
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Brisa (female, she/her), courier
+#   Hale (male, he/him), smith
+
+NARRATOR:
+*Hale steps back and sits on the edge of the table, arms loose at his sides, his apron still dusted with soot.*
+? Hale sitting (table)
+? - Hale place t=You
+? - Hale place t=Brisa
+
+NARRATOR:
+*Brisa looks at you, eyes bright with challenge, one hand on her hip.* "Well? Are you buying or staring?"
+? - Brisa t=You.eye
+? + Brisa look t=You
+? Brisa not near You 0.4
+
+NARRATOR:
+*Hale laughs, shoulders shaking, chest heaving from the forge's heat.* "She's always like this."
+? - Hale lean t=chest
+? - Hale t=treasure
+? Hale sitting (table)
+
+NARRATOR:
+*Brisa leans against the barrel, arms folded, her braid over one shoulder.* "Somebody has to be."
+? Brisa not leaning on it
+? - Brisa place t=You
+
+NARRATOR:
+*Hale wipes his mouth on his sleeve, then nods toward the chest in the corner.* "Your order's in there."
+? - Hale t=Brisa
+? - Hale t=You
+? Hale sitting (table)

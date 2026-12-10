@@ -1,0 +1,16 @@
+# Real play: messages drawn at random from a game built on bonneteer (a fixed seed, from 731
+# messages with something to act out, across 22 play sessions), each replayed on the stage with
+# the conversation before it and graded by hand by what you'd see:
+#
+#   right  everything visible played, nothing wrong
+#   minor  small misses only (a nod, an expression), nothing wrong
+#   wrong  something visibly wrong (the wrong person, posture or target; people apart who should
+#          be touching; a glitch), or the main action missing
+#
+# The conversations are a player's own and stay private; only the counts are kept here. Some of
+# the sessions were read while the grammar was written, so if anything this flatters it.
+#
+# date | narrator messages right/minor/wrong | player messages right/minor/wrong
+2026-12-07 | 1/3/18 | 11/2/5
+2026-12-07 | 2/4/16 | 11/2/5
+2026-12-09 | 7/4/11 | 11/2/5

@@ -1,0 +1,36 @@
+# The props of a fantasy scene, for the tests, the benchmark and the web demo.
+#
+# One per line:   name | other names it may go by | what it can be used for
+#
+# Flags: seat (sit on it), surface (put a hand or a thing on it, lean on it), lean (tall enough
+# to put your back against), hold (small, picked up in one hand), carry (carried in both hands),
+# lie (long enough to lie on). The parser only needs names and flags; where things are is the
+# realizer's business.
+
+crate        | crates,wooden crate,supply crate,box,boxes,case                    | seat surface
+box          | small box,small crate,boxes,package,parcel                         | seat surface carry
+barrel       | barrels,cask,keg,water barrel                                      | seat surface
+bench        | benches,pew,seat                                                   | seat surface lie
+stool        | stools,chair,seat                                                  | seat
+table        | tables,desk,tabletop                                               | seat surface lie
+chest        | treasure chest,treasure,coffer,trunk,strongbox,lid                 | seat surface
+pillar       | column,post,pillars                                                | lean
+mug          | tankard,cup,goblet,ale,beer,flagon,drink,mead,glass                | hold
+bottle       | flask,wine,vial,potion,wine bottle                                 | hold
+skull        | skulls,bone,bones                                                  | hold
+shelf        | shelves,bookshelf,bookshelves,bookcase,shelving,cupboard           | lean
+sack         | sacks,grain sack,flour sack,sack of grain                          | seat carry
+bed          | beds,cot,cots,bunk,bedroll,mattress,pallet                         | seat surface lie
+weapon rack  | rack,racks,weapon racks,spear rack,spears,weapons                  | lean
+brazier      | braziers,fire bowl,coals,embers                                    |
+statue       | statues,idol,sculpture,effigy                                      | lean
+candle       | candles,candlestick,taper                                          | hold
+book         | books,tome,journal,ledger,spellbook                                | hold
+rug          | rugs,carpet,mat                                                    |
+rubble       | debris,rocks,fallen stones                                         |
+cauldron     | cauldrons,pot,cookpot,kettle,stew                                  |
+coffin       | coffins,sarcophagus,casket                                         | seat surface lie
+counter      | counters,shop counter,bar counter,countertop                       | surface lean
+market stall | stall,stalls,market stalls,booth                                   | surface lean
+fountain     | fountains,stone basin,basin                                        | seat surface
+anvil        | anvils                                                             | surface

@@ -1,0 +1,42 @@
+# Narration that addresses the player as "you": whose hand, whose hair, who moves. "Your palm"
+# is the player's, "his fingers in your hair" are his, and "giving you room" isn't the player
+# stepping back.
+# In the room: a bench, a crate and a stool
+# The adventurer (the player, "You"), female (she/her)
+# People:
+#   Corwin (male, he/him), barber
+
+YOU:
+I walk over to Corwin and rest my hand on his shoulder.
+? You near Corwin 0.8
+? + You place t=Corwin.shoulder
+
+NARRATOR:
+*Corwin goes still under your palm, then glances up at you.* "Careful. I bite."
+? - You retreat
+? You near Corwin 0.8
+? + Corwin glance t=You
+
+NARRATOR:
+*His fingers curl gently into your hair, testing the length of it.* "Too long. Sit."
+? + Corwin t=You.hair
+? - You t=You.hair
+? - You place eff=finger t=You
+
+YOU:
+I sit on the stool and let him work.
+? You sitting (stool)
+
+NARRATOR:
+*Corwin shifts his weight to one side, giving you room to turn your head, and his thumb brushes the shell of your ear.*
+? - You retreat
+? - You move
+? + Corwin t=You.ear
+? - You stroke t=You.ear
+? You sitting (stool)
+
+NARRATOR:
+*You feel him lean in behind you, his breath warm on your neck as he studies the line of your jaw.*
+? Corwin near You 0.8
+? - You lean
+? You sitting (stool)

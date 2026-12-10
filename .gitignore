@@ -1,0 +1,41 @@
+build/
+build-web/
+build-*/
+out/
+.vs/
+.vscode/
+*.exe
+*.o
+*.obj
+*.pdb
+
+# the WebAssembly build (web/build.sh) and the hosted page it makes
+web/emote.mjs
+web/emote.wasm
+web/viewer.mjs
+web/viewer.wasm
+web/dist/
+
+# toolchains installed locally
+.tools/
+
+# fuzzing output
+fuzz/corpus/
+crash-*
+leak-*
+timeout-*
+
+# model replies collected locally (tools/harvest.py) before they're reviewed
+tests/heldout/*.raw.txt
+
+# API keys never go in the repository
+*.key
+openrouter_key.txt
+.env
+
+# explicit test scenes, kept locally (emote_test scores them when they're there)
+tests/emote_key_cases_nsfw.txt
+
+# notes for whoever is publishing this, not for the repository
+PUBLISHING.md
+REDDIT.md

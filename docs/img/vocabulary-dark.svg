@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="362" viewBox="0 0 760 362" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Oxford 5000 words the parser acts on, by CEFR level">
+<title>Oxford 5000 words the parser acts on, by CEFR level</title>
+<rect x="0.5" y="0.5" width="759" height="361" rx="10" fill="#191919" stroke="rgba(255,255,255,0.10)"/>
+<text x="24.0" y="34.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">Oxford 5000 words the parser acts on, by CEFR level</text>
+<text x="24.0" y="54.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">A1 is the easiest English. Snapshot from 2026-11-22.</text>
+<text x="216.3" y="90.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="600">A1</text>
+<text x="311.0" y="90.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="600">A2</text>
+<text x="405.7" y="90.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="600">B1</text>
+<text x="500.3" y="90.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="600">B2</text>
+<text x="595.0" y="90.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="600">C1</text>
+<text x="689.7" y="90.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="600">All</text>
+<text x="158.0" y="124.5" font-size="13" fill="#efefef" text-anchor="end" font-weight="400">Body-language verbs</text>
+<rect x="170.0" y="100" width="92.7" height="40" rx="4" fill="#2370cd"><title>Body-language verbs, A1: 31 of 54</title></rect>
+<text x="216.3" y="118.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">57%</text>
+<text x="216.3" y="132.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">31/54</text>
+<rect x="264.7" y="100" width="92.7" height="40" rx="4" fill="#1b64be"><title>Body-language verbs, A2: 30 of 61</title></rect>
+<text x="311.0" y="118.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">49%</text>
+<text x="311.0" y="132.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">30/61</text>
+<rect x="359.3" y="100" width="92.7" height="40" rx="4" fill="#1b64be"><title>Body-language verbs, B1: 27 of 57</title></rect>
+<text x="405.7" y="118.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">47%</text>
+<text x="405.7" y="132.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">27/57</text>
+<rect x="454.0" y="100" width="92.7" height="40" rx="4" fill="#1757ac"><title>Body-language verbs, B2: 31 of 90</title></rect>
+<text x="500.3" y="118.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">34%</text>
+<text x="500.3" y="132.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">31/90</text>
+<rect x="548.7" y="100" width="92.7" height="40" rx="4" fill="#1b64be"><title>Body-language verbs, C1: 42 of 95</title></rect>
+<text x="595.0" y="118.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">44%</text>
+<text x="595.0" y="132.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">42/95</text>
+<rect x="643.3" y="100" width="92.7" height="40" rx="4" fill="#1b64be"><title>Body-language verbs, All: 161 of 357</title></rect>
+<text x="689.7" y="118.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">45%</text>
+<text x="689.7" y="132.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">161/357</text>
+<text x="158.0" y="166.5" font-size="13" fill="#efefef" text-anchor="end" font-weight="400">All verbs</text>
+<rect x="170.0" y="142" width="92.7" height="40" rx="4" fill="#1757ac"><title>All verbs, A1: 47 of 163</title></rect>
+<text x="216.3" y="160.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">29%</text>
+<text x="216.3" y="174.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">47/163</text>
+<rect x="264.7" y="142" width="92.7" height="40" rx="4" fill="#0f4a96"><title>All verbs, A2: 45 of 183</title></rect>
+<text x="311.0" y="160.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">25%</text>
+<text x="311.0" y="174.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">45/183</text>
+<rect x="359.3" y="142" width="92.7" height="40" rx="4" fill="#0f4a96"><title>All verbs, B1: 41 of 206</title></rect>
+<text x="405.7" y="160.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">20%</text>
+<text x="405.7" y="174.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">41/206</text>
+<rect x="454.0" y="142" width="92.7" height="40" rx="4" fill="#0e3d7e"><title>All verbs, B2: 52 of 370</title></rect>
+<text x="500.3" y="160.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">14%</text>
+<text x="500.3" y="174.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">52/370</text>
+<rect x="548.7" y="142" width="92.7" height="40" rx="4" fill="#0f4a96"><title>All verbs, C1: 54 of 325</title></rect>
+<text x="595.0" y="160.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">17%</text>
+<text x="595.0" y="174.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">54/325</text>
+<rect x="643.3" y="142" width="92.7" height="40" rx="4" fill="#0f4a96"><title>All verbs, All: 239 of 1247</title></rect>
+<text x="689.7" y="160.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">19%</text>
+<text x="689.7" y="174.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">239/1247</text>
+<text x="158.0" y="208.5" font-size="13" fill="#efefef" text-anchor="end" font-weight="400">Emotion adjectives</text>
+<rect x="170.0" y="184" width="92.7" height="40" rx="4" fill="#1b64be"><title>Emotion adjectives, A1: 12 of 26</title></rect>
+<text x="216.3" y="202.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">46%</text>
+<text x="216.3" y="216.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">12/26</text>
+<rect x="264.7" y="184" width="92.7" height="40" rx="4" fill="#1757ac"><title>Emotion adjectives, A2: 9 of 22</title></rect>
+<text x="311.0" y="202.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">41%</text>
+<text x="311.0" y="216.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">9/22</text>
+<rect x="359.3" y="184" width="92.7" height="40" rx="4" fill="#1b64be"><title>Emotion adjectives, B1: 18 of 33</title></rect>
+<text x="405.7" y="202.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">55%</text>
+<text x="405.7" y="216.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">18/33</text>
+<rect x="454.0" y="184" width="92.7" height="40" rx="4" fill="#1757ac"><title>Emotion adjectives, B2: 13 of 44</title></rect>
+<text x="500.3" y="202.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">30%</text>
+<text x="500.3" y="216.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">13/44</text>
+<rect x="548.7" y="184" width="92.7" height="40" rx="4" fill="#1757ac"><title>Emotion adjectives, C1: 6 of 21</title></rect>
+<text x="595.0" y="202.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">29%</text>
+<text x="595.0" y="216.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">6/21</text>
+<rect x="643.3" y="184" width="92.7" height="40" rx="4" fill="#1757ac"><title>Emotion adjectives, All: 58 of 146</title></rect>
+<text x="689.7" y="202.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">40%</text>
+<text x="689.7" y="216.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">58/146</text>
+<text x="158.0" y="250.5" font-size="13" fill="#efefef" text-anchor="end" font-weight="400">Visible body parts</text>
+<rect x="170.0" y="226" width="92.7" height="40" rx="4" fill="#6aabf1"><title>Visible body parts, A1: 14 of 14</title></rect>
+<text x="216.3" y="244.0" font-size="13" fill="#0b0b0b" text-anchor="middle" font-weight="600">100%</text>
+<text x="216.3" y="258.0" font-size="10" fill="#0b0b0b" text-anchor="middle" font-weight="400">14/14</text>
+<rect x="264.7" y="226" width="92.7" height="40" rx="4" fill="#338ced"><title>Visible body parts, A2: 6 of 8</title></rect>
+<text x="311.0" y="244.0" font-size="13" fill="#0b0b0b" text-anchor="middle" font-weight="600">75%</text>
+<text x="311.0" y="258.0" font-size="10" fill="#0b0b0b" text-anchor="middle" font-weight="400">6/8</text>
+<rect x="359.3" y="226" width="92.7" height="40" rx="4" fill="#6aabf1"><title>Visible body parts, B1: 6 of 7</title></rect>
+<text x="405.7" y="244.0" font-size="13" fill="#0b0b0b" text-anchor="middle" font-weight="600">86%</text>
+<text x="405.7" y="258.0" font-size="10" fill="#0b0b0b" text-anchor="middle" font-weight="400">6/7</text>
+<rect x="454.0" y="226" width="92.7" height="40" rx="4" fill="#338ced"><title>Visible body parts, B2: 8 of 10</title></rect>
+<text x="500.3" y="244.0" font-size="13" fill="#0b0b0b" text-anchor="middle" font-weight="600">80%</text>
+<text x="500.3" y="258.0" font-size="10" fill="#0b0b0b" text-anchor="middle" font-weight="400">8/10</text>
+<rect x="548.7" y="226" width="92.7" height="40" rx="4" fill="#2370cd"><title>Visible body parts, C1: 3 of 5</title></rect>
+<text x="595.0" y="244.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">60%</text>
+<text x="595.0" y="258.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">3/5</text>
+<rect x="643.3" y="226" width="92.7" height="40" rx="4" fill="#338ced"><title>Visible body parts, All: 37 of 44</title></rect>
+<text x="689.7" y="244.0" font-size="13" fill="#0b0b0b" text-anchor="middle" font-weight="600">84%</text>
+<text x="689.7" y="258.0" font-size="10" fill="#0b0b0b" text-anchor="middle" font-weight="400">37/44</text>
+<text x="158.0" y="292.5" font-size="13" fill="#efefef" text-anchor="end" font-weight="400">-ly adverbs</text>
+<rect x="170.0" y="268" width="92.7" height="40" rx="4" fill="#0f4a96"><title>-ly adverbs, A1: 1 of 6</title></rect>
+<text x="216.3" y="286.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">17%</text>
+<text x="216.3" y="300.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">1/6</text>
+<rect x="264.7" y="268" width="92.7" height="40" rx="4" fill="#0e3d7e"><title>-ly adverbs, A2: 4 of 29</title></rect>
+<text x="311.0" y="286.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">14%</text>
+<text x="311.0" y="300.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">4/29</text>
+<rect x="359.3" y="268" width="92.7" height="40" rx="4" fill="#0e3d7e"><title>-ly adverbs, B1: 1 of 38</title></rect>
+<text x="405.7" y="286.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">3%</text>
+<text x="405.7" y="300.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">1/38</text>
+<rect x="454.0" y="268" width="92.7" height="40" rx="4" fill="#0e3d7e"><title>-ly adverbs, B2: 10 of 71</title></rect>
+<text x="500.3" y="286.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">14%</text>
+<text x="500.3" y="300.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">10/71</text>
+<rect x="548.7" y="268" width="92.7" height="40" rx="4" fill="#0e3d7e"><title>-ly adverbs, C1: 0 of 28</title></rect>
+<text x="595.0" y="286.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">0%</text>
+<text x="595.0" y="300.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">0/28</text>
+<rect x="643.3" y="268" width="92.7" height="40" rx="4" fill="#0e3d7e"><title>-ly adverbs, All: 16 of 172</title></rect>
+<text x="689.7" y="286.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">9%</text>
+<text x="689.7" y="300.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">16/172</text>
+<text x="170.0" y="336.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="400">0%</text>
+<rect x="178" y="325" width="28" height="12" rx="2" fill="#0e3d7e"/>
+<rect x="208" y="325" width="28" height="12" rx="2" fill="#0f4a96"/>
+<rect x="238" y="325" width="28" height="12" rx="2" fill="#1757ac"/>
+<rect x="268" y="325" width="28" height="12" rx="2" fill="#1b64be"/>
+<rect x="298" y="325" width="28" height="12" rx="2" fill="#2370cd"/>
+<rect x="328" y="325" width="28" height="12" rx="2" fill="#338ced"/>
+<rect x="358" y="325" width="28" height="12" rx="2" fill="#6aabf1"/>
+<text x="392.0" y="336.0" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="400">100% of the level's words</text>
+</svg>

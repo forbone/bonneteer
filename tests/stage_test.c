@@ -1,0 +1,670 @@
+/* stage_test.c - plays a chat log on the emote stage, headless, and says where everyone ends up.
+ *
+ *   stage_test LOG... [--check] [--score]
+ *
+ * The log is a recorded conversation (a "# People:" header, then NARRATOR: / YOU: messages,
+ * as emote_test --logs reads them). Each message is parsed with what the ones before it left
+ * and played on the stage in a small furnished room (a bed against the back wall, a table, a
+ * stool, a bench, a crate, a shelf; or, if the log has an "# In the room: two benches, a barrel
+ * and a table..." line as the game writes it, that furniture, set along the walls); once everyone
+ * has settled, each actor's posture, what
+ * they're on and where they stand is printed, and so is anything plainly wrong:
+ *
+ *   INSIDE   standing, kneeling or sitting on the floor inside a piece of furniture
+ *   ON TOP   two people's hips in the same spot (and not one on the other's lap, or the two in a position)
+ *   AWAY     a two-person position going on between two people far apart
+ *   THROUGH  a hip, chest, head, knee or foot sunk into a piece of furniture (a bed, a crate...)
+ *   MERGED   two bodies in each other (a hip or chest within a hand's width of the other's), not in a position
+ *   WALL     some of the body more than 10 cm into a wall
+ *
+ * With --check it prints only the problems and exits with 1 if there were any.
+ *
+ * Expectations. After a message, lines starting with "?" say what should be true once it has
+ * played (names as in the cast; "You" is the player):
+ *
+ *   ? Hale sitting (table)         posture, as the report prints it: "sitting (table)",
+ *   ? Rook not sitting on the floor      "leaning back (crate)", "kneeling", "astride someone"...
+ *                                  (the start of it is enough: "sitting" is any seat)
+ *   ? Ilse near You [0.6]          hips within 0.6 m (default 0.9) of each other, seen from above
+ *   ? Brisa not near You 2         ...or not
+ *   ? You upright                  head over hips (within 40 degrees): not bent over or toppled
+ *   ? + Mira sit t=crate           a command of this message has all these words (whole words;
+ *                                  "t=You" also matches "t=You.shoulder")
+ *   ? - Hale place t=You           no command of this message has them all
+ *
+ * Every expectation is checked and printed (ok / FAIL). With several logs, or with --score, the
+ * totals are printed at the end: expectations that hold, and messages whose expectations all
+ * hold. --score prints only the expectations (not the full report) and exits 0; with --floor PCT
+ * it exits 1 if fewer than PCT% of the expectations hold (the scenes' floor, so the score can rise
+ * but not silently fall).
+ *
+ * Opens a hidden window (characters build their meshes).
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "raylib.h"
+#include "raymath.h"
+#include "character/character.h"
+#include "emote/emote.h"
+#include "emote/emote_corpus.h"
+#include "emote/emote_stage.h"
+#include "emote/emote_stage_rig.h"
+#include "world/props.h"
+
+extern bool emote_debug_chunks;
+
+#define ROOM_X 6.0f
+#define ROOM_Z 5.0f
+#define MAX_MSGS 512
+#define MAX_EXPECT 24
+
+typedef struct { const char *speaker; char *text; const char *expect[MAX_EXPECT]; int nexpect; } Msg;
+
+static bool room_wall(void *user, Vector3 p, float maxDist, Vector3 *pt, Vector3 *n, bool *door)
+{
+    (void)user;
+    float d[4] = { p.x, ROOM_X - p.x, p.z, ROOM_Z - p.z };
+    int best = 0;
+    for (int i = 1; i < 4; i++)
+        if (d[i] < d[best]) best = i;
+    if (d[best] > maxDist) return false;
+    static const Vector3 nn[4] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+    *n = nn[best];
+    *pt = p;
+    if (best == 0) pt->x = 0;
+    if (best == 1) pt->x = ROOM_X;
+    if (best == 2) pt->z = 0;
+    if (best == 3) pt->z = ROOM_Z;
+    if (door) *door = best == 3 && fabsf(p.x - 3.0f) < 0.5f;
+    return true;
+}
+
+static bool room_blocked(void *user, Vector3 p, float r)
+{
+    (void)user;
+    return p.x - r < 0 || p.z - r < 0 || p.x + r > ROOM_X || p.z + r > ROOM_Z;
+}
+
+static bool room_door(void *user, Vector3 from, Vector3 *pt, Vector3 *n)
+{
+    (void)user;
+    *pt = (Vector3){ 3.0f, from.y, ROOM_Z };
+    *n = (Vector3){ 0, 0, -1 };
+    return true;
+}
+
+typedef struct { PropKind kind; float x, z, yawDeg; } RoomProp;
+static const RoomProp ROOM[] = {
+    { PROP_BED, 1.0f, 1.0f, 0 },        /* head against the back wall, its length along z */
+    { PROP_TABLE, 4.2f, 1.2f, 0 },
+    { PROP_STOOL, 3.0f, 1.9f, 0 },
+    { PROP_BENCH, 4.2f, 3.9f, 0 },
+    { PROP_CRATE, 5.4f, 3.0f, 15 },
+    { PROP_SHELF, 0.2f, 3.6f, 90 },
+};
+
+/* "# In the room: two benches, a barrel, a skull on the floor, a table with a mug on it and a
+ * treasure chest" -> that furniture along the walls (small things, and what's on the table, left
+ * out: they're props in the cast either way). Returns how many, 0 if none were recognised. */
+static PropKind prop_named(const char *w)
+{
+    for (int k = 0; k < PROP_KIND_COUNT; k++) {
+        const PropInfo *in = prop_info((PropKind)k);
+        if (!strcmp(in->name, w)) return (PropKind)k;
+        for (const char *a = in->aliases; a && *a;) {
+            const char *e = strchr(a, ',');
+            int n = e ? (int)(e - a) : (int)strlen(a);
+            if ((int)strlen(w) == n && !strncmp(a, w, (size_t)n)) return (PropKind)k;
+            a = e ? e + 1 : a + n;
+        }
+    }
+    return PROP_KIND_COUNT;
+}
+
+static int room_from_line(const char *line, RoomProp *out, int max)
+{
+    static const struct { float x, z, yaw; } SLOT[] = {
+        { 2.6f, 0.6f, 0 }, { 5.4f, 0.8f, 0 }, { 0.6f, 2.4f, 90 }, { 5.4f, 2.4f, 15 }, { 1.7f, 4.4f, 0 },
+        { 4.3f, 4.5f, 0 }, { 0.6f, 4.3f, 90 }, { 5.5f, 4.4f, 0 }, { 3.0f, 1.9f, 0 },
+    };
+    char buf[1024];
+    snprintf(buf, sizeof buf, "%s", line);
+    /* "X with a mug and a candle on it" -> "X" */
+    for (char *w; (w = strstr(buf, " with ")) != NULL;) {
+        char *on = strstr(w, " on it");
+        if (!on) break;
+        memmove(w, on + 6, strlen(on + 6) + 1);
+    }
+    for (char *a; (a = strstr(buf, " and ")) != NULL;) {
+        a[0] = ',';
+        memmove(a + 1, a + 4, strlen(a + 4) + 1);
+    }
+    int n = 0, slot = 0;
+    bool bed = false, table = false, shelf = false;
+    for (char *item = strtok(buf, ","); item && n < max; item = strtok(NULL, ",")) {
+        while (*item == ' ') item++;
+        int count = 1;
+        static const char *const NUM[] = { "a ", "an ", "one ", "two ", "three ", "four ", "some ", "the " };
+        static const int NUMV[] = { 1, 1, 1, 2, 3, 4, 1, 1 };
+        for (int k = 0; k < 8; k++)
+            if (!strncmp(item, NUM[k], strlen(NUM[k]))) {
+                count = NUMV[k];
+                item += strlen(NUM[k]);
+                break;
+            }
+        char *fl = strstr(item, " on the floor");
+        if (fl) *fl = 0;
+        int len = (int)strlen(item);
+        while (len > 0 && item[len - 1] == ' ') item[--len] = 0;
+        PropKind k = prop_named(item);
+        if (k == PROP_KIND_COUNT && strchr(item, ' ')) k = prop_named(strrchr(item, ' ') + 1);
+        if (k == PROP_KIND_COUNT) {
+            fprintf(stderr, "stage_test: no prop for \"%s\" in the room line\n", item);
+            continue;
+        }
+        const PropInfo *in = prop_info(k);
+        if (!(in->flags & PROPF_SOLID)) continue;   /* skulls, mugs, rugs, rubble */
+        for (int c = 0; c < count && n < max; c++) {
+            RoomProp r = { k, 0, 0, 0 };
+            if (k == PROP_BED && !bed) r = (RoomProp){ k, 1.0f, 1.0f, 0 }, bed = true;
+            else if (k == PROP_TABLE && !table) r = (RoomProp){ k, 4.2f, 1.2f, 0 }, table = true;
+            else if (k == PROP_SHELF && !shelf) r = (RoomProp){ k, 0.2f, 3.6f, 90 }, shelf = true;
+            else if (slot < (int)(sizeof SLOT / sizeof SLOT[0])) r = (RoomProp){ k, SLOT[slot].x, SLOT[slot].z, SLOT[slot].yaw }, slot++;
+            else continue;
+            out[n++] = r;
+        }
+    }
+    return n;
+}
+
+static char *read_file(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *b = malloc((size_t)n + 1);
+    if (!b) { fclose(f); return NULL; }
+    size_t got = fread(b, 1, (size_t)n, f);
+    b[got] = 0;
+    fclose(f);
+    return b;
+}
+
+/* "#   Name (female, she/her), role" lines and the messages */
+static int read_log(char *data, char *spec, int specSize, Msg *msgs)
+{
+    snprintf(spec, (size_t)specSize, "You player they aliases=adventurer|the_adventurer");
+    int nm = 0;
+    char *lines[8192];
+    int nl = 0;
+    for (char *l = strtok(data, "\n"); l && nl < 8192; l = strtok(NULL, "\n")) {
+        int k = (int)strlen(l);
+        while (k > 0 && (l[k - 1] == '\r' || l[k - 1] == ' ')) l[--k] = 0;
+        lines[nl++] = l;
+    }
+    for (int i = 0; i < nl; i++) {
+        char *l = lines[i];
+        if (!strncmp(l, "# The adventurer", 16)) {
+            const char *pr = strstr(l, "she/her") ? "she" : strstr(l, "he/him") ? "he" : "they";
+            char rest[2048];
+            snprintf(rest, sizeof rest, "%s", spec + strlen("You player they"));
+            int n = snprintf(spec, (size_t)specSize, "You player %s", pr);
+            if (n > 0 && n < specSize) memcpy(spec + n, rest, strnlen(rest, (size_t)(specSize - n - 1)) + 1), spec[specSize - 1] = 0;
+        } else if (!strncmp(l, "#   ", 4) && strchr(l, '(')) {
+            char *open = strchr(l, '('), *close = strchr(open, ')');
+            if (!close) continue;
+            char name[64], role[96] = "";
+            snprintf(name, sizeof name, "%.*s", (int)(open - l - 5), l + 4);
+            for (char *p = name; *p; p++) if (*p == ' ') *p = '_';
+            if (close[1] == ',' && close[2] == ' ') snprintf(role, sizeof role, "%s", close + 3);
+            for (char *p = role; *p; p++) if (*p == ' ') *p = '_';
+            const char *pr = strstr(open, "she/her") ? "she" : strstr(open, "he/him") ? "he" : "they";
+            int n = (int)strlen(spec);
+            snprintf(spec + n, (size_t)(specSize - n), "; %s %s%s%s%s%s", name, pr, role[0] ? " aliases=" : "", role,
+                     role[0] ? "|the_" : "", role);
+        } else if ((!strcmp(l, "NARRATOR:") || !strcmp(l, "YOU:")) && nm < MAX_MSGS) {
+            Msg *m = &msgs[nm];
+            m->speaker = l[0] == 'N' ? "narrator" : "You";
+            size_t cap = 16384, len = 0;
+            m->text = calloc(cap, 1);
+            for (i++; i < nl; i++) {
+                const char *t = lines[i];
+                if (!strcmp(t, "NARRATOR:") || !strcmp(t, "YOU:") || !strncmp(t, "-- ", 3) || t[0] == '#' || t[0] == '?') break;
+                len += (size_t)snprintf(m->text + len, cap - len, "%s%s", len ? "\n\n" : "", t);
+                if (len >= cap) len = cap - 1;
+            }
+            i--;
+            if (m->text[0]) nm++;
+            else free(m->text);
+        } else if (l[0] == '?' && nm > 0 && msgs[nm - 1].nexpect < MAX_EXPECT) {
+            Msg *m = &msgs[nm - 1];
+            const char *e = l + 1;
+            while (*e == ' ') e++;
+            m->expect[m->nexpect++] = e;
+        }
+    }
+    return nm;
+}
+
+static const char *prop_name(const EmoteStage *st, int pi)
+{
+    if (pi < 0 || pi >= st->propCount) return "?";
+    int cp = st->props[pi].castProp;
+    return cp >= 0 && cp < st->cast.propCount ? st->cast.props[cp].name : "?";
+}
+
+/* is p inside prop pi's footprint (shrunk a little)? */
+static bool inside(const EmoteStageProp *p, Vector3 pos)
+{
+    if (!(p->flags & EMOTE_PROP_SOLID)) return false;
+    float c = cosf(p->yaw), s = sinf(p->yaw);
+    float dx = pos.x - p->pos.x, dz = pos.z - p->pos.z;
+    float lx = dx * c - dz * s, lz = dx * s + dz * c;
+    return fabsf(lx) < p->half.x - 0.08f && fabsf(lz) < p->half.z - 0.08f;
+}
+
+static int g_problems = 0;
+
+static int strncasecmp_(const char *a, const char *b, int n)
+{
+    for (int i = 0; i < n; i++) {
+        int x = (unsigned char)a[i], y = (unsigned char)b[i];
+        if (x >= 'A' && x <= 'Z') x += 32;
+        if (y >= 'A' && y <= 'Z') y += 32;
+        if (x != y || !x) return x - y;
+    }
+    return 0;
+}
+static Vector3 joint(const StageActor *a, int bone);
+
+static Vector3 joint(const StageActor *a, int bone)
+{
+    return Vector3Transform(rig_jpos(a->world, bone), character_transform(a->ch));
+}
+
+/* is the world point inside prop p's body (under its top, in from its sides)? */
+static bool sunk(const EmoteStageProp *p, Vector3 w)
+{
+    if (!(p->flags & EMOTE_PROP_SOLID) || p->holder >= 0) return false;
+    float c = cosf(p->yaw), s = sinf(p->yaw);
+    float dx = w.x - p->pos.x, dz = w.z - p->pos.z;
+    float lx = dx * c - dz * s, lz = dx * s + dz * c;
+    float y = w.y - p->pos.y;
+    return fabsf(lx) < p->half.x - 0.06f && fabsf(lz) < p->half.z - 0.06f && y > 0.03f && y < p->top - 0.08f;
+}
+
+static const int BODY[] = { BONE_PELVIS, BONE_CHEST, BONE_HEAD, BONE_SHIN_L, BONE_SHIN_R, BONE_FOOT_L, BONE_FOOT_R };
+static const char *BODY_NAME[] = { "hips", "chest", "head", "left knee", "right knee", "left foot", "right foot" };
+
+static void report(const EmoteStage *st, const EmoteContext *cx, int msg, bool check)
+{
+    char buf[1024];
+    for (int i = 0; i < st->actorCount; i++) {
+        const StageActor *a = &st->actors[i];
+        emote_stage_describe(st, i, buf, sizeof buf);
+        if (!check)
+            printf("  %-10s at (%.2f, %.2f) facing %4.0f: %s\n", st->cast.actors[a->cast].name, a->ch->position.x,
+                   a->ch->position.z, a->ch->yaw * RAD2DEG, buf);
+        if (!check) {
+            Vector3 hd = joint(a, BONE_HEAD), pv = joint(a, BONE_PELVIS), ft = Vector3Lerp(joint(a, BONE_FOOT_L), joint(a, BONE_FOOT_R), 0.5f);
+            printf("             head (%.2f, %.2f, %.2f) hips (%.2f, %.2f, %.2f) feet (%.2f, %.2f, %.2f)\n", hd.x, hd.y, hd.z, pv.x, pv.y,
+                   pv.z, ft.x, ft.y, ft.z);
+        }
+        int clipBone = -1;
+        float clip = emote_stage_wall_clip(st, i, &clipBone);
+        if (clip > 0.1f) {
+            printf("  #%d WALL: %s is %.2f m into the wall\n", msg, st->cast.actors[a->cast].name, clip);
+            g_problems++;
+        }
+        StagePosture k = a->post.kind;
+        bool floor = k == SP_STAND || k == SP_KNEEL || k == SP_KNEEL2 || k == SP_CROUCH || k == SP_SIT_FLOOR || k == SP_CRAWL;
+        for (int p = 0; p < st->propCount; p++) {
+            if (a->post.prop == p) continue;
+            if (floor && inside(&st->props[p], a->ch->position)) {
+                printf("  #%d INSIDE: %s is %s inside the %s\n", msg, st->cast.actors[a->cast].name,
+                       k == SP_STAND ? "standing" : "on the floor", prop_name(st, p));
+                g_problems++;
+            }
+        }
+        for (int p = 0; p < st->propCount; p++)
+            for (int k = 0; k < (int)(sizeof BODY / sizeof BODY[0]); k++)
+                if (sunk(&st->props[p], joint(a, BODY[k]))) {
+                    printf("  #%d THROUGH: %s's %s is in the %s\n", msg, st->cast.actors[a->cast].name, BODY_NAME[k], prop_name(st, p));
+                    g_problems++;
+                    break;
+                }
+        for (int j = i + 1; j < st->actorCount; j++) {
+            const StageActor *b = &st->actors[j];
+            static const int CORE[] = { BONE_PELVIS, BONE_CHEST };
+            bool paired = false;   /* in a position: that close on purpose */
+            for (int k = 0; k < cx->npos; k++)
+                if ((cx->pos[k].actor == a->cast && cx->pos[k].partner == b->cast) || (cx->pos[k].actor == b->cast && cx->pos[k].partner == a->cast))
+                    paired = true;
+            bool merged = false;
+            for (int u = 0; u < 2 && !merged; u++)
+                for (int v = 0; v < 2 && !merged; v++)
+                    merged = Vector3Distance(joint(a, CORE[u]), joint(b, CORE[v])) < 0.14f;
+            if (merged && !paired) {
+                printf("  #%d MERGED: %s and %s are in each other\n", msg, st->cast.actors[a->cast].name, st->cast.actors[b->cast].name);
+                g_problems++;
+            }
+            /* where the bodies are (someone on a bed isn't where they'd stand up) */
+            Vector3 pa = joint(a, BONE_PELVIS), pb = joint(b, BONE_PELVIS);
+            float d = Vector2Distance((Vector2){ pa.x, pa.z }, (Vector2){ pb.x, pb.z });
+            bool lap = (a->post.kind == SP_STRADDLE && a->post.onActor == j) || (b->post.kind == SP_STRADDLE && b->post.onActor == i);
+            for (int k = 0; k < cx->npos; k++)
+                if ((cx->pos[k].actor == a->cast && cx->pos[k].partner == b->cast) || (cx->pos[k].actor == b->cast && cx->pos[k].partner == a->cast))
+                    lap = true;
+            if (d < 0.2f && !lap) {
+                printf("  #%d ON TOP: %s and %s are %.2f m apart\n", msg, st->cast.actors[a->cast].name,
+                       st->cast.actors[b->cast].name, d);
+                g_problems++;
+            }
+        }
+    }
+    for (int k = 0; k < cx->npos; k++) {
+        int a = -1, b = -1;
+        for (int i = 0; i < st->actorCount; i++) {
+            if (st->actors[i].cast == cx->pos[k].actor) a = i;
+            if (st->actors[i].cast == cx->pos[k].partner) b = i;
+        }
+        if (a < 0 || b < 0) continue;
+        float d = Vector3Distance(st->actors[a].ch->position, st->actors[b].ch->position);
+        if (!check)
+            printf("  position: %s with %s (%.2f m)\n", st->cast.actors[cx->pos[k].actor].name,
+                   st->cast.actors[cx->pos[k].partner].name, d);
+        if (d > 1.6f) {
+            printf("  #%d AWAY: %s and %s are in a position %.2f m apart\n", msg, st->cast.actors[cx->pos[k].actor].name,
+                   st->cast.actors[cx->pos[k].partner].name, d);
+            g_problems++;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ expectations */
+
+static int g_expect = 0, g_expectOk = 0, g_msgs = 0, g_msgsOk = 0;
+
+static int actor_named(const EmoteStage *st, const char *name, int len)
+{
+    for (int i = 0; i < st->actorCount; i++) {
+        const char *n = st->cast.actors[st->actors[i].cast].name;
+        if ((int)strlen(n) == len && !strncasecmp_(n, name, len)) return i;
+    }
+    return -1;
+}
+
+static const char *word(const char *s, int *len)
+{
+    while (*s == ' ') s++;
+    int n = 0;
+    while (s[n] && s[n] != ' ') n++;
+    *len = n;
+    return s;
+}
+
+/* does the command line have every word of pat? A word matches a word of the command that is the
+ * same, or that it starts up to a dot ("t=You" matches "t=You.hair", "eff=arm" "eff=arm.both").
+ * A pattern starting with a capital letter starts with who does it: that must be the actor. */
+static bool cmd_has(const char *cmd, const char *pat)
+{
+    bool first = true;
+    for (const char *p = pat; *p; first = false) {
+        int n;
+        const char *w = word(p, &n);
+        if (!n) break;
+        bool found = false;
+        bool actor = first && w[0] >= 'A' && w[0] <= 'Z' && !memchr(w, '=', (size_t)n);
+        for (const char *c = cmd; *c && !found;) {
+            int m;
+            const char *v = word(c, &m);
+            if (!m) break;
+            found = m >= n && !strncmp(v, w, (size_t)n) && (m == n || v[n] == '.');
+            if (actor) break;   /* only the command's first word */
+            c = v + m;
+        }
+        if (!found) return false;
+        p = w + n;
+    }
+    return true;
+}
+
+static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCast *cast, const char *e, char *why, int whySize)
+{
+    why[0] = 0;
+    if (e[0] == '+' || e[0] == '-') {
+        bool want = e[0] == '+';
+        const char *pat = e + 1;
+        while (*pat == ' ') pat++;
+        bool found = false;
+        for (int c = 0; c < sc->count && !found; c++) {
+            char line[256];
+            emote_format_cmd(&sc->cmds[c], cast, line, sizeof line);
+            if (cmd_has(line, pat)) {
+                found = true;
+                if (!want) snprintf(why, (size_t)whySize, "got: %s", line);
+            }
+        }
+        if (want && !found) snprintf(why, (size_t)whySize, "no such command");
+        return found == want;
+    }
+    int n;
+    const char *w = word(e, &n);
+    int ai = actor_named(st, w, n);
+    if (ai < 0) {
+        snprintf(why, (size_t)whySize, "nobody called %.*s", n, w);
+        return false;
+    }
+    const StageActor *a = &st->actors[ai];
+    const char *rest = w + n;
+    while (*rest == ' ') rest++;
+    bool neg = !strncmp(rest, "not ", 4);
+    if (neg) rest += 4;
+    bool ok;
+    if (!strncmp(rest, "near ", 5)) {
+        int m;
+        const char *o = word(rest + 5, &m);
+        int bi = actor_named(st, o, m);
+        if (bi < 0) {
+            snprintf(why, (size_t)whySize, "nobody called %.*s", m, o);
+            return false;
+        }
+        float lim = 0.9f;
+        if (o[m]) lim = (float)atof(o + m);
+        Vector3 pa = joint(a, BONE_PELVIS), pb = joint(&st->actors[bi], BONE_PELVIS);
+        float d = Vector2Distance((Vector2){ pa.x, pa.z }, (Vector2){ pb.x, pb.z });
+        ok = d <= lim;
+        snprintf(why, (size_t)whySize, "%.2f m apart", d);
+    } else if (!strcmp(rest, "upright")) {
+        Vector3 up = Vector3Subtract(joint(a, BONE_HEAD), joint(a, BONE_PELVIS));
+        float ang = acosf(fmaxf(-1.0f, fminf(1.0f, up.y / fmaxf(Vector3Length(up), 1e-4f)))) * RAD2DEG;
+        ok = ang <= 40.0f;
+        snprintf(why, (size_t)whySize, "head %.0f degrees off vertical", ang);
+    } else {
+        char desc[1024];
+        emote_stage_describe(st, ai, desc, sizeof desc);
+        char *comma = strchr(desc, ',');
+        if (comma) *comma = 0;
+        ok = !strncmp(desc, rest, strlen(rest));
+        snprintf(why, (size_t)whySize, "%s", desc);
+    }
+    return neg ? !ok : ok;
+}
+
+static void check_expect(const EmoteStage *st, const EmoteScript *sc, const EmoteCast *cast, const Msg *m, int msg, const char *file)
+{
+    if (!m->nexpect) return;
+    int good = 0;
+    for (int k = 0; k < m->nexpect; k++) {
+        char why[1100];
+        bool ok = check_one(st, sc, cast, m->expect[k], why, sizeof why);
+        good += ok;
+        printf("  %s %s #%d: ? %s%s%s%s\n", ok ? "ok  " : "FAIL", file, msg, m->expect[k], why[0] ? "  (" : "", why, why[0] ? ")" : "");
+    }
+    g_expect += m->nexpect;
+    g_expectOk += good;
+    g_msgs++;
+    g_msgsOk += good == m->nexpect;
+}
+
+static const char *base_name(const char *path)
+{
+    const char *b = path;
+    for (const char *p = path; *p; p++)
+        if (*p == '/' || *p == '\\') b = p + 1;
+    return b;
+}
+
+static int run_log(const char *path, bool check, bool score);
+
+int main(int argc, char **argv)
+{
+    const char *paths[256];
+    int np = 0;
+    bool check = false, score = false;
+    float floorPct = -1.0f;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--check")) check = true;
+        else if (!strcmp(argv[i], "--score")) score = true;
+        else if (!strcmp(argv[i], "--chunks")) emote_debug_chunks = true;   /* each clause's chunks and matches, to stderr */
+        else if (!strcmp(argv[i], "--floor") && i + 1 < argc) floorPct = (float)atof(argv[++i]);
+        else if (np < 256) paths[np++] = argv[i];
+    }
+    if (!np) {
+        fprintf(stderr, "usage: stage_test LOG... [--check] [--score]\n");
+        return 2;
+    }
+    SetTraceLogLevel(LOG_WARNING);
+    SetConfigFlags(FLAG_WINDOW_HIDDEN);
+    InitWindow(320, 200, "stage_test");
+    int rc = 0;
+    for (int i = 0; i < np; i++) {
+        int r = run_log(paths[i], check, score);
+        if (r > rc) rc = r;
+    }
+    if (np > 1 || score) printf("\n");
+    printf("%d problem%s\n", g_problems, g_problems == 1 ? "" : "s");
+    if (g_expect)
+        printf("expectations: %d of %d hold (%.0f%%); messages with every expectation holding: %d of %d (%.0f%%)\n",
+               g_expectOk, g_expect, 100.0 * g_expectOk / g_expect, g_msgsOk, g_msgs, 100.0 * g_msgsOk / g_msgs);
+    CloseWindow();
+    if (score) {
+        if (rc == 2) return 2;
+        if (floorPct >= 0.0f && g_expect && 100.0f * (float)g_expectOk / (float)g_expect < floorPct) {
+            printf("below the floor of %.0f%%\n", floorPct);
+            return 1;
+        }
+        return 0;
+    }
+    return rc ? rc : check && g_problems ? 1 : 0;
+}
+
+static int run_log(const char *path, bool check, bool score)
+{
+    char *data = read_file(path);
+    if (!data) {
+        fprintf(stderr, "can't read %s\n", path);
+        return 2;
+    }
+    static Msg msgs[MAX_MSGS];
+    char spec[2048];
+    memset(msgs, 0, sizeof msgs);
+    RoomProp room[24];
+    int nroom = 0;
+    const char *roomLine = strstr(data, "# In the room: ");
+    if (roomLine) {
+        char line[1024];
+        const char *e = strchr(roomLine, '\n');
+        int len = e ? (int)(e - roomLine) : (int)strlen(roomLine);
+        snprintf(line, sizeof line, "%.*s", len - 15, roomLine + 15);
+        len = (int)strlen(line);
+        while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == ' ')) line[--len] = 0;
+        nroom = room_from_line(line, room, 24);
+    }
+    if (!nroom) {
+        memcpy(room, ROOM, sizeof ROOM);
+        nroom = (int)(sizeof ROOM / sizeof ROOM[0]);
+    }
+    int nm = read_log(data, spec, sizeof spec, msgs);
+    const char *file = base_name(path);
+    if (score) check = true;   /* the expectations, and the problems, but not the full report */
+
+    static EmoteCast cast;
+    emote_cast_init(&cast);
+    emote_cast_from_spec(&cast, spec);
+    for (int k = 0; k < PROP_KIND_COUNT; k++) {
+        const PropInfo *in = prop_info((PropKind)k);
+        emote_cast_add_prop(&cast, in->name, in->aliases, in->flags & 63u);
+    }
+
+    EmoteStage *st = calloc(1, sizeof *st);
+    emote_stage_init(st, &cast);
+    emote_stage_set_world(st, (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
+    static Character chars[EMOTE_MAX_ACTORS];
+    /* the viewer's three people (data/characters), taking turns */
+    static const char *const PEOPLE[3] = { "you", "william", "mira" };
+    CharacterParts parts[3];
+    for (int k = 0; k < 3; k++)
+        if (!character_parts_load_named(&parts[k], PEOPLE[k])) {
+            fprintf(stderr, "stage_test: can't load data/characters/%s.chr\n", PEOPLE[k]);
+            return 2;
+        }
+    for (int i = 0; i < cast.actorCount; i++) {
+        Vector3 pos = { 2.2f + 0.9f * (float)i, 0, 3.2f + (i % 2) * 0.4f };
+        float yaw = atan2f(3.0f - pos.x, 2.0f - pos.z);
+        character_init_parts(&chars[i], &parts[i % 3], pos, yaw);
+        chars[i].noSkin = true;
+        emote_stage_add_actor(st, i, &chars[i]);
+    }
+    for (int i = 0; i < nroom; i++) {
+        const PropInfo *in = prop_info(room[i].kind);
+        EmoteStageProp p;
+        memset(&p, 0, sizeof p);
+        p.castProp = (int)room[i].kind;
+        p.pos = (Vector3){ room[i].x, 0, room[i].z };
+        p.yaw = room[i].yawDeg * DEG2RAD;
+        p.half = in->half;
+        p.top = in->top;
+        p.seat = in->seat;
+        p.flags = in->flags;
+        emote_stage_add_prop(st, &p);
+    }
+
+    static EmoteContext cx;
+    emote_context_init(&cx);
+    static EmoteScript sc;
+    for (int m = 0; m < nm; m++) {
+        emote_cast_set_speaker(&cast, msgs[m].speaker);
+        emote_stage_set_cast(st, &cast);
+        emote_parse_in(msgs[m].text, &cast, &cx, &sc);
+        if (!check) {
+            printf("#%d (%s) %.150s\n", m + 1, msgs[m].speaker, msgs[m].text);
+            for (int c = 0; c < sc.count; c++) {
+                char line[256];
+                emote_format_cmd(&sc.cmds[c], &cast, line, sizeof line);
+                printf("    [%d] %s\n", sc.cmds[c].group + 1, line);
+            }
+        }
+        emote_stage_play(st, &sc);
+        const float dt = 1.0f / 30.0f;
+        float t = 0;
+        for (; t < 45.0f; t += dt) {
+            emote_stage_update(st, dt);
+            if (t > 1.0f && !emote_stage_busy(st)) break;
+        }
+        for (int k = 0; k < 45; k++) emote_stage_update(st, dt);   /* a moment for the limbs */
+        report(st, &cx, m + 1, check);
+        check_expect(st, &sc, &cast, &msgs[m], m + 1, file);
+    }
+    for (int m = 0; m < nm; m++) free(msgs[m].text);
+    for (int k = 0; k < 3; k++) character_parts_free(&parts[k]);
+    for (int i = 0; i < cast.actorCount; i++) character_free(&chars[i]);
+    free(st);
+    free(data);
+    return 0;
+}

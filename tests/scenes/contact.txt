@@ -1,0 +1,42 @@
+# Contact that should hold, and contact that should end: an arm around someone who then walks
+# off (let go, don't stretch after them), a head on a shoulder, clinging.
+# In the room: a bench, a crate and a table
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Ilse (female, she/her), traveller
+
+YOU:
+I sit down on the bench and rub my eyes.
+? You sitting (bench)
+
+NARRATOR:
+*Ilse sits beside you on the bench and rests her head on your shoulder.*
+? Ilse sitting (bench)
+? Ilse near You 0.6
+
+YOU:
+I put my arm around her.
+? + You place eff=arm t=Ilse
+? You near Ilse 0.6
+
+NARRATOR:
+*Ilse slips out from under your arm, crosses the room and sits on the crate, arms folded.*
+? Ilse sitting (crate)
+? You upright
+? Ilse upright
+
+YOU:
+I get up and go to her, pulling her into a hug.
+? You near Ilse 0.6
+? You upright
+
+NARRATOR:
+*Ilse clings to you, face pressed into your shoulder, and doesn't let go.*
+? Ilse near You 0.6
+? Ilse upright
+? You upright
+
+NARRATOR:
+*At last she steps back, wipes her eyes with her sleeve, and manages a smile.*
+? Ilse upright
+? Ilse not near You 0.3

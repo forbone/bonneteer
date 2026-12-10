@@ -1,0 +1,41 @@
+# Four people and furniture, several moving in one message: everyone ends up where the text puts them.
+# In the room: two benches, a barrel, a table and a crate
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Maren (female, she/her), card dealer
+#   Tobin (male, he/him), gambler
+#   Sella (female, she/her), gambler
+
+NARRATOR:
+*Three players look up from a game of cards. Tobin leans back on the bench, arms crossed. Sella sits on the barrel, swinging one foot. Maren stands behind the table, shuffling.*
+? Tobin sitting (bench)
+? Sella sitting (barrel)
+? Maren standing
+
+NARRATOR:
+*Sella hops off the barrel and steps a little too close to you, looking you up and down.* "New blood."
+? Sella standing
+? Sella near You 1.0
+? Tobin sitting (bench)
+
+NARRATOR:
+*Tobin yawns and waves a lazy hand.* "Deal him in, Maren."
+? Tobin sitting (bench)
+? Tobin upright
+
+YOU:
+I sit down on the other bench, across from Tobin.
+? You sitting (bench)
+
+NARRATOR:
+*Maren deals a card to each of you. Sella sits on the bench beside you, leaning forward with her elbows on the table. Tobin doesn't touch his cards.*
+? Sella sitting (bench)
+? Sella near You 0.9
+? Tobin sitting (bench)
+? Maren standing
+
+NARRATOR:
+*Tobin pushes off the bench and walks to the crate, sitting on it with his back to the wall.* "I'll watch."
+? Tobin sitting (crate)
+? Sella sitting (bench)
+? You sitting (bench)

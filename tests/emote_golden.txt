@@ -1,0 +1,579 @@
+# Snapshots of how the parser reads every text in emote_corpus.txt. Made by
+# `emote_test --update`; review the diff before committing it.
+
+@case harvest-1795205349-0
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William slumps against the stone pillar, breathing hard.* "Whew... that was close. I think I need a minute before we go anywhere else." *He winces, clutching his ribs.*
+@expect
+[1] William lean t=wall rel=against hold
+[1] William heavy_breathing i=1.4 loop
+[2] William express pain once
+[2] William flinch once
+[2] William hold t=William.stomach hold
+@end
+
+@case harvest-1795205349-1
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+William strides over and lifts the heavy lid. *He grunts.* "Gold coins... and a short sword wrapped in cloth. Looks well-kept."
+
+Mira peers over his shoulder. "That's a fine find. Could fetch a good price."
+@expect
+[1] William approach spd=1.25 once
+[1] William open t=chest once
+[1] William look t=chest hold +
+[2] Mira look hold
+@end
+
+@case harvest-1795205349-2
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Mira drums her fingers on the tabletop, then lets out a dramatic sigh.* "Are we almost done here? This skull is starting to look more interesting than your voice."
+@expect
+[1] Mira pat eff=finger t=table i=0.4 loop
+[2] Mira sigh once
+@end
+
+@case harvest-1795205349-3
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*She lifts the small box, gives it a sharp tap, and flips open a hidden compartment in the bottom.* "Bet you didn't see that one coming. Perfect for stashing little secrets."
+@expect
+[1] Mira hold t=box i=0.6 hold
+@end
+
+@case harvest-1795205349-4
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William sighs heavily, digging into his coin pouch.* "Fine, fine, a bet's a bet." *He counts out a few gold coins and drops them into Mira's open palm.* "Don't spend it all in one place."
+@expect
+[1] William sigh once
+[1] William arms hips side=r hold
+[2] William release t=You once
+@end
+
+@case harvest-1795205349-5
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+William puffs out his chest, striding to the table. "Watch this, Mira." He snatches the bottle, takes a long swig, then chokes, sputtering. "*Cough*—that's... water."
+@expect
+[1] William raise_head i=0.8 once
+[1] William move t=table rel=to spd=1.25 hold
+[1] William look t=table hold +
+[2] William hold t=bottle hold
+[2] William drink once
+[3] William express sad hold
+[4] William throat_clear once
+@end
+
+@case harvest-1795205349-6
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+William glances up from examining the skull on the floor. "Take care out there." *He straightens, giving a slight nod.*
+@expect
+[1] William stand hold
+[1] William nod t=You i=0.5 once
+[1] William look t=You hold +
+@end
+
+@case harvest-1795205349-7
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Mira twirls the key around her finger with a smirk.* "Not bad for a first try, eh?" *She tosses it gently to William.* "Your turn to do the honors—I wanna see if that chest's trapped."
+@expect
+[1] Mira sway i=1.4 loop
+[1] Mira express smirk once
+@end
+
+@case harvest-1795205349-8
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+Mira folds her arms, jaw tight, eyeing you with suspicion. "We don't know this one, William. Strange, with no name?" She steps between you and the chest. "Shouldn't be here at all."
+@expect
+[1] Mira arms crossed hold
+[1] Mira express angry i=0.7 hold
+[1] Mira look t=You hold
+[2] Mira move t=You rel=between hold
+@end
+
+@case harvest-1795205349-9
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Mira folds her arms, tapping her foot on the stone floor.* "I took the last watch. Your turn, William." *She jerks her chin toward the bench.* "Don't snore this time."
+@expect
+[1] Mira arms crossed hold
+[1] Mira tap_foot loop
+[2] Mira nod t=bench i=0.7 once
+[2] Mira look t=bench hold +
+@end
+
+@case harvest-1795205349-10
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+*William raises an eyebrow, leaning in closer.* "A skull? Let me see that. Doesn't look very old to me." *He taps a finger on the bone, then shrugs.*
+@expect
+[1] William express brow once
+[1] William lean t=dir:forward once
+[2] William pat eff=finger t=skull i=0.4 loop
+[3] William shrug t=You once
+[3] William look t=You hold +
+@end
+
+@case harvest-1795205349-11
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William looks up from the barrel, a surprised grin spreading across his face.* "Dance? In a dusty dungeon with a skull watching?" *He chuckles, stepping toward you and extending a hand.* "Aye, why not? One dance before we crack that chest."
+@expect
+[1] William look t=dir:up hold
+[1] William express grin hold
+[2] William laugh i=0.55 once
+[2] William move t=You rel=to hold
+[2] William look t=You hold +
+[2] William offer_hand eff=hand t=You once
+@end
+
+@case harvest-1795205349-12
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+Mira stifles a laugh behind her hand. "Poor William." *She nudges his shoulder gently, but he slumps further, snoring softly.*
+@expect
+[1] Mira laugh once
+[2] Mira push t=William.shoulder i=0.29 once
+[2] Mira look t=William hold +
+[2] William sit i=0.32 hold
+@end
+
+@case harvest-1795205349-13
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*A lean in close, her breath warm against your ear.* "The chest isn't locked... but the floor beneath it is. One wrong step and we're having a very short conversation with the basement."
+@expect
+@end
+
+@case harvest-1795205349-14
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*Presses a hand to his bleeding side, wincing.* "That goblin got me good. Thanks for patching me up, Mira." *He manages a weak grin, leaning back against the cold stone wall.*
+@expect
+[1] William arms hips side=r hold
+[1] William express pain once
+[1] William flinch once
+[2] William express grin i=0.55 once
+[2] William lean t=wall rel=against hold
+@end
+
+@case harvest-1795205349-15
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Bends down quickly* "Ah, clumsy hands!" *Picks up the bottle, wipes it with her sleeve, and sets it upright* "Almost lost a good vintage there. You alright?"
+@expect
+[1] Mira lean t=dir:forward spd=1.5 once
+[2] Mira hold t=bottle hold
+@end
+
+@case harvest-1795205349-16
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+William grips the torch tightly, eyes darting nervously. "I'm not going near that skull," he mutters, stepping back from it.
+
+Mera rolls her eyes, crouching by the crate. "Fine, stay put. Let's see what's inside there." She lifts the lid with a grunt.
+@expect
+[1] William look t=dir:around once
+[1] William express scared i=0.5 once
+[2] William retreat once
+[3] Mira hold t=chest hold
+[3] Mira look t=chest hold +
+@end
+
+@case harvest-1795205349-17
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Glances up from the crate, wiping dust off her hands* "Of course. Rest is hard to find in these dungeons. The bench over there is clean enough, I just swept it."
+@expect
+[1] Mira look t=dir:up hold
+[1] Mira clap i=0.4 once
+@end
+
+@case harvest-1795205349-18
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William freezes mid-step, head cocked toward the door.* "Shh. You hear that?" *He slowly reaches for the rusty sword leaning against the wall, fingers wrapping around the hilt.*
+@expect
+[1] William flinch i=0.35 once
+[1] William tilt_head once
+[2] William arms hilt spd=0.6 hold
+@end
+
+@case harvest-1795205349-19
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Mira looks up from the crate she's examining, a warm smile spreading across her face.* "Ah, another soul wandering in! Come in, come in. *She gestures toward the table.* I was just about to see what's in this bottle—care to join me?"
+@expect
+[1] Mira look t=dir:up hold
+[1] Mira express grin i=1.1 hold
+[2] Mira point t=table once
+[2] Mira look t=table hold +
+@end
+
+@case harvest-1795205349-20
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William picks up the mug, gives it a suspicious sniff, and raises an eyebrow at Mira.* "You sure about this? It smells like something died in a brewery."
+@expect
+[1] William hold t=mug hold
+[1] William express sad hold
+[1] William express brow t=Mira once
+[1] William look t=Mira hold +
+@end
+
+@case harvest-1795205349-21
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*He chuckles warmly and waves a hand* "I appreciate it, but I've already eaten. Though if you're offering that bottle from the table, I won't say no." *He nods toward it with a raised eyebrow.*
+@expect
+[1] William laugh i=0.61 once
+[1] William wave eff=hand t=You once
+[1] William look t=You hold +
+[2] William nod t=You once
+[2] William look t=You hold +
+@end
+
+@case harvest-1795205349-22
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+William points a thumb toward the back wall. "Door behind you. Stairs are just through there." He scratches his chin. "Mind the third step—creaks like a dying cat."
+@expect
+[1] William point eff=finger t=wall once
+[2] William think once
+@end
+
+@case harvest-1795205349-23
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+*William freezes mid-step, hand dropping from where he was about to scratch his chin.* "Ouch. That stings." *He scratches the back of his neck, glancing at Mira.* "I'll have you know I was guarding that chest *very* carefully."
+@expect
+[1] William flinch i=0.35 once
+[2] William scratch_head eff=neck once
+[2] William glance t=Mira once
+@end
+
+@case harvest-1795205349-24
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*A tiny smirk plays on Mira's lips as she picks up the small box.* "Watch this—don't blink." *She flips it over her knuckles, catches it behind her back, then presents it open and empty with a flourish.*
+@expect
+[1] Mira express smirk i=0.45 once
+[1] Mira hold t=box i=0.6 hold
+[2] Mira hold t=box hold
+[2] Mira look t=box hold +
+@end
+
+@case harvest-1795205349-25
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*Leaning heavily against the stone pillar, chest heaving.* "That... that was too close. Give me a minute..." *He slides down to sit on the floor, head dropping back against the cold stone.*
+@expect
+[1] William lean t=wall rel=against hold
+[1] William heavy_breathing loop
+[2] William stand hold
+[2] William sit t=floor hold
+[2] William raise_head i=1.4 hold
+@end
+
+@case harvest-1795205349-26
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+William walks over and kneels beside the chest, running a hand over its iron bands. "Locked, and trapped, by the look of it." *He taps a faint glyph etched near the lock.*
+@expect
+[1] William kneel t=chest rel=next_to hold
+[1] William look t=chest hold +
+[1] William stroke eff=hand t=chest once
+@end
+
+@case harvest-1795205349-27
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*She twirls the key between her fingers with a smirk.* "Nice work out there—I knew you'd find a way. Now let's see if this old thing fits that chest."
+@expect
+[1] Mira sway i=1.4 loop
+[1] Mira express smirk once
+@end
+
+@case harvest-1795205349-28
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William sighs heavily, digging into his coin pouch and counting out gold pieces onto the table.* "Fine, fine... you win this round, Mira. There's your twenty gold."
+@expect
+[1] William sigh once
+[1] William arms hips side=r hold
+@end
+
+@case harvest-1795205349-29
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+*William puffs out his chest and strides over to the chest.* "Watch this, Mira. I've got a knack for these locks." *He kneels down, fumbling with a pick.*
+@expect
+[1] William raise_head i=0.8 once
+[1] William move t=chest rel=to spd=1.25 hold
+[1] William look t=chest hold +
+[2] William kneel hold
+@end
+
+@case harvest-1795205349-30
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*A warm smile, a hand on your shoulder.* "Farewell, friend. May your travels be swift and your fortune full." *He gives a short nod, glancing once more at the skull on the floor.*
+@expect
+[1] William express smile i=1.1 once
+[1] William place eff=hand t=You.shoulder hold
+[2] William nod t=You once
+[2] William look t=You hold +
+[2] William glance t=skull n=1 once
+@end
+
+@case harvest-1795205349-31
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Mira plants her hands on her hips, a grin spreading across her face.* "I took last watch while you snored like a dying ox. Your turn, William."
+@expect
+[1] Mira arms hips hold
+[1] Mira express grin hold
+@end
+
+@case harvest-1795205349-32
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Twirls a strand of hair around her finger, letting out an exaggerated sigh* "William, I swear if you keep droning on about dungeon protocols, I'm going to start counting the skulls in this room. There's a chest right there calling my name!"
+@expect
+[1] Mira stroke t=Mira.hair loop
+[1] Mira sigh i=1.5 once
+@end
+
+@case harvest-1795205349-33
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+Mira crosses her arms, planting herself in front of the treasure chest. "We don't need strangers here." She juts her chin toward the door. "Take your business elsewhere."
+@expect
+[1] Mira arms crossed hold
+[1] Mira move t=chest rel=front hold
+[1] Mira look t=chest hold +
+[2] Mira nod t=door i=0.7 once
+@end
+
+@case harvest-1795205349-34
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+*Mira crouches, pointing dramatically at the skull.* "Look at this! There's a crack right along the temple—definitely bashed in." *She lifts it carefully, turning it over in her hands.*
+@expect
+[1] Mira crouch hold
+[1] Mira point t=skull i=1.5 once
+[1] Mira look t=skull hold +
+[2] Mira hold t=skull spd=0.75 hold
+[2] Mira look t=skull hold +
+@end
+
+@case harvest-1795205349-35
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William winces, clutching his side as Mira dabs a cloth against the wound.* "Easy with that, there's glass in there."
+@expect
+[1] William express pain once
+[1] William flinch once
+[1] William hold t=William.waist hold
+[1] Mira touch t=William.body once
+[1] Mira look t=William hold +
+@end
+
+@case harvest-1795205349-36
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William blinks, then lets out a surprised chuckle.* "Dance? In this dusty tomb?" *He gestures around the cramped room.* "There's hardly room for a jig, let alone a proper waltz."
+@expect
+[1] William express wide i=0.6 once
+[2] William laugh once
+[3] William arms spread i=0.6 once
+@end
+
+@case harvest-1795205349-37
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Leans close, warm breath ghosting past your ear* "They say the skull whispers if you press your ear to its teeth." *Pulls back with a sly wink, nodding toward the skull on the floor.*
+@expect
+[1] Mira lean t=dir:forward once
+[2] Mira retreat once
+[2] Mira express wink once
+[2] Mira nod t=skull once
+[2] Mira look t=skull hold +
+@end
+
+@case harvest-1795205349-38
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+*Mira elbows William sharply* "Hey! Wake up. We've got company." *William jolts awake, rubbing his ribs* "Wha—I wasn't sleeping, I was... thinking." *He squints at the crate suspiciously.*
+@expect
+[1] Mira push t=William i=1.25 once
+[1] Mira look t=William hold +
+[2] William flinch once
+[2] William stroke t=William.stomach once
+[3] William look t=crate hold
+[3] William express narrow hold
+@end
+
+@case harvest-1795205349-39
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*Raises an eyebrow at Mira, then picks up the mug. Sniffs it cautiously.* "Smells... earthy. Like mushrooms and old boots." *Takes a small sip, grimaces.* "Definitely not mead."
+@expect
+[1] William express brow t=Mira once
+[1] William look t=Mira hold +
+[2] William hold t=mug hold
+[3] William express sad spd=0.7 hold
+[4] William drink i=0.6 once
+[4] William express pain once
+[4] William flinch once
+@end
+
+@case harvest-1795205349-40
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Gasps and spins around* "Oi! William, you clumsy oaf!" *Shakes her head, walking over to pick up the bottle, inspecting it* "Good thing it's still sealed. That's the last of my good Dwarven mead."
+@expect
+[1] Mira express surprised once
+[1] Mira turn t=dir:around once
+[2] Mira shake_head once
+[2] Mira hold t=bottle hold
+[2] Mira look t=bottle hold
+@end
+
+@case harvest-1795205349-41
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+William huddles near the torch, his eyes wide. "Please don't make me go near that skull." Mira rolls her eyes, striding over to the bone. She nudges it with her boot. "It's just a souvenir, William. Get a grip."
+@expect
+[1] William cower hold
+[1] William express wide i=1.35 once
+[2] Mira express eyeroll once
+[2] Mira move t=skull rel=to spd=1.25 hold
+[2] Mira look t=skull hold +
+[3] Mira kick eff=foot t=skull i=0.4 once
+@end
+
+@case harvest-1795205349-42
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Mira gestures toward the bench with a lazy wave of her hand.* "Rest if you like. That bench is sturdy enough, though I can't say much for the company." *She smirks, leaning against the stone pillar.*
+@expect
+[1] Mira point t=bench once
+[1] Mira look t=bench hold +
+[2] Mira express smirk once
+[2] Mira lean t=wall rel=against hold
+@end
+
+@case harvest-1795205349-43
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William freezes mid-step, head cocked toward the door.* "You hear that too?" *He slowly draws his dagger, taking a cautious step closer.* "Mira, get behind me."
+@expect
+[1] William flinch i=0.35 once
+[1] William tilt_head once
+[2] William arms hilt i=1.3 spd=0.6 hold
+[2] William approach t=Mira once
+@end
+
+@case harvest-1795205349-44
+@speaker Mira
+@model deepseek/deepseek-v4-flash
+@text
+*Looks up from the crate she's been rummaging through, flashing a warm smile* "Oh! Didn't expect company down here. Welcome, friend. Make yourself at home—such as it is."
+@expect
+[1] Mira look t=dir:up hold
+[1] Mira express smile i=1.1 once
+@end
+
+@case harvest-1795205349-45
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+William scratches his beard and points toward the back wall. "Down the hatch, through that door yonder. Mind the creaky step third from the top—it'll give ya a tumble."
+
+Mira nudges the skull with her boot. "He's right. We almost lost a torch down there last time."
+@expect
+[1] William think once
+[1] William point t=wall once
+[2] Mira kick eff=foot t=skull i=0.4 once
+@end
+
+@case harvest-1795205349-46
+@speaker William
+@model deepseek/deepseek-v4-flash
+@text
+*William grins, wiping dust off his leather vest.* "Generous of you. Been living off stale bread and hope for days." *He slides onto the bench across from you, reaching eagerly for the offered portion.*
+@expect
+[1] William express grin once
+[1] William stroke t=William.stomach once
+[2] William sit t=bench hold
+[2] William offer_hand t=You i=1.25 once
+[2] William look t=You hold +
+@end
+
+@case harvest-1795205349-47
+@speaker narrator
+@model deepseek/deepseek-v4-flash
+@text
+*William flinches, his hand moving to his chest in mock hurt.* "Ouch. And here I thought my stern glare was keeping the goblins at bay." *He gestures lazily at the empty room.* "See? No goblins."
+
+*Mira snorts from where she's kneeling by the crate, not looking up.* "He's not wrong, William. You let a skeleton sneak up on us last week."
+@expect
+[1] William flinch once
+[1] William arms heart side=r hold
+[2] William arms spread i=0.6 spd=0.6 once
+[3] Mira express smirk once
+[3] Mira kneel t=crate rel=next_to hold
+[3] Mira look t=crate hold +
+@end
+

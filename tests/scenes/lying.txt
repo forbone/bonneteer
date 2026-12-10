@@ -1,0 +1,36 @@
+# Lying back, sitting up, and someone on a bed: who's where, and does anyone end up on the floor.
+# In the room: a bed, a stool and a crate
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Fenna (female, she/her), herbalist
+#   Rook (male, he/him), sailor
+
+NARRATOR:
+*Rook lies on the crate with his head tipped back, one knee drawn up.* "Wake me when it's over."
+? Rook lying down (crate)
+
+NARRATOR:
+*Rook sits partway up, propping himself on one hand on the crate.* "Or don't."
+? Rook not standing
+? Rook not sitting on the floor
+? Rook not kneeling
+
+YOU:
+I lie down on the bed.
+? You lying down (bed)
+
+NARRATOR:
+*Fenna sits on the edge of the bed beside you and lays a cool cloth on your forehead.*
+? Fenna sitting (bed)
+? Fenna near You 0.9
+? You lying down (bed)
+
+NARRATOR:
+*Fenna leans over you to check the bandage on your shoulder.*
+? Fenna near You 0.9
+? You lying down (bed)
+
+NARRATOR:
+*Rook swings his legs off the crate and stands, stretching.* "Is he dying or not?"
+? Rook standing
+? You lying down (bed)

@@ -1,0 +1,105 @@
+# Cases for the example mod (mods/example): checked with everything in mods/ loaded on top of
+# data/emote/base.emote. Same format as emote_cases.txt.
+
+@case mod-piece-fist-pump
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*pumps her fist in the air*
+@expect
+[1] Mira fist_pump once
+@end
+
+@case mod-piece-left-side
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*pumps her left fist*
+@expect
+[1] Mira fist_pump side=l once
+@end
+
+@case mod-piece-then-builtin
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*pumps her fist* "Yes!" *then sits on the crate*
+@expect
+[1] Mira fist_pump once
+[2] Mira sit t=crate hold
+@end
+
+@case mod-piece-both-hands
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*rubs her hands together gleefully*
+@expect
+[1] Mira rub_hands once
+[1] Mira express grin i=0.8 once
+@end
+
+@case mod-piece-additive-loop
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*bobs her head to the music*
+@expect
+[1] Mira head_bob loop
+@end
+
+@case mod-base-nod-untouched
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*nods her head*
+@expect
+[1] Mira nod t=You once
+[1] Mira look t=You hold +
+@end
+
+@case mod-behaviour-steps
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*sweeps into a bow* "At your service." *then smiles at William*
+@expect
+[1] Mira wave side=r i=1.3 spd=1.4 once
+[2] Mira bow i=1.3 once
+[2] Mira express smile once
+[3] Mira express smile t=William once
+[3] Mira look t=William hold +
+@end
+
+@case mod-behaviour-target
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*celebrates at William*
+@expect
+[1] Mira look t=William hold
+[1] Mira fist_pump once
+[2] Mira laugh once
+@end
+
+@case mod-behaviour-no-target
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*celebrates*
+@expect
+[1] Mira fist_pump once
+[2] Mira laugh once
+@end
+
+@case mod-behaviour-size-up
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*sizes William up*
+@expect
+[1] Mira look t=William hold
+[1] Mira arms crossed hold
+[1] Mira express narrow once
+[2] Mira tilt_head i=0.7 once
+@end

@@ -1,0 +1,6 @@
+# Correct / partial / wrong / nothing for each set, by date. tools/coverage.py --write adds (or
+# updates) today's row when the counts change; the charts in docs/img/ are drawn from this.
+#
+# date | grammar c/p/w/n | everyday c/p/w/n
+2026-11-22 | 49/6/13/0 | 219/28/6/25
+2026-12-07 | 59/5/4/0 | 239/24/0/15

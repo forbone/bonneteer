@@ -1,0 +1,17 @@
+# Words of the Oxford 5000 (with their CEFR levels) that the parser acts on, by kind of word.
+# A verb counts when "*She <verb>s ...*" in a few frames gives a command; an adjective when "She
+# looks <adj>" / "She is <adj>" does; a body part when it can be a target; an -ly adverb when it
+# changes the command. Body-language verbs are those whose first WordNet sense is contact, motion,
+# body, perception, consumption or competition. Emotion adjectives: WordNet's feeling sense, or a
+# dictionary definition about feelings.
+#
+# This is a snapshot: refreshing it needs the Oxford 5000 list and WordNet, which aren't in this
+# repository. Several gaps below have been filled since (e.g. "happily", "angrily", "stride").
+#
+# snapshot 2026-11-22
+# kind | A1 | A2 | B1 | B2 | C1     (covered/words)
+Body-language verbs | 31/54 | 30/61 | 27/57 | 31/90 | 42/95
+All verbs | 47/163 | 45/183 | 41/206 | 52/370 | 54/325
+Emotion adjectives | 12/26 | 9/22 | 18/33 | 13/44 | 6/21
+Visible body parts | 14/14 | 6/8 | 6/7 | 8/10 | 3/5
+-ly adverbs | 1/6 | 4/29 | 1/38 | 10/71 | 0/28

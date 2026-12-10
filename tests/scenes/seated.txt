@@ -1,0 +1,39 @@
+# Leaning back or forward on a seat is still sitting; small things done from a seat don't stand anyone up.
+# In the room: two benches, a stool, a crate and a table with a mug on it
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Tamsin (female, she/her), ferrywoman
+#   Oren (male, he/him), gatekeeper
+
+NARRATOR:
+*Tamsin sits on the bench by the wall, a mug cradled in both hands. Oren perches on the stool, one boot on the rung.*
+? Tamsin sitting (bench)
+? Oren sitting (stool)
+
+NARRATOR:
+*Tamsin leans back on the bench, arms crossed, and gives you a long look.* "You're late."
+? Tamsin sitting (bench)
+? Tamsin upright
+
+NARRATOR:
+*Oren leans forward on the stool, elbows on his knees, and laces his fingers together.* "Late's better than lost."
+? Oren sitting (stool)
+? - Oren lean t=Oren
+
+YOU:
+I sit down on the other bench and stretch my legs out.
+? You sitting (bench)
+
+NARRATOR:
+*Tamsin raises her mug to you, takes a sip, and sets it down beside her.* "To the late, then."
+? Tamsin sitting (bench)
+
+NARRATOR:
+*Oren waves a hand at the door without getting up.* "The tide won't wait for anyone."
+? Oren sitting (stool)
+? + Oren wave
+
+NARRATOR:
+*Tamsin shifts on the bench, leaning back against the wall, and props one boot on the crate.*
+? Tamsin sitting (bench)
+? Tamsin upright

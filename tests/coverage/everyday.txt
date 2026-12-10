@@ -1,0 +1,286 @@
+# Everyday body language, the way LLM roleplay prose writes it: one sentence per line.
+# Read with speaker Mira and the cast You (they), William (he), Mira (she), props from
+# examples/props.txt. Graded by hand: correct / partial / wrong / none (nothing came out).
+# tools/coverage.py re-reads every sentence and flags the ones whose commands changed since
+# grading; regrade those and update the last two columns.
+#
+# domain | item | sentence | verdict | note | commands when graded
+# graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded then
+intimate | hug | She hugs William. | correct |  | Mira hug t=William once
+intimate | embrace | She embraces William tightly. | correct |  | Mira hug t=William i=1.2 once
+intimate | cuddle | She cuddles up to William. | correct |  | Mira hug t=William once
+intimate | snuggle | She snuggles against William's chest. | correct |  | Mira lean t=William.chest hold
+intimate | nuzzle | She nuzzles William's neck. | correct |  | Mira place eff=cheek t=William.neck hold
+intimate | kiss | She kisses William on the cheek. | correct |  | Mira kiss t=William.cheek once; Mira look t=William hold +
+intimate | peck | She pecks William on the lips. | correct |  | Mira kiss t=William.mouth once; Mira look t=William hold +
+intimate | caress | She caresses William's face. | correct |  | Mira stroke t=William.face once; Mira look t=William hold +
+intimate | stroke | She strokes William's hair. | correct |  | Mira stroke t=William.hair once; Mira look t=William hold +
+intimate | pat | She pats William on the back. | correct |  | Mira pat t=William.back once; Mira look t=William hold +
+intimate | rub | She rubs William's shoulders. | correct |  | Mira stroke t=William.shoulder.both once; Mira look t=William hold +
+intimate | massage | She massages William's neck. | correct |  | Mira stroke t=William.neck loop; Mira look t=William hold +
+intimate | squeeze | She squeezes William's hand. | correct |  | Mira hold t=William.hand i=0.8 once; Mira look t=William hold +
+intimate | hold hands | She holds William's hand. | correct |  | Mira hold t=William.hand hold
+intimate | cradle | She cradles William's face in her hands. | correct |  | Mira hold eff=hand.both t=William.face hold; Mira look t=William hold +
+intimate | cup | She cups William's cheek. | partial | strokes his cheek rather than cupping it | Mira stroke t=William.cheek once; Mira look t=William hold +
+intimate | brush | She brushes William's arm with her fingertips. | correct |  | Mira stroke eff=finger t=William.arm once; Mira look t=William hold +
+intimate | trace | She traces William's jaw with a finger. | correct |  | Mira stroke eff=finger t=William.chin i=0.45 once; Mira look t=William hold +
+intimate | tickle | She tickles William. | none |  | (nothing)
+intimate | ruffle | She ruffles William's hair. | correct |  | Mira stroke t=William.hair once; Mira look t=William hold +
+intimate | tuck | She tucks a strand of hair behind William's ear. | correct |  | Mira stroke t=William.hair once
+intimate | wipe | She wipes a tear from William's cheek. | partial | touches his forehead, not his cheek | Mira place t=William.forehead once
+intimate | lick | She licks William's ear. | partial | a kiss on the ear; no licking | Mira kiss t=William.ear once; Mira look t=William hold +
+intimate | nibble | She nibbles William's ear. | partial | a kiss on the ear; no nibbling | Mira kiss t=William.ear once; Mira look t=William hold +
+intimate | fondle | She fondles William's hair. | correct |  | Mira stroke t=William.hair once; Mira look t=William hold +
+intimate | lace fingers | She laces her fingers with William's. | correct |  | Mira hold eff=finger t=William.hand hold
+intimate | link arms | She links arms with William. | correct |  | Mira hold eff=arm.both t=William.arm hold
+intimate | rest head | She rests her head on William's shoulder. | correct |  | Mira place eff=head t=William.shoulder hold
+intimate | lean into | She leans into William. | correct |  | Mira lean t=William once; Mira look t=William hold +
+intimate | press | She presses herself against William. | partial | holds onto him rather than pressing against him (was a lean) | Mira hold t=William once
+intimate | wrap arms | She wraps her arms around William's waist. | correct |  | Mira place eff=arm.both t=William.waist hold; Mira look t=William hold +
+intimate | straddle | She straddles William. | correct |  | Mira sit t=William rel=on hold
+intimate | sit on lap | She sits on William's lap. | correct |  | Mira sit t=William rel=on hold
+intimate | lift | She lifts William's chin. | correct |  | Mira hold t=William.chin rel=up hold; Mira look t=William hold +
+intimate | carry | She carries William. | none |  | (nothing)
+intimate | forehead | She presses her forehead to William's. | correct |  | Mira place eff=forehead t=William hold
+intimate | hand on chest | She lays a hand on William's chest. | correct |  | Mira place eff=hand t=William.chest hold; Mira look t=William hold +
+intimate | kiss hand | She kisses William's hand. | correct |  | Mira kiss t=William.hand once; Mira look t=William hold +
+intimate | take hand | She takes William's hand. | correct |  | Mira hold t=William.hand hold; Mira look t=William hold +
+intimate | pull close | She pulls William close. | correct |  | Mira pull t=William once; Mira look t=William hold +
+forceful | grab | She grabs William's arm. | correct |  | Mira hold t=William.arm hold; Mira look t=William hold +
+forceful | grip | She grips William's shoulder. | correct |  | Mira hold t=William.shoulder hold; Mira look t=William hold +
+forceful | clutch | She clutches William's sleeve. | correct |  | Mira hold t=William.arm hold; Mira look t=William hold +
+forceful | seize | She seizes William by the collar. | correct |  | Mira hold t=William.neck hold; Mira look t=William hold +
+forceful | pull | She pulls William toward the door. | partial | pulls him, but not toward the door | Mira pull t=William once; Mira look t=William hold +
+forceful | tug | She tugs at William's sleeve. | partial | strokes his arm instead of tugging (was a pull) | Mira stroke t=William.arm n=1 once; Mira look t=William hold +
+forceful | yank | She yanks William's arm. | correct |  | Mira pull t=William.arm i=0.7 once; Mira look t=William hold +
+forceful | drag | She drags William across the floor. | partial | pulls him; no dragging across the floor | Mira pull t=William once; Mira look t=William hold +
+forceful | push | She pushes William away. | correct |  | Mira push t=William once; Mira look t=William hold +
+forceful | shove | She shoves William. | correct |  | Mira push t=William once; Mira look t=William hold +
+forceful | nudge | She nudges William with her elbow. | correct |  | Mira push t=William once; Mira look t=William hold +
+forceful | poke | She pokes William in the chest. | correct |  | Mira poke t=William once; Mira look t=William hold +
+forceful | prod | She prods William. | correct |  | Mira poke t=William once; Mira look t=William hold +
+forceful | jab | She jabs a finger at William's chest. | correct |  | Mira point eff=finger t=William.chest once; Mira look t=William hold +
+forceful | pinch | She pinches William's arm. | none |  | (nothing)
+forceful | slap | She slaps William. | correct |  | Mira strike eff=hand t=William once; Mira look t=William hold +
+forceful | punch | She punches William in the stomach. | correct |  | Mira strike eff=fist t=William.stomach once; Mira look t=William hold +
+forceful | hit | She hits William. | correct |  | Mira strike eff=hand t=William once; Mira look t=William hold +
+forceful | strike | She strikes William across the face. | correct |  | Mira strike eff=hand t=William.face once; Mira look t=William hold +
+forceful | kick | She kicks William. | correct |  | Mira kick t=William once; Mira look t=William hold +
+forceful | shake | She shakes William by the shoulders. | correct |  | Mira shake eff=shoulder.both t=William.shoulder axis=fwd_back once
+forceful | pin | She pins William against the wall. | correct |  | Mira push t=William obj=wall rel=against hold; Mira look t=William hold +
+forceful | restrain | She restrains William. | none |  | (nothing)
+forceful | steady | She steadies William with a hand on his back. | correct |  | Mira hold t=William hold; Mira look t=William hold +; Mira place eff=hand t=William.back hold
+forceful | catch | She catches William's wrist. | correct |  | Mira hold t=William.forearm hold; Mira look t=William hold +
+forceful | release | She releases William's arm. | correct |  | Mira release t=William.arm once
+forceful | let go | She lets go of William. | correct |  | Mira release t=William once
+forceful | elbow | She elbows William. | correct |  | Mira push t=William once; Mira look t=William hold +
+forceful | headbutt | She headbutts William. | correct |  | Mira strike eff=head t=William once; Mira look t=William hold +
+forceful | twist | She twists William's arm behind his back. | partial | pulls his arm; no twist behind his back | Mira pull t=William.arm i=0.7 once; Mira look t=William hold +
+forceful | choke | She grabs William by the throat. | correct |  | Mira hold t=William.neck hold; Mira look t=William hold +
+forceful | shake hands | She shakes William's hand. | correct |  | Mira handshake t=William once
+forceful | knock down | She knocks William to the floor. | correct |  | Mira push t=William rel=down once; Mira look t=William hold +
+gaze | look | She looks at William. | correct |  | Mira look t=William hold
+gaze | glance | She glances at the door. | correct |  | Mira glance t=door once
+gaze | stare | She stares at William. | correct |  | Mira look t=William i=1.2 hold
+gaze | gaze | She gazes into William's eyes. | correct |  | Mira look t=William.eyes hold
+gaze | glare | She glares at William. | correct |  | Mira look t=William hold; Mira express angry hold
+gaze | peer | She peers at William. | correct |  | Mira look t=William hold
+gaze | peek | She peeks at William. | correct |  | Mira glance t=William once
+gaze | squint | She squints at William. | correct |  | Mira look t=William hold; Mira express narrow hold
+gaze | watch | She watches William. | correct |  | Mira look t=William hold
+gaze | eye | She eyes William warily. | correct |  | Mira look t=William spd=0.8 hold; Mira express narrow i=0.7 once
+gaze | study | She studies William's face. | correct |  | Mira look t=William.face hold
+gaze | scan | She scans the room. | none |  | (nothing)
+gaze | observe | She observes William. | correct |  | Mira look t=William hold
+gaze | ogle | She ogles William. | none |  | (nothing)
+gaze | gape | She gapes at William. | correct |  | Mira look t=William hold; Mira express surprised hold
+gaze | look away | She looks away. | correct |  | Mira look_away hold
+gaze | look down | She looks down at the floor. | correct |  | Mira look t=floor hold
+gaze | look up | She looks up at William. | correct |  | Mira look t=William hold
+gaze | avert | She averts her eyes. | correct |  | Mira look_away hold
+gaze | roll eyes | She rolls her eyes. | correct |  | Mira express eyeroll once
+gaze | narrow eyes | She narrows her eyes at William. | correct |  | Mira express narrow t=William hold; Mira look t=William hold +
+gaze | widen eyes | Her eyes widen. | correct |  | Mira express wide once
+gaze | meet eyes | She meets William's eyes. | correct |  | Mira look t=William hold
+gaze | wink | She winks at William. | correct |  | Mira express wink t=William once; Mira look t=William hold +
+gaze | blink | She blinks. | partial | eyes widen instead of a blink | Mira express wide i=0.6 once
+gaze | close eyes | She closes her eyes. | correct |  | Mira express closed hold
+gaze | notice | She notices William. | none |  | (nothing)
+gaze | look over shoulder | She looks over her shoulder. | correct |  | Mira look t=dir:back once
+gaze | look up and down | She looks William up and down. | correct |  | Mira look t=William hold
+gaze | turn to face | She turns to face William. | correct |  | Mira turn t=William hold; Mira look t=William hold +
+face | smile | She smiles. | correct |  | Mira express smile once
+face | grin | She grins at William. | correct |  | Mira express grin t=William once; Mira look t=William hold +
+face | smirk | She smirks. | correct |  | Mira express smirk once
+face | frown | She frowns. | correct |  | Mira express frown once
+face | scowl | She scowls at William. | correct |  | Mira express angry t=William once; Mira look t=William hold +
+face | pout | She pouts. | correct |  | Mira express pout hold
+face | sneer | She sneers at William. | correct |  | Mira express disgust t=William once; Mira look t=William hold +
+face | grimace | She grimaces. | correct |  | Mira express pain once; Mira flinch once
+face | wince | She winces. | correct |  | Mira express pain once; Mira flinch once
+face | beam | She beams at William. | correct |  | Mira express smile t=William once; Mira look t=William hold +
+face | blush | She blushes. | correct |  | Mira express blush hold
+face | flush | Her cheeks flush. | correct |  | Mira express blush hold
+face | laugh | She laughs. | correct |  | Mira laugh once
+face | giggle | She giggles. | correct |  | Mira laugh i=0.75 once
+face | chuckle | She chuckles. | correct |  | Mira laugh i=0.55 once
+face | snicker | She snickers. | correct |  | Mira laugh i=0.55 once
+face | cry | She cries. | correct |  | Mira express sad hold
+face | sob | She sobs. | partial | sad face only, no sobbing | Mira express sad hold
+face | weep | She weeps. | correct |  | Mira express sad hold
+face | tear up | Her eyes fill with tears. | correct |  | Mira express sad hold
+face | gasp | She gasps. | correct |  | Mira express surprised once
+face | sigh | She sighs. | correct |  | Mira sigh once
+face | yawn | She yawns. | correct |  | Mira stretch i=0.7 once; Mira express closed once
+face | bite lip | She bites her lip. | partial | a pout instead of a lip bite | Mira express pout hold
+face | purse lips | She purses her lips. | correct |  | Mira express frown i=0.7 hold
+face | raise eyebrow | She raises an eyebrow. | correct |  | Mira express brow once
+face | furrow brow | She furrows her brow. | correct |  | Mira express frown hold
+face | clench jaw | She clenches her jaw. | correct |  | Mira express angry i=0.8 hold
+face | lick lips | She licks her lips. | partial | a smirk instead | Mira express smirk once
+face | jaw drop | Her jaw drops. | correct |  | Mira express surprised once
+gesture | nod | She nods. | correct |  | Mira nod t=You once; Mira look t=You hold +
+gesture | shake head | She shakes her head. | correct |  | Mira shake_head once
+gesture | shrug | She shrugs. | correct |  | Mira shrug t=You once; Mira look t=You hold +
+gesture | wave | She waves at William. | correct |  | Mira wave t=William once; Mira look t=William hold +
+gesture | point | She points at the door. | correct |  | Mira point t=door once
+gesture | beckon | She beckons William over. | correct |  | Mira beckon t=William once; Mira look t=William hold +
+gesture | bow | She bows to William. | correct |  | Mira bow t=William once; Mira look t=William hold +
+gesture | curtsy | She curtsies. | correct |  | Mira curtsy t=You once; Mira look t=You hold +
+gesture | salute | She salutes. | correct |  | Mira salute t=You once; Mira look t=You hold +
+gesture | clap | She claps. | correct |  | Mira clap once
+gesture | applaud | She applauds. | correct |  | Mira clap once
+gesture | cheer | She cheers. | correct |  | Mira cheer once
+gesture | facepalm | She facepalms. | correct |  | Mira facepalm once
+gesture | gesture | She gestures toward the table. | correct |  | Mira point t=table once; Mira look t=table hold +
+gesture | motion | She motions for William to sit. | partial | beckons him; William doesn't sit | Mira beckon t=William once; Mira look t=William hold +
+gesture | tilt head | She tilts her head. | correct |  | Mira tilt_head once
+gesture | cross arms | She crosses her arms. | correct |  | Mira arms crossed hold
+gesture | throw up hands | She throws up her hands. | correct |  | Mira arms raised i=0.8 once; Mira express eyeroll once; Mira sigh once
+gesture | snap fingers | She snaps her fingers. | none |  | (nothing)
+gesture | drum fingers | She drums her fingers on the table. | correct |  | Mira pat eff=finger t=table i=0.4 loop
+gesture | tap foot | She taps her foot. | correct |  | Mira tap_foot loop
+gesture | scratch head | She scratches her head. | correct |  | Mira scratch_head once
+gesture | rub chin | She rubs her chin. | correct |  | Mira think once
+gesture | stretch | She stretches. | correct |  | Mira stretch once
+gesture | flex | She flexes her arm. | correct |  | Mira flex once
+gesture | cover mouth | She covers her mouth. | correct |  | Mira place t=Mira.mouth once
+gesture | thumbs up | She gives William a thumbs up. | correct |  | Mira thumbs_up t=William once; Mira look t=William hold +
+gesture | fidget | She fidgets. | correct |  | Mira sway i=0.5 loop
+gesture | wring hands | She wrings her hands. | correct |  | Mira arms clasped loop
+gesture | clench fist | She clenches her fists. | correct |  | Mira arms fists hold
+gesture | hands on hips | She puts her hands on her hips. | correct |  | Mira arms hips hold
+gesture | blow kiss | She blows William a kiss. | correct |  | Mira blow_kiss t=William once; Mira look t=William hold +
+gesture | shush | She raises a finger to her lips. | correct |  | Mira place eff=finger t=Mira.mouth once
+gesture | offer hand | She holds out her hand to William. | correct |  | Mira offer_hand eff=hand t=William once; Mira look t=William hold +
+gesture | raise hand | She raises her hand. | correct |  | Mira raise_hand eff=hand once
+posture | sit | She sits down. | correct |  | Mira sit hold
+posture | stand | She stands up. | correct |  | Mira stand hold
+posture | kneel | She kneels. | correct |  | Mira kneel hold
+posture | crouch | She crouches. | correct |  | Mira crouch hold
+posture | squat | She squats. | correct |  | Mira crouch hold
+posture | lie | She lies down on the floor. | correct |  | Mira lie t=floor hold
+posture | lean | She leans against the wall. | correct |  | Mira lean t=wall rel=against hold
+posture | slump | She slumps in her seat. | correct |  | Mira sit t=bench hold
+posture | slouch | She slouches. | correct |  | Mira slump hold
+posture | sprawl | She sprawls on the bench. | correct |  | Mira lie t=bench hold
+posture | recline | She reclines on the bench. | correct |  | Mira lie t=bench hold
+posture | perch | She perches on the edge of the table. | correct |  | Mira sit t=table hold
+posture | lounge | She lounges on the bench. | correct |  | Mira sit t=bench hold
+posture | hunch | She hunches over the table. | partial | slumps, but not over the table | Mira slump hold
+posture | stoop | She stoops. | correct |  | Mira crouch hold
+posture | bend | She bends down. | correct |  | Mira lean t=dir:forward once
+posture | straighten | She straightens up. | correct |  | Mira stand hold
+posture | rise | She rises from the bench. | correct |  | Mira stand t=bench hold
+posture | get up | She gets up. | correct |  | Mira stand hold
+posture | sit up | She sits up. | correct |  | Mira sit hold
+posture | curl up | She curls up on the floor. | partial | sits on the floor | Mira sit t=floor hold
+posture | cower | She cowers. | correct |  | Mira cower hold
+posture | cringe | She cringes. | correct |  | Mira flinch once
+posture | flinch | She flinches. | correct |  | Mira flinch once
+posture | recoil | She recoils. | correct |  | Mira flinch once
+posture | tense | She tenses. | correct |  | Mira tense once
+posture | relax | She relaxes. | partial | neutral face only, body unchanged | Mira express neutral once
+posture | stiffen | She stiffens. | correct |  | Mira tense once
+posture | freeze | She freezes. | correct |  | Mira flinch i=0.35 once
+posture | tremble | She trembles. | correct |  | Mira tremble loop
+posture | shiver | She shivers. | correct |  | Mira shudder once
+posture | sway | She sways. | correct |  | Mira sway once
+posture | rock | She rocks back and forth. | partial | a hip roll, not the whole body rocking | Mira hip_roll loop
+posture | bounce | She bounces on her heels. | correct |  | Mira sway axis=up_down i=0.6 loop
+posture | kneel one | She drops to one knee. | correct |  | Mira kneel eff=knee.r hold
+locomotion | walk | She walks to the door. | correct |  | Mira move t=door rel=to hold
+locomotion | step | She steps toward William. | correct |  | Mira move t=William rel=to hold; Mira look t=William hold +
+locomotion | run | She runs to the door. | correct |  | Mira move t=door rel=to spd=2.2 hold
+locomotion | stride | She strides across the room. | correct |  | Mira move t=dir:forward spd=1.25 once
+locomotion | stroll | She strolls over to William. | correct |  | Mira move t=William rel=to spd=0.75 hold; Mira look t=William hold +
+locomotion | saunter | She saunters toward William. | correct |  | Mira move t=William rel=to spd=0.7 hold; Mira look t=William hold +
+locomotion | march | She marches to the door. | correct |  | Mira move t=door rel=to spd=1.15 hold
+locomotion | pace | She paces. | correct |  | Mira pace loop
+locomotion | wander | She wanders around the room. | correct |  | Mira pace spd=0.7 loop
+locomotion | creep | She creeps toward the door. | correct |  | Mira move t=door rel=to spd=0.45 hold
+locomotion | sneak | She sneaks up behind William. | none |  | (nothing)
+locomotion | tiptoe | She tiptoes to the door. | correct |  | Mira move t=door rel=to spd=0.5 hold
+locomotion | limp | She limps to the bench. | partial | walks slowly, but without a limp | Mira move t=bench rel=to spd=0.55 hold; Mira look t=bench hold +
+locomotion | stagger | She staggers backward. | correct |  | Mira retreat spd=0.7 once
+locomotion | stumble | She stumbles. | none |  | (nothing)
+locomotion | hurry | She hurries to William. | correct |  | Mira move t=William rel=to spd=1.6 hold; Mira look t=William hold +
+locomotion | rush | She rushes to William. | correct |  | Mira move t=William rel=to spd=2 hold; Mira look t=William hold +
+locomotion | dash | She dashes to the door. | correct |  | Mira move t=door rel=to spd=2.6 hold
+locomotion | sprint | She sprints to the door. | correct |  | Mira move t=door rel=to spd=2.8 hold
+locomotion | jog | She jogs over to William. | correct |  | Mira move t=William rel=to spd=1.7 hold; Mira look t=William hold +
+locomotion | approach | She approaches William. | correct |  | Mira move t=William rel=to hold; Mira look t=William hold +
+locomotion | retreat | She retreats. | correct |  | Mira retreat once
+locomotion | back away | She backs away from William. | correct |  | Mira move t=William rel=away hold
+locomotion | circle | She circles William. | correct |  | Mira circle t=William once; Mira look t=William hold +
+locomotion | follow | She follows William. | partial | only looks at him | Mira look t=William hold
+locomotion | lead | She leads William to the door. | partial | pulls him; neither of them goes to the door | Mira pull t=William once; Mira look t=William hold +
+locomotion | enter | She enters the room. | none |  | (nothing)
+locomotion | leave | She leaves the room. | correct |  | Mira retreat i=2 once
+locomotion | exit | She exits through the door. | none |  | (nothing)
+locomotion | cross | She crosses to the table. | correct |  | Mira move t=table rel=to hold; Mira look t=table hold +
+locomotion | climb | She climbs onto the table. | correct |  | Mira sit t=table hold
+locomotion | jump | She jumps. | partial | a flinch, not a jump | Mira flinch once
+locomotion | hop | She hops onto the crate. | partial | walks to the crate, doesn't get on it | Mira move t=crate rel=to hold; Mira look t=crate hold +
+locomotion | spin | She spins around. | correct |  | Mira turn t=dir:around once
+locomotion | turn | She turns away from William. | partial | turns around, not away from William | Mira turn t=dir:around once
+locomotion | dance | She dances. | correct |  | Mira sway i=1.4 loop
+locomotion | crawl | She crawls toward William. | correct |  | Mira crawl t=William hold
+locomotion | slide | She slides off the bench. | correct |  | Mira stand t=bench hold
+locomotion | edge | She edges closer to William. | correct |  | Mira move t=William rel=to spd=0.6 hold; Mira look t=William hold +
+locomotion | sidle | She sidles up to William. | correct |  | Mira move t=William rel=to spd=0.7 hold; Mira look t=William hold +
+locomotion | step behind | She steps behind William. | correct |  | Mira move t=William rel=behind hold
+locomotion | stand between | She stands between William and you. | correct |  | Mira move t=William rel=between hold
+locomotion | move next to | She moves next to William. | correct |  | Mira move t=William rel=next_to hold
+props | pick up | She picks up the mug. | correct |  | Mira hold t=mug hold
+props | put down | She puts the mug down. | correct |  | Mira release obj=mug once
+props | set on | She sets the mug on the table. | correct |  | Mira release t=table obj=mug once
+props | drink | She drinks from the mug. | correct |  | Mira drink t=mug once
+props | sip | She sips her ale. | correct |  | Mira drink t=mug once
+props | eat | She eats. | none |  | (nothing)
+props | give | She gives the mug to William. | correct |  | Mira give t=William obj=mug once; Mira look t=William hold +
+props | hand | She hands William the bottle. | correct |  | Mira give t=William obj=bottle once; Mira look t=William hold +
+props | offer | She offers William the mug. | correct |  | Mira give t=William obj=mug once; Mira look t=William hold +
+props | take | She takes the bottle from William. | correct |  | Mira hold t=bottle hold
+props | toss | She tosses the bottle to William. | correct |  | Mira give t=William obj=bottle once; Mira look t=William hold +
+props | throw | She throws the mug at the wall. | correct |  | Mira throw t=wall obj=mug once
+props | catch | She catches the bottle. | correct |  | Mira hold t=bottle hold; Mira look t=bottle hold +
+props | open | She opens the chest. | correct |  | Mira open t=chest once; Mira look t=chest hold +
+props | close | She closes the chest. | correct |  | Mira close t=chest once; Mira look t=chest hold +
+props | raise | She raises her mug. | none |  | (nothing)
+props | toast | She raises her mug in a toast. | correct |  | Mira drink once
+props | carry | She carries the box to the table. | correct |  | Mira hold t=box hold; Mira move t=table rel=to spd=0.85 hold; Mira look t=table hold +; Mira release t=table obj=box once
+props | drop | She drops the mug. | correct |  | Mira release t=mug once
+props | pour | She pours wine into the mug. | correct |  | Mira pour t=mug obj=bottle once; Mira look t=mug hold +
+props | shake | She shakes the bottle. | correct |  | Mira shake t=bottle once
+props | examine | She examines the skull. | correct |  | Mira look t=skull hold
+props | knock | She knocks on the door. | correct |  | Mira knock t=door once
+props | lean on table | She leans on the table. | correct |  | Mira lean t=table hold
+props | sit on crate | She sits on the crate. | correct |  | Mira sit t=crate hold
+props | push crate | She pushes the crate aside. | correct |  | Mira push t=crate axis=side once; Mira look t=crate hold +
+props | kick crate | She kicks the barrel. | correct |  | Mira kick t=barrel once; Mira look t=barrel hold +
+props | draw sword | She draws her sword. | correct |  | Mira arms hilt i=1.3 hold
+props | sheathe | She sheathes her sword. | correct |  | Mira arms hilt stop
+props | hand on hilt | She rests a hand on her hilt. | correct |  | Mira arms hilt side=r hold
+props | slam | She slams the mug on the table. | correct |  | Mira release t=table obj=mug i=1.6 once
+props | wipe table | She wipes the table. | none |  | (nothing)
