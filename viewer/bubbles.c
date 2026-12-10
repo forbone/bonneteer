@@ -61,16 +61,68 @@ void bubbles_set_voice(Bubbles *bs, int actor, uint32_t seed, float femininity)
     bs->hasVoice[actor] = true;
 }
 
-/* The words as they go in a bubble: one line of text, new lines and runs of spaces as one space,
- * cut at a word if it's too long. */
+/* What a character outside plain ASCII becomes in a bubble: the font only has ASCII, and models
+ * write curly quotes, dashes and ellipses. Accented Latin letters lose the accent; anything else
+ * (emoji, other scripts) is left out rather than shown as "?". */
+static const char *ascii_of(unsigned cp)
+{
+    static const char LATIN1[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+    static char one[2];
+    switch (cp) {
+    case 0x2018: case 0x2019: case 0x201A: case 0x201B: case 0x2032: case 0x02BC: case 0x00B4: return "'";
+    case 0x201C: case 0x201D: case 0x201E: case 0x201F: case 0x2033: case 0x00AB: case 0x00BB: return "\"";
+    case 0x2010: case 0x2011: case 0x2012: case 0x2013: case 0x2212: return "-";
+    case 0x2014: case 0x2015: return " - ";
+    case 0x2026: return "...";
+    case 0x2022: case 0x00B7: return "*";
+    case 0x00A0: case 0x2002: case 0x2003: case 0x2004: case 0x2005: case 0x2006: case 0x2007:
+    case 0x2008: case 0x2009: case 0x200A: case 0x202F: return " ";
+    case 0x00C6: return "AE";
+    case 0x00E6: return "ae";
+    case 0x00DF: return "ss";
+    case 0x0152: return "OE";
+    case 0x0153: return "oe";
+    default: break;
+    }
+    if (cp >= 0xC0 && cp <= 0xFF) {
+        one[0] = LATIN1[cp - 0xC0];
+        one[1] = 0;
+        return one;
+    }
+    return "";
+}
+
+/* The code point at text[*i] (UTF-8), moving *i past it; a broken sequence is one byte. */
+static unsigned next_cp(const char *text, int len, int *i)
+{
+    const unsigned char *t = (const unsigned char *)text;
+    unsigned c = t[(*i)++];
+    int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+    if (c < 0x80 || more == 0) return c < 0x80 ? c : 0xFFFDu;
+    unsigned cp = c & (0x3Fu >> more);
+    for (int k = 0; k < more; k++) {
+        if (*i >= len || (t[*i] & 0xC0) != 0x80) return 0xFFFDu;
+        cp = (cp << 6) | (t[(*i)++] & 0x3Fu);
+    }
+    return cp;
+}
+
+/* The words as they go in a bubble: one line of plain ASCII (ascii_of), new lines and runs of
+ * spaces as one space, cut at a word if it's too long. */
 static int clean_copy(char *dst, int size, const char *text, int len)
 {
     int n = 0;
-    for (int i = 0; i < len && n < size - 1; i++) {
-        char c = text[i];
-        if (c == '\n' || c == '\r' || c == '\t') c = ' ';
-        if (c == ' ' && (n == 0 || dst[n - 1] == ' ')) continue;
-        dst[n++] = c;
+    for (int i = 0; i < len && n < size - 1;) {
+        unsigned cp = next_cp(text, len, &i);
+        char ch[2] = { (char)cp, 0 };
+        const char *s = cp < 0x80 ? ch : ascii_of(cp);
+        for (; *s && n < size - 1; s++) {
+            char c = *s;
+            if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+            if (c == ' ' && (n == 0 || dst[n - 1] == ' ')) continue;
+            if (c < ' ' || c == 127) continue;
+            dst[n++] = c;
+        }
     }
     if (n >= size - 1) {   /* too long: back to the last space, and an ellipsis */
         int cut = n;
