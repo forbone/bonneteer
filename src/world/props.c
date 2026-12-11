@@ -59,6 +59,12 @@ static const PropInfo INFO[PROP_KIND_COUNT] = {
                       PROPF_SEAT | PROPF_SURFACE | PROPF_SOLID | PROPF_ROUND },
     [PROP_ANVIL]  = { "anvil", "anvils",                                                    { 0.32f, 0.40f, 0.16f }, 0.78f, 0.0f,
                       PROPF_SURFACE | PROPF_SOLID },
+    [PROP_TREE]   = { "tree",  "trees,oak,oak tree,big tree,tree trunk",           { 0.26f, 1.90f, 0.26f }, 3.80f, 0.0f,
+                      PROPF_LEAN | PROPF_SOLID | PROPF_ROUND },
+    [PROP_LOG]    = { "log",   "logs,fallen log,fallen tree,tree log",                      { 0.85f, 0.20f, 0.21f }, 0.40f, 0.40f,
+                      PROPF_SEAT | PROPF_SURFACE | PROPF_LIE | PROPF_SOLID },
+    [PROP_ROCK]   = { "rock",  "boulder,boulders,big rock,large rock,flat rock",             { 0.40f, 0.24f, 0.34f }, 0.48f, 0.46f,
+                      PROPF_SEAT | PROPF_SURFACE | PROPF_SOLID },
 };
 
 const PropInfo *prop_info(PropKind k)
@@ -600,6 +606,77 @@ static void build_anvil(MeshBuilder *mb)
     mb_tri(mb, (Vector3){ 0.24f, 0.78f, -0.1f }, (Vector3){ 0.42f, 0.75f, 0.0f }, (Vector3){ 0.24f, 0.68f, -0.1f }, iron, skin_one(0), skin_one(0), skin_one(0));
 }
 
+/* A broad leafy tree: a flared trunk, a few boughs and a crown of overlapping blobs. */
+static void build_tree(MeshBuilder *mb)
+{
+    const Color bark = { 104, 76, 54, 255 }, bark2 = { 86, 62, 44, 255 };
+    const Color leaf[] = { { 74, 128, 62, 255 }, { 92, 146, 70, 255 }, { 62, 112, 56, 255 }, { 104, 156, 78, 255 } };
+    const float y[] = { 0.0f, 0.12f, 0.35f, 1.2f, 2.1f, 2.6f };
+    const float r[] = { 0.36f, 0.28f, 0.24f, 0.21f, 0.18f, 0.12f };
+    const Color c[] = { bark2, bark, bark2, bark, bark2 };
+    lathe(mb, y, r, c, 6, 8, (Vector3){ 0 });
+    for (int i = 0; i < 4; i++) {   /* roots */
+        float a = i * PI * 0.5f + 0.4f;
+        rod(mb, (Vector3){ cosf(a) * 0.12f, 0.18f, sinf(a) * 0.12f }, (Vector3){ cosf(a) * 0.46f, 0.0f, sinf(a) * 0.46f }, 0.06f, bark2);
+    }
+    for (int i = 0; i < 3; i++) {   /* boughs */
+        float a = i * 2.1f + 0.5f;
+        rod(mb, (Vector3){ 0.0f, 1.9f + i * 0.2f, 0.0f }, (Vector3){ cosf(a) * 0.9f, 2.7f + i * 0.15f, sinf(a) * 0.9f }, 0.07f, bark);
+    }
+    static const struct { float x, y, z, r; } BLOBS[] = {
+        { 0.0f, 3.3f, 0.0f, 1.25f }, { 0.85f, 2.95f, 0.2f, 0.85f }, { -0.8f, 3.0f, -0.25f, 0.9f },
+        { 0.1f, 3.0f, 0.85f, 0.85f }, { -0.15f, 3.05f, -0.9f, 0.85f }, { 0.35f, 3.95f, -0.2f, 0.8f },
+    };
+    for (int i = 0; i < (int)(sizeof BLOBS / sizeof BLOBS[0]); i++)
+        mb_ellipsoid(mb, (Vector3){ BLOBS[i].x, BLOBS[i].y, BLOBS[i].z }, (Vector3){ BLOBS[i].r, BLOBS[i].r * 0.8f, BLOBS[i].r },
+                     8, 5, -1.2f, leaf[i % 4], skin_one(0));
+}
+
+/* A log lying along X: bark all round, pale cut ends with a ring, a stub of a branch. */
+static void build_log(MeshBuilder *mb)
+{
+    const PropInfo *in = &INFO[PROP_LOG];
+    const Color bark = { 100, 74, 52, 255 }, bark2 = { 84, 62, 44, 255 }, cut = { 196, 160, 112, 255 }, ring = { 150, 112, 72, 255 };
+    const Color moss = { 96, 132, 66, 255 };
+    enum { SEGS = 9, RINGS = 6 };
+    float hx = in->half.x, rad = in->half.y;
+    Vector3 pts[SEGS * RINGS];
+    Skin sk[SEGS * RINGS];
+    Color cols[SEGS * (RINGS - 1)];
+    for (int i = 0; i < RINGS; i++) {
+        float x = -hx + 2.0f * hx * (float)i / (float)(RINGS - 1);
+        float rr = rad * (1.0f - 0.06f * fabsf((float)i - 2.0f) / 3.0f);
+        for (int k = 0; k < SEGS; k++) {
+            float a = 2.0f * PI * (float)k / (float)SEGS;
+            pts[i * SEGS + k] = (Vector3){ x, rad + sinf(a) * rr, cosf(a) * rr };
+            sk[i * SEGS + k] = skin_one(0);
+            if (i < RINGS - 1) cols[i * SEGS + k] = (k == 2 && i > 0 && i < 4) ? moss : ((i + k) & 1) ? bark : bark2;
+        }
+    }
+    mb_grid(mb, pts, sk, SEGS, RINGS, true, cols, bark);
+    /* the cut ends, each facing out */
+    Vector3 endA[SEGS], endB[SEGS];
+    for (int k = 0; k < SEGS; k++) {
+        endA[k] = pts[(SEGS - k) % SEGS];
+        endB[k] = pts[(RINGS - 1) * SEGS + k];
+    }
+    mb_cap(mb, endA, sk, SEGS, cut);
+    mb_cap(mb, endB, sk, SEGS, cut);
+    for (int s = -1; s <= 1; s += 2)
+        aabb(mb, (Vector3){ s > 0 ? hx : -hx - 0.006f, rad - 0.05f, -0.05f }, (Vector3){ s > 0 ? hx + 0.006f : -hx, rad + 0.05f, 0.05f }, ring);
+    rod(mb, (Vector3){ 0.25f, rad + 0.1f, 0.05f }, (Vector3){ 0.42f, rad + 0.32f, 0.16f }, 0.04f, bark2);
+}
+
+/* A boulder with a flattish top, a smaller stone leaning on it and a patch of moss. */
+static void build_rock(MeshBuilder *mb)
+{
+    const Color stone = { 128, 126, 122, 255 }, stone2 = { 108, 106, 104, 255 }, moss = { 100, 136, 70, 255 };
+    mb_ellipsoid(mb, (Vector3){ 0.0f, 0.12f, 0.0f }, (Vector3){ 0.4f, 0.36f, 0.33f }, 7, 4, -0.35f, stone, skin_one(0));
+    ybox(mb, (Vector3){ 0.02f, 0.44f, 0.0f }, (Vector3){ 0.26f, 0.04f, 0.2f }, 0.3f, shade(stone, 1.08f));
+    mb_ellipsoid(mb, (Vector3){ 0.3f, 0.06f, 0.2f }, (Vector3){ 0.17f, 0.14f, 0.15f }, 6, 3, -0.3f, stone2, skin_one(0));
+    ybox(mb, (Vector3){ -0.12f, 0.485f, -0.06f }, (Vector3){ 0.13f, 0.008f, 0.1f }, -0.4f, moss);
+}
+
 Mesh prop_build_chest_base(void)
 {
     MeshBuilder mb;
@@ -690,6 +767,9 @@ Mesh prop_build_mesh(PropKind k)
     case PROP_STALL:  build_stall(&mb); break;
     case PROP_FOUNTAIN: build_fountain(&mb); break;
     case PROP_ANVIL:  build_anvil(&mb); break;
+    case PROP_TREE:   build_tree(&mb); break;
+    case PROP_LOG:    build_log(&mb); break;
+    case PROP_ROCK:   build_rock(&mb); break;
     case PROP_CHEST: {
         mb_free(&mb);
         /* closed: the base and the lid in one mesh */

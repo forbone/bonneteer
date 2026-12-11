@@ -7,6 +7,7 @@
  *     --setup "Ada player she; Brann he; Corin they body=mira"   who's in the room (viewer_setup)
  *     --looks "seed=7;race=elf|seed=12"  a description per person ('|' between them)
  *     --preview "seed=7;outfit=mage"    the character editor's preview of one description
+ *     --scene room|bedroom|outside      where it happens (viewer_scene)
  *     --play TEXT --as NAME             plays a line at the start (repeat for several, in order)
  *     --record SECONDS --fps N          saves every frame as frame_0001.png... in the current
  *                                       folder, at a fixed N per second, then quits (for GIFs)
@@ -93,7 +94,82 @@ static const RoomProp ROOM_PROPS[] = {
     { PROP_PILLAR, -3.05f, 0.0f, -1.0f, 0.0f },
     { PROP_SKULL, -0.35f, 0.0f, 1.75f, 30.0f },
 };
-#define ROOM_PROP_COUNT ((int)(sizeof ROOM_PROPS / sizeof ROOM_PROPS[0]))
+
+/* a bedroom: the bed's head against the back wall, a chest at its foot, a wardrobe on the left
+ * wall, a little table by the window with a candle on it */
+static const RoomProp BEDROOM_PROPS[] = {
+    { PROP_BED, -1.6f, 0.0f, -1.52f, 0.0f },
+    { PROP_CHEST, -1.6f, 0.0f, 0.02f, 0.0f },
+    { PROP_RUG, 0.35f, 0.0f, -0.45f, 0.0f },
+    { PROP_SHELF, -3.4f, 0.0f, 1.9f, 90.0f },
+    { PROP_TABLE, 3.1f, 0.0f, -1.0f, -90.0f },
+    { PROP_STOOL, 2.45f, 0.0f, -0.95f, 0.0f },
+    { PROP_CANDLE, 3.2f, 0.78f, -1.3f, 0.0f },
+    { PROP_BOOK, 3.05f, 0.78f, -0.7f, 20.0f },
+    { PROP_BOTTLE, 3.3f, 0.78f, -0.85f, 0.0f },
+    { PROP_MUG, 3.0f, 0.78f, -1.05f, 0.0f },
+    { PROP_SACK, -3.1f, 0.0f, 3.2f, 0.0f },
+};
+
+/* outside: a meadow by a lake (the lake and the trees round it are scenery: see the ground) */
+static const RoomProp OUTSIDE_PROPS[] = {
+    { PROP_TREE, -2.3f, 0.0f, -1.8f, 0.0f },
+    { PROP_LOG, -0.55f, 0.0f, -2.75f, 8.0f },
+    { PROP_ROCK, -3.1f, 0.0f, 0.9f, 25.0f },
+    { PROP_ROCK, 3.7f, 0.0f, 1.3f, -40.0f },
+    { PROP_MUG, -0.9f, 0.4f, -2.7f, 0.0f },
+    { PROP_BOTTLE, -0.05f, 0.0f, -2.3f, 0.0f },
+};
+
+/* ------------------------------------------------------------------ the scenes */
+
+typedef enum SceneId { SCENE_ROOM, SCENE_BEDROOM, SCENE_OUTSIDE, SCENE_COUNT } SceneId;
+
+typedef struct Scene {
+    const char *name;
+    const RoomProp *props;
+    int propCount;
+    bool walls;                 /* the back wall (with the door) and the left one; else open ground */
+    Vector3 playerSpot, playerLook;
+    Vector3 spots[MAX_PEOPLE];  /* where the others start */
+    Color sky;                  /* the background, and what the fog fades to */
+    float fogStart, fogRange;
+} Scene;
+
+#define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
+
+static const Scene SCENES[SCENE_COUNT] = {
+    [SCENE_ROOM] = { "room", ROOM_PROPS, COUNT(ROOM_PROPS), true, { 1.9f, 0, 1.9f }, { -0.1f, 0, -0.2f },
+                     { { 0.45f, 0, -0.2f }, { -0.85f, 0, 0.1f }, { -0.3f, 0, 0.95f }, { 1.2f, 0, 0.55f }, { -1.5f, 0, -0.6f }, { 0.9f, 0, -0.9f } },
+                     { 18, 17, 24, 255 }, 6.0f, 10.0f },
+    [SCENE_BEDROOM] = { "bedroom", BEDROOM_PROPS, COUNT(BEDROOM_PROPS), true, { 1.9f, 0, 1.9f }, { -0.1f, 0, -0.2f },
+                        { { 0.45f, 0, -0.2f }, { -0.7f, 0, 0.55f }, { -0.2f, 0, 1.1f }, { 1.2f, 0, 0.55f }, { -0.55f, 0, -1.1f }, { 0.9f, 0, -1.0f } },
+                        { 24, 20, 22, 255 }, 6.0f, 10.0f },
+    [SCENE_OUTSIDE] = { "outside", OUTSIDE_PROPS, COUNT(OUTSIDE_PROPS), false, { 1.9f, 0, 1.9f }, { -0.1f, 0, -0.2f },
+                        { { 0.3f, 0, 0.0f }, { -0.9f, 0, 0.3f }, { -0.3f, 0, 1.1f }, { 1.2f, 0, 0.7f }, { -1.4f, 0, -0.6f }, { 0.4f, 0, -0.9f } },
+                        { 158, 200, 228, 255 }, 10.0f, 26.0f },
+};
+
+/* the lake, outside: round-ish about LAKE_X, LAKE_Z, its shore lake_radius() from the middle */
+#define LAKE_X 2.5f
+#define LAKE_Z (-2.75f)
+/* where people can walk outside */
+#define FIELD_X0 (-5.5f)
+#define FIELD_X1 5.5f
+#define FIELD_Z0 (-5.0f)
+#define FIELD_Z1 4.5f
+
+static float lake_radius(float angle)
+{
+    return 1.9f + 0.25f * sinf(2.0f * angle + 0.7f) + 0.15f * sinf(3.0f * angle + 1.9f);
+}
+
+/* how far inside the lake's shore (x, z) is (negative: out on the grass) */
+static float lake_depth(float x, float z)
+{
+    float dx = x - LAKE_X, dz = z - LAKE_Z;
+    return lake_radius(atan2f(dz, dx)) - sqrtf(dx * dx + dz * dz);
+}
 
 #ifndef __EMSCRIPTEN__   /* the native window's example lines (the web page has its own) */
 typedef struct Example { const char *speaker, *text; } Example;
@@ -129,7 +205,10 @@ typedef struct Viewer {
     EmoteContext ctx;         /* what the messages so far said: who "she" is, what's carried */
     EmoteScript script;
     PropMeshes meshes;
-    Mesh floorMesh, wallMesh, shadowMesh;
+    Mesh floorMesh, wallMesh, shadowMesh;   /* the floor (or ground) and the walls (or scenery) */
+    bool sceneBuilt;          /* floorMesh and wallMesh are V.scene's */
+    int scene;                /* SceneId */
+    char *spec, *looks;       /* who's in the room, as last set up (a new scene sets them up again) */
     Shader lit, composite;
     Material litMat, plainMat;
     RenderTargetMRT target;
@@ -189,6 +268,13 @@ static bool room_blocked(void *user, Vector3 p, float r)
     return p.z - r < WALL_BACK || p.x - r < WALL_LEFT || p.x + r > ROOM_RIGHT || p.z + r > ROOM_FRONT;
 }
 
+/* outside: the edge of the meadow and the lake */
+static bool field_blocked(void *user, Vector3 p, float r)
+{
+    (void)user;
+    return p.z - r < FIELD_Z0 || p.x - r < FIELD_X0 || p.x + r > FIELD_X1 || p.z + r > FIELD_Z1 || lake_depth(p.x, p.z) > -r - 0.1f;
+}
+
 static bool room_door(void *user, Vector3 from, Vector3 *pt, Vector3 *n)
 {
     (void)user;
@@ -201,6 +287,8 @@ static void box(MeshBuilder *mb, Vector3 c, Vector3 h, Color col)
 {
     mb_box(mb, c, h, (Vector3){ 1, 0, 0 }, (Vector3){ 0, 1, 0 }, (Vector3){ 0, 0, 1 }, col, skin_one(0));
 }
+
+static void build_door(MeshBuilder *mb);
 
 static Mesh build_walls(void)
 {
@@ -236,22 +324,414 @@ static Mesh build_walls(void)
                 (Vector3){ T * 0.5f, (y1 - y0) * 0.5f - 0.005f, (z1 - z0) * 0.5f - 0.005f }, (Color){ v, (unsigned char)(v - 4), (unsigned char)(v + 10), 255 });
         }
     }
-    /* the door: planks, a frame and a ring */
-    const Color wood = { 112, 74, 46, 255 }, dark = { 70, 46, 30, 255 }, iron = { 50, 48, 56, 255 };
-    for (int k = 0; k < 4; k++) {
-        float w = (DOOR_X1 - DOOR_X0) / 4.0f;
-        box(&mb, (Vector3){ DOOR_X0 + w * (k + 0.5f), 1.0f, WALL_BACK - 0.06f }, (Vector3){ w * 0.5f - 0.008f, 1.0f, 0.04f },
-            k % 2 ? wood : (Color){ 104, 68, 42, 255 });
-    }
-    box(&mb, (Vector3){ DOOR_X0 - 0.05f, 1.05f, WALL_BACK }, (Vector3){ 0.06f, 1.05f, 0.06f }, dark);
-    box(&mb, (Vector3){ DOOR_X1 + 0.05f, 1.05f, WALL_BACK }, (Vector3){ 0.06f, 1.05f, 0.06f }, dark);
-    box(&mb, (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, 2.06f, WALL_BACK }, (Vector3){ (DOOR_X1 - DOOR_X0) * 0.5f + 0.11f, 0.06f, 0.06f }, dark);
-    for (int k = 0; k < 2; k++)
-        box(&mb, (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, 0.45f + k * 1.1f, WALL_BACK - 0.005f }, (Vector3){ 0.5f, 0.035f, 0.025f }, iron);
-    box(&mb, (Vector3){ DOOR_X1 - 0.2f, 1.0f, WALL_BACK + 0.01f }, (Vector3){ 0.035f, 0.035f, 0.02f }, iron);
+    build_door(&mb);
     Mesh m = mb_to_mesh(&mb, false);
     mb_free(&mb);
     return m;
+}
+
+/* the door in the back wall: planks, a frame and a ring */
+static void build_door(MeshBuilder *mb)
+{
+    const Color wood = { 112, 74, 46, 255 }, dark = { 70, 46, 30, 255 }, iron = { 50, 48, 56, 255 };
+    for (int k = 0; k < 4; k++) {
+        float w = (DOOR_X1 - DOOR_X0) / 4.0f;
+        box(mb, (Vector3){ DOOR_X0 + w * (k + 0.5f), 1.0f, WALL_BACK - 0.06f }, (Vector3){ w * 0.5f - 0.008f, 1.0f, 0.04f },
+            k % 2 ? wood : (Color){ 104, 68, 42, 255 });
+    }
+    box(mb, (Vector3){ DOOR_X0 - 0.05f, 1.05f, WALL_BACK }, (Vector3){ 0.06f, 1.05f, 0.06f }, dark);
+    box(mb, (Vector3){ DOOR_X1 + 0.05f, 1.05f, WALL_BACK }, (Vector3){ 0.06f, 1.05f, 0.06f }, dark);
+    box(mb, (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, 2.06f, WALL_BACK }, (Vector3){ (DOOR_X1 - DOOR_X0) * 0.5f + 0.11f, 0.06f, 0.06f }, dark);
+    for (int k = 0; k < 2; k++)
+        box(mb, (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, 0.45f + k * 1.1f, WALL_BACK - 0.005f }, (Vector3){ 0.5f, 0.035f, 0.025f }, iron);
+    box(mb, (Vector3){ DOOR_X1 - 0.2f, 1.0f, WALL_BACK + 0.01f }, (Vector3){ 0.035f, 0.035f, 0.02f }, iron);
+}
+
+/* ------------------------------------------------------------------ the bedroom */
+
+/* a box from lo to hi */
+static void abox(MeshBuilder *mb, Vector3 lo, Vector3 hi, Color col)
+{
+    if (hi.x <= lo.x || hi.y <= lo.y || hi.z <= lo.z) return;
+    box(mb, (Vector3){ (lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f },
+        (Vector3){ (hi.x - lo.x) * 0.5f, (hi.y - lo.y) * 0.5f, (hi.z - lo.z) * 0.5f }, col);
+}
+
+static Color tint(Color c, float k)
+{
+    return (Color){ (unsigned char)Clamp(c.r * k, 0, 255), (unsigned char)Clamp(c.g * k, 0, 255), (unsigned char)Clamp(c.b * k, 0, 255), c.a };
+}
+
+/* a little hash for colour variation that's the same every time */
+static float jitter(int a, int b)
+{
+    unsigned h = (unsigned)a * 73856093u ^ (unsigned)b * 19349663u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return (float)((h >> 8) & 0xffff) / 65535.0f;
+}
+
+/* wooden floorboards, running left to right, over the same square as the stone floor */
+static Mesh build_plank_floor(void)
+{
+    MeshBuilder mb;
+    mb_init(&mb);
+    const float half = 4.2f, w = 0.24f;
+    const Color base = { 128, 88, 56, 255 }, gap = { 52, 36, 26, 255 };
+    abox(&mb, (Vector3){ -half, -0.08f, -half }, (Vector3){ half, -0.03f, half }, gap);
+    int row = 0;
+    for (float z = -half; z < half - 0.01f; z += w, row++) {
+        float x = -half - jitter(row, 1) * 1.6f;
+        for (int k = 0; x < half; k++) {
+            float len = 1.3f + jitter(row, k + 7) * 1.2f;
+            float x0 = fmaxf(x, -half), x1 = fminf(x + len, half);
+            Color c = tint(base, 0.82f + jitter(row, k) * 0.3f);
+            abox(&mb, (Vector3){ x0 + 0.006f, -0.04f, z + 0.008f }, (Vector3){ x1 - 0.006f, -0.002f * jitter(k, row), z + w - 0.008f }, c);
+            x += len;
+        }
+    }
+    Mesh m = mb_to_mesh(&mb, false);
+    mb_free(&mb);
+    return m;
+}
+
+/* the window in the left wall */
+#define WIN_Z0 (-1.05f)
+#define WIN_Z1 (-0.05f)
+#define WIN_Y0 1.0f
+#define WIN_Y1 2.0f
+
+/* A strip of the back wall from x0 to x1, y0 to y1, its face `out` in front of the wall line,
+ * leaving the doorway open. */
+static void back_strip(MeshBuilder *mb, float x0, float x1, float y0, float y1, float out, float depth, Color c)
+{
+    if (y0 < 2.12f && x1 > DOOR_X0 - 0.11f && x0 < DOOR_X1 + 0.11f) {
+        back_strip(mb, x0, DOOR_X0 - 0.11f, y0, y1, out, depth, c);
+        back_strip(mb, DOOR_X1 + 0.11f, x1, y0, y1, out, depth, c);
+        if (y1 > 2.12f) back_strip(mb, fmaxf(x0, DOOR_X0 - 0.11f), fminf(x1, DOOR_X1 + 0.11f), 2.12f, y1, out, depth, c);
+        return;
+    }
+    abox(mb, (Vector3){ x0, y0, WALL_BACK + out - depth }, (Vector3){ x1, y1, WALL_BACK + out }, c);
+}
+
+/* The same along the left wall, from z0 to z1, leaving the window open. */
+static void left_strip(MeshBuilder *mb, float z0, float z1, float y0, float y1, float out, float depth, Color c)
+{
+    if (y0 < WIN_Y1 && y1 > WIN_Y0 && z1 > WIN_Z0 && z0 < WIN_Z1) {
+        left_strip(mb, z0, WIN_Z0, y0, y1, out, depth, c);
+        left_strip(mb, WIN_Z1, z1, y0, y1, out, depth, c);
+        left_strip(mb, fmaxf(z0, WIN_Z0), fminf(z1, WIN_Z1), y0, WIN_Y0, out, depth, c);
+        left_strip(mb, fmaxf(z0, WIN_Z0), fminf(z1, WIN_Z1), WIN_Y1, y1, out, depth, c);
+        return;
+    }
+    abox(mb, (Vector3){ WALL_LEFT + out - depth, y0, z0 }, (Vector3){ WALL_LEFT + out, y1, z1 }, c);
+}
+
+/* Plaster over wooden panelling, with timber posts and a beam: a bedroom's walls, a window in the
+ * left one (daylight in it), a picture over the bed, and the same door as the stone room. */
+static Mesh build_bedroom_walls(void)
+{
+    MeshBuilder mb;
+    mb_init(&mb);
+    const float H = 2.7f, T = 0.22f;
+    const Color plaster = { 222, 206, 176, 255 }, panel = { 128, 86, 54, 255 }, rail = { 96, 64, 42, 255 }, timber = { 86, 58, 40, 255 };
+    /* the walls themselves: panelling to 0.9 m, a rail, plaster above */
+    for (int k = 0; k < 14; k++) {
+        float x0 = WALL_LEFT - T + k * 0.6f, x1 = fminf(x0 + 0.6f, ROOM_RIGHT + 0.1f);
+        back_strip(&mb, x0 + 0.01f, x1 - 0.01f, 0.0f, 0.9f, 0.0f, T, tint(panel, 0.9f + jitter(k, 3) * 0.2f));
+    }
+    for (int k = 0; k < 12; k++) {
+        float z0 = WALL_BACK + k * 0.6f, z1 = fminf(z0 + 0.6f, ROOM_FRONT);
+        if (z0 >= ROOM_FRONT) break;
+        left_strip(&mb, z0 + 0.01f, z1 - 0.01f, 0.0f, 0.9f, 0.0f, T, tint(panel, 0.9f + jitter(k, 5) * 0.2f));
+    }
+    back_strip(&mb, WALL_LEFT - T, ROOM_RIGHT + 0.1f, 0.0f, 0.9f, -0.01f, T, rail);   /* behind the panels' gaps */
+    left_strip(&mb, WALL_BACK, ROOM_FRONT, 0.0f, 0.9f, -0.01f, T, rail);
+    back_strip(&mb, WALL_LEFT - T, ROOM_RIGHT + 0.1f, 0.9f, 0.97f, 0.03f, T + 0.03f, rail);
+    left_strip(&mb, WALL_BACK, ROOM_FRONT, 0.9f, 0.97f, 0.03f, T + 0.03f, rail);
+    back_strip(&mb, WALL_LEFT - T, ROOM_RIGHT + 0.1f, 0.97f, H, 0.0f, T, plaster);
+    left_strip(&mb, WALL_BACK, ROOM_FRONT, 0.97f, H, 0.0f, T, plaster);
+    /* posts and a beam along the top */
+    const float posts[] = { -2.6f, -0.9f, 0.6f, 2.9f };
+    for (int i = 0; i < 4; i++) back_strip(&mb, posts[i] - 0.07f, posts[i] + 0.07f, 0.97f, H, 0.025f, 0.05f, timber);
+    const float lposts[] = { -1.45f, 0.45f, 2.2f, 3.8f };
+    for (int i = 0; i < 4; i++) left_strip(&mb, lposts[i] - 0.07f, lposts[i] + 0.07f, 0.97f, H, 0.025f, 0.05f, timber);
+    back_strip(&mb, WALL_LEFT - T, ROOM_RIGHT + 0.1f, H - 0.16f, H, 0.03f, 0.06f, timber);
+    left_strip(&mb, WALL_BACK, ROOM_FRONT, H - 0.16f, H, 0.03f, 0.06f, timber);
+    build_door(&mb);
+
+    /* the window: daylight through four panes, a frame, a sill and curtains */
+    const Color sky = { 176, 214, 236, 225 }, frame = { 230, 224, 210, 255 }, curtain = { 132, 46, 52, 255 };
+    abox(&mb, (Vector3){ WALL_LEFT - T, WIN_Y0, WIN_Z0 }, (Vector3){ WALL_LEFT - T + 0.04f, WIN_Y1, WIN_Z1 }, sky);
+    float zm = (WIN_Z0 + WIN_Z1) * 0.5f, ym = (WIN_Y0 + WIN_Y1) * 0.5f;
+    abox(&mb, (Vector3){ WALL_LEFT - T, WIN_Y0, zm - 0.03f }, (Vector3){ WALL_LEFT - 0.08f, WIN_Y1, zm + 0.03f }, frame);
+    abox(&mb, (Vector3){ WALL_LEFT - T, ym - 0.03f, WIN_Z0 }, (Vector3){ WALL_LEFT - 0.08f, ym + 0.03f, WIN_Z1 }, frame);
+    abox(&mb, (Vector3){ WALL_LEFT - T, WIN_Y0 - 0.07f, WIN_Z0 - 0.08f }, (Vector3){ WALL_LEFT + 0.08f, WIN_Y0, WIN_Z1 + 0.08f }, frame);
+    abox(&mb, (Vector3){ WALL_LEFT - 0.02f, WIN_Y1, WIN_Z0 - 0.08f }, (Vector3){ WALL_LEFT + 0.03f, WIN_Y1 + 0.07f, WIN_Z1 + 0.08f }, frame);
+    abox(&mb, (Vector3){ WALL_LEFT + 0.04f, WIN_Y1 + 0.12f, WIN_Z0 - 0.45f }, (Vector3){ WALL_LEFT + 0.07f, WIN_Y1 + 0.15f, WIN_Z1 + 0.45f }, timber);
+    for (int sd = 0; sd < 2; sd++) {
+        float z0 = sd ? WIN_Z1 - 0.05f : WIN_Z0 - 0.38f, z1 = z0 + 0.43f;
+        for (int f = 0; f < 3; f++)   /* folds */
+            abox(&mb, (Vector3){ WALL_LEFT + 0.05f + (f & 1) * 0.03f, 0.75f, z0 + f * (z1 - z0) / 3.0f },
+                 (Vector3){ WALL_LEFT + 0.1f + (f & 1) * 0.03f, WIN_Y1 + 0.12f, z0 + (f + 1) * (z1 - z0) / 3.0f }, tint(curtain, f & 1 ? 1.12f : 0.92f));
+    }
+    /* a little picture over the bed: hills under a sky, in a gilt frame */
+    const float px0 = -1.95f, px1 = -1.25f, py0 = 1.35f, py1 = 1.85f, pz = WALL_BACK;
+    abox(&mb, (Vector3){ px0, py0, pz }, (Vector3){ px1, py1, pz + 0.03f }, (Color){ 176, 138, 64, 255 });
+    abox(&mb, (Vector3){ px0 + 0.05f, py0 + 0.22f, pz + 0.03f }, (Vector3){ px1 - 0.05f, py1 - 0.05f, pz + 0.035f }, (Color){ 140, 180, 214, 255 });
+    abox(&mb, (Vector3){ px0 + 0.05f, py0 + 0.05f, pz + 0.03f }, (Vector3){ px1 - 0.05f, py0 + 0.22f, pz + 0.035f }, (Color){ 92, 132, 70, 255 });
+    abox(&mb, (Vector3){ px0 + 0.3f, py0 + 0.2f, pz + 0.03f }, (Vector3){ px1 - 0.12f, py0 + 0.3f, pz + 0.037f }, (Color){ 78, 112, 62, 255 });
+    Mesh m = mb_to_mesh(&mb, false);
+    mb_free(&mb);
+    return m;
+}
+
+/* ------------------------------------------------------------------ outside */
+
+/* the ground's height: flat where people walk, dipping under the lake, rising into hills far off
+ * behind it and to the sides */
+static float ground_height(float x, float z)
+{
+    float d = lake_depth(x, z);
+    if (d > 0.0f) return -0.35f * fminf(d / 0.45f, 1.0f);
+    float t = fmaxf(fmaxf(-z - 8.0f, fabsf(x) - 9.0f), 0.0f);
+    if (t <= 0.0f) return 0.0f;
+    t = fminf(t, 40.0f);
+    return t * t / (t + 6.0f) * 0.55f * (0.8f + 0.35f * sinf(x * 0.21f + 1.0f) * cosf(z * 0.17f));
+}
+
+/* grid lines: every 0.5 m near the middle, wider and wider further out */
+static int ground_lines(float *out, int max)
+{
+    int n = 0;
+    float v = -70.0f, step;
+    while (v < 70.01f && n < max) {
+        out[n++] = v;
+        float a = fabsf(v);
+        step = a < 12.0f ? 0.5f : a < 24.0f ? 2.0f : 5.0f;
+        if (v < -12.0f && v + step > -12.0f) step = -12.0f - v;
+        if (v < -24.0f && v + step > -24.0f) step = -24.0f - v;
+        v += step;
+    }
+    return n;
+}
+
+/* The meadow: grass in patches, sand round the lake and its bed under the water, which is a sheet
+ * at WATER_Y. */
+#define WATER_Y (-0.07f)
+
+static Mesh build_ground(void)
+{
+    MeshBuilder mb;
+    mb_init(&mb);
+    Skin s = skin_one(0);
+    static float L[200];
+    int n = ground_lines(L, 200);
+    const Color grass[] = { { 104, 150, 72, 255 }, { 96, 142, 66, 255 }, { 114, 160, 78, 255 }, { 88, 134, 64, 255 } };
+    const Color sand = { 196, 180, 132, 255 }, mud = { 96, 104, 84, 255 };
+    for (int i = 0; i + 1 < n; i++)
+        for (int j = 0; j + 1 < n; j++) {
+            float x0 = L[i], x1 = L[i + 1], z0 = L[j], z1 = L[j + 1];
+            float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
+            float d = lake_depth(cx, cz);
+            Color c = grass[(int)(jitter((int)floorf(cx * 0.7f), (int)floorf(cz * 0.7f)) * 3.99f)];
+            c = tint(c, 0.94f + jitter(i, j) * 0.12f);
+            if (d > 0.15f) c = mud;
+            else if (d > -0.4f) c = tint(sand, 0.95f + jitter(i, j) * 0.1f);
+            Vector3 a = { x0, ground_height(x0, z0), z0 }, b = { x0, ground_height(x0, z1), z1 };
+            Vector3 cc = { x1, ground_height(x1, z1), z1 }, e = { x1, ground_height(x1, z0), z0 };
+            mb_quad(&mb, a, b, cc, e, c, s);
+        }
+    /* the water, reaching a little under the shore, and a few lighter ripples on it */
+    const Color water = { 64, 128, 168, 255 }, ripple = { 112, 168, 200, 255 };
+    enum { RIM = 48 };
+    Vector3 ctr = { LAKE_X, WATER_Y, LAKE_Z };
+    for (int k = 0; k < RIM; k++) {
+        float a0 = 2.0f * PI * k / RIM, a1 = 2.0f * PI * (k + 1) / RIM;
+        float r0 = lake_radius(a0) + 0.25f, r1 = lake_radius(a1) + 0.25f;
+        Vector3 p0 = { LAKE_X + cosf(a0) * r0, WATER_Y, LAKE_Z + sinf(a0) * r0 };
+        Vector3 p1 = { LAKE_X + cosf(a1) * r1, WATER_Y, LAKE_Z + sinf(a1) * r1 };
+        mb_tri(&mb, ctr, p1, p0, water, s, s, s);
+    }
+    for (int k = 0; k < 7; k++) {
+        float a = k * 0.9f + 0.3f, r = 0.4f + jitter(k, 11) * 1.0f;
+        float x = LAKE_X + cosf(a) * r, z = LAKE_Z + sinf(a) * r, l = 0.25f + jitter(k, 12) * 0.3f;
+        mb_quad(&mb, (Vector3){ x - l, WATER_Y + 0.004f, z - 0.02f }, (Vector3){ x - l, WATER_Y + 0.004f, z + 0.02f },
+                (Vector3){ x + l, WATER_Y + 0.004f, z + 0.02f }, (Vector3){ x + l, WATER_Y + 0.004f, z - 0.02f }, ripple, s);
+    }
+    Mesh m = mb_to_mesh(&mb, false);
+    mb_free(&mb);
+    return m;
+}
+
+/* every triangle of a built mesh, moved by xf, into mb */
+static void append_mesh(MeshBuilder *mb, Mesh m, Matrix xf)
+{
+    Skin s = skin_one(0);
+    for (int i = 0; i + 2 < m.vertexCount; i += 3) {
+        Vector3 p[3];
+        for (int j = 0; j < 3; j++)
+            p[j] = Vector3Transform((Vector3){ m.vertices[(i + j) * 3], m.vertices[(i + j) * 3 + 1], m.vertices[(i + j) * 3 + 2] }, xf);
+        Color c = { m.colors[i * 4], m.colors[i * 4 + 1], m.colors[i * 4 + 2], m.colors[i * 4 + 3] };
+        mb_tri(mb, p[0], p[1], p[2], c, s, s, s);
+    }
+}
+
+/* a cone standing on `at` */
+static void cone(MeshBuilder *mb, Vector3 at, float r, float h, int segs, Color c)
+{
+    Skin s = skin_one(0);
+    Vector3 apex = { at.x, at.y + h, at.z };
+    for (int k = 0; k < segs; k++) {
+        float a0 = 2.0f * PI * k / segs, a1 = 2.0f * PI * (k + 1) / segs;
+        Vector3 p0 = { at.x + cosf(a0) * r, at.y, at.z + sinf(a0) * r }, p1 = { at.x + cosf(a1) * r, at.y, at.z + sinf(a1) * r };
+        mb_tri(mb, apex, p1, p0, (k & 1) ? c : tint(c, 0.9f), s, s, s);
+        mb_tri(mb, at, p0, p1, tint(c, 0.7f), s, s, s);
+    }
+}
+
+static void pine(MeshBuilder *mb, Vector3 at, float k)
+{
+    const Color trunk = { 96, 70, 50, 255 }, needles = { 52, 104, 70, 255 };
+    abox(mb, (Vector3){ at.x - 0.12f * k, at.y - 0.3f, at.z - 0.12f * k }, (Vector3){ at.x + 0.12f * k, at.y + 1.0f * k, at.z + 0.12f * k }, trunk);
+    for (int i = 0; i < 4; i++)
+        cone(mb, (Vector3){ at.x, at.y + (0.7f + i * 0.85f) * k, at.z }, (1.35f - i * 0.27f) * k, (1.5f - i * 0.15f) * k, 7, tint(needles, 0.92f + 0.06f * i));
+}
+
+static void bush(MeshBuilder *mb, Vector3 at, float k, int seed)
+{
+    const Color leaf[] = { { 78, 126, 60, 255 }, { 92, 140, 68, 255 }, { 70, 116, 58, 255 } };
+    for (int i = 0; i < 3; i++) {
+        float a = seed + i * 2.1f, d = i ? 0.35f * k : 0.0f;
+        mb_ellipsoid(mb, (Vector3){ at.x + cosf(a) * d, at.y + 0.3f * k, at.z + sinf(a) * d }, (Vector3){ 0.5f * k, 0.42f * k, 0.5f * k },
+                     7, 4, -0.5f, leaf[(seed + i) % 3], skin_one(0));
+    }
+    if (seed % 2) {   /* berries */
+        for (int i = 0; i < 5; i++) {
+            float a = seed * 1.3f + i * 1.25f;
+            abox(mb, (Vector3){ at.x + cosf(a) * 0.45f * k - 0.03f, at.y + (0.35f + 0.1f * (i & 1)) * k, at.z + sinf(a) * 0.45f * k - 0.03f },
+                 (Vector3){ at.x + cosf(a) * 0.45f * k + 0.03f, at.y + (0.35f + 0.1f * (i & 1)) * k + 0.06f, at.z + sinf(a) * 0.45f * k + 0.03f },
+                 (Color){ 196, 52, 64, 255 });
+        }
+    }
+}
+
+/* Everything round the meadow that nobody uses: trees all round (leafy ones and pines), bushes at
+ * the edge, grass and flowers, reeds and lily pads on the lake, and clouds. */
+static Mesh build_outside_scenery(void)
+{
+    MeshBuilder mb;
+    mb_init(&mb);
+    Skin s = skin_one(0);
+    Mesh tree = prop_build_mesh(PROP_TREE);
+    static const struct { float x, z, k; } TREES[] = {
+        { -6.2f, -4.6f, 1.1f }, { -3.9f, -6.6f, 1.25f }, { -0.6f, -7.2f, 1.0f }, { 3.2f, -7.6f, 1.3f }, { 6.6f, -5.8f, 1.1f },
+        { -7.6f, -1.4f, 1.2f }, { 7.8f, -2.0f, 1.0f }, { -7.0f, 2.8f, 0.95f }, { 7.4f, 3.0f, 1.15f }, { -9.8f, -6.5f, 1.4f },
+        { 10.2f, -7.4f, 1.3f }, { 0.8f, -10.5f, 1.5f }, { -5.4f, -10.6f, 1.3f }, { 6.0f, -11.0f, 1.45f }, { -11.5f, 1.0f, 1.3f },
+        { 11.8f, 0.0f, 1.35f }, { -13.0f, -9.5f, 1.6f }, { 13.5f, -10.5f, 1.5f }, { -2.8f, -14.0f, 1.6f }, { 9.0f, -15.0f, 1.7f },
+    };
+    for (int i = 0; i < COUNT(TREES); i++) {
+        float y = ground_height(TREES[i].x, TREES[i].z);
+        Matrix xf = MatrixMultiply(MatrixMultiply(MatrixScale(TREES[i].k, TREES[i].k, TREES[i].k), MatrixRotateY(i * 1.7f)),
+                                   MatrixTranslate(TREES[i].x, y - 0.05f, TREES[i].z));
+        append_mesh(&mb, tree, xf);
+    }
+    UnloadMesh(tree);
+    static const struct { float x, z, k; } PINES[] = {
+        { -5.0f, -5.6f, 1.0f }, { 1.5f, -6.4f, 1.1f }, { 6.0f, -4.2f, 0.9f }, { -8.4f, 0.3f, 1.2f }, { 8.8f, 0.8f, 1.1f },
+        { -2.4f, -9.4f, 1.3f }, { 4.0f, -9.8f, 1.2f }, { -8.2f, -8.6f, 1.4f }, { 11.0f, -4.0f, 1.3f }, { -11.4f, -3.4f, 1.3f },
+        { -7.6f, 5.4f, 1.1f }, { 8.2f, 6.2f, 1.2f }, { 2.0f, -13.0f, 1.6f }, { -15.0f, -5.0f, 1.7f }, { 15.5f, -3.0f, 1.6f },
+    };
+    for (int i = 0; i < COUNT(PINES); i++)
+        pine(&mb, (Vector3){ PINES[i].x, ground_height(PINES[i].x, PINES[i].z), PINES[i].z }, PINES[i].k);
+    static const struct { float x, z, k; } BUSHES[] = {
+        { -6.0f, -3.0f, 1.0f }, { -6.2f, 0.9f, 1.1f }, { 6.1f, 1.6f, 1.0f }, { -2.4f, -5.7f, 0.9f }, { 6.0f, -3.0f, 1.1f },
+        { 0.2f, -5.8f, 1.0f }, { -4.2f, -5.3f, 0.8f }, { 5.4f, -5.4f, 0.9f }, { -6.4f, 3.9f, 0.9f }, { 6.4f, 4.4f, 1.0f },
+    };
+    for (int i = 0; i < COUNT(BUSHES); i++) bush(&mb, (Vector3){ BUSHES[i].x, 0.0f, BUSHES[i].z }, BUSHES[i].k, i);
+
+    /* tufts of grass and flowers, not in the water */
+    const Color blade = { 84, 140, 60, 255 }, blade2 = { 120, 168, 76, 255 };
+    const Color petals[] = { { 240, 220, 90, 255 }, { 246, 246, 240, 255 }, { 200, 90, 160, 255 }, { 150, 120, 220, 255 }, { 236, 110, 80, 255 } };
+    for (int i = 0; i < 420; i++) {
+        float x = -10.0f + jitter(i, 21) * 20.0f, z = -9.0f + jitter(i, 22) * 15.0f;
+        if (lake_depth(x, z) > -0.25f) continue;
+        float y = ground_height(x, z);
+        if (i % 3) {
+            for (int b = 0; b < 3; b++) {
+                float a = i * 0.7f + b * 2.1f, h = 0.12f + jitter(i, b) * 0.12f;
+                Vector3 bot = { x + cosf(a) * 0.03f, y, z + sinf(a) * 0.03f }, top = { x + cosf(a) * 0.09f, y + h, z + sinf(a) * 0.09f };
+                Vector3 side = { -sinf(a) * 0.018f, 0, cosf(a) * 0.018f };
+                mb_tri(&mb, Vector3Subtract(bot, side), Vector3Add(bot, side), top, b & 1 ? blade : blade2, s, s, s);
+                mb_tri(&mb, Vector3Add(bot, side), Vector3Subtract(bot, side), top, b & 1 ? blade : blade2, s, s, s);
+            }
+        } else {
+            float h = 0.1f + jitter(i, 5) * 0.1f;
+            abox(&mb, (Vector3){ x - 0.008f, y, z - 0.008f }, (Vector3){ x + 0.008f, y + h, z + 0.008f }, blade);
+            abox(&mb, (Vector3){ x - 0.035f, y + h, z - 0.035f }, (Vector3){ x + 0.035f, y + h + 0.03f, z + 0.035f }, petals[i % 5]);
+        }
+    }
+    /* reeds round the lake's edge, some with a brown head; lily pads, one or two in flower */
+    const Color reed = { 108, 140, 70, 255 }, cattail = { 110, 72, 44, 255 }, pad = { 70, 132, 66, 255 };
+    for (int i = 0; i < 26; i++) {
+        float a = jitter(i, 31) * 2.0f * PI;
+        if (a > 1.0f && a < 2.4f) continue;   /* the front of the lake, toward the people, stays open */
+        float r = lake_radius(a) - 0.05f - jitter(i, 32) * 0.2f;
+        float x = LAKE_X + cosf(a) * r, z = LAKE_Z + sinf(a) * r;
+        for (int b = 0; b < 4; b++) {
+            float h = 0.5f + jitter(i, b + 40) * 0.45f, ox = (jitter(i, b + 50) - 0.5f) * 0.18f, oz = (jitter(i, b + 60) - 0.5f) * 0.18f;
+            abox(&mb, (Vector3){ x + ox - 0.012f, WATER_Y - 0.05f, z + oz - 0.012f }, (Vector3){ x + ox + 0.012f, WATER_Y + h, z + oz + 0.012f }, tint(reed, 0.9f + 0.2f * jitter(b, i)));
+            if (b == 1) abox(&mb, (Vector3){ x + ox - 0.025f, WATER_Y + h - 0.16f, z + oz - 0.025f }, (Vector3){ x + ox + 0.025f, WATER_Y + h - 0.02f, z + oz + 0.025f }, cattail);
+        }
+    }
+    for (int i = 0; i < 9; i++) {
+        float a = i * 0.71f + 0.2f, r = 0.5f + jitter(i, 71) * 1.1f;
+        float x = LAKE_X + cosf(a) * r, z = LAKE_Z + sinf(a) * r, pr = 0.12f + jitter(i, 72) * 0.08f;
+        Vector3 rim[10];
+        for (int k = 0; k < 9; k++) {
+            float t = 0.4f + 2.0f * PI * k / 10.0f;   /* a notch in each */
+            rim[k] = (Vector3){ x + cosf(t + i) * pr, WATER_Y + 0.008f, z + sinf(t + i) * pr };
+        }
+        rim[9] = (Vector3){ x, WATER_Y + 0.008f, z };
+        for (int k = 0; k < 8; k++) mb_tri(&mb, rim[9], rim[k + 1], rim[k], tint(pad, 0.9f + 0.1f * (k & 1)), s, s, s);
+        if (i % 4 == 1) abox(&mb, (Vector3){ x - 0.04f, WATER_Y + 0.01f, z - 0.04f }, (Vector3){ x + 0.04f, WATER_Y + 0.06f, z + 0.04f }, (Color){ 246, 186, 206, 255 });
+    }
+    /* clouds, far off (alpha < 255: they glow through the haze) */
+    static const struct { float x, y, z, k; } CLOUDS[] = {
+        { -26.0f, 15.0f, -45.0f, 1.2f }, { -4.0f, 18.0f, -55.0f, 1.6f }, { 22.0f, 14.0f, -42.0f, 1.0f }, { 40.0f, 17.0f, -20.0f, 1.3f }, { -42.0f, 16.0f, -10.0f, 1.2f },
+    };
+    for (int i = 0; i < COUNT(CLOUDS); i++)
+        for (int b = 0; b < 4; b++) {
+            float k = CLOUDS[i].k;
+            mb_ellipsoid(&mb, (Vector3){ CLOUDS[i].x + (b - 1.5f) * 3.2f * k, CLOUDS[i].y + (b == 1 || b == 2 ? 1.0f : 0.0f) * k, CLOUDS[i].z },
+                         (Vector3){ 3.0f * k, (b == 1 || b == 2 ? 2.2f : 1.5f) * k, 2.2f * k }, 8, 4, -0.2f, (Color){ 250, 250, 252, 200 }, s);
+        }
+    Mesh m = mb_to_mesh(&mb, false);
+    mb_free(&mb);
+    return m;
+}
+
+/* the floor and walls (or ground and scenery) of V.scene */
+static void build_scene_meshes(void)
+{
+    if (V.sceneBuilt) {
+        UnloadMesh(V.floorMesh);
+        UnloadMesh(V.wallMesh);
+    }
+    switch (V.scene) {
+    case SCENE_BEDROOM:
+        V.floorMesh = build_plank_floor();
+        V.wallMesh = build_bedroom_walls();
+        break;
+    case SCENE_OUTSIDE:
+        V.floorMesh = build_ground();
+        V.wallMesh = build_outside_scenery();
+        break;
+    default:
+        V.floorMesh = render_make_floor(14, 14, 0.6f, 4321u);
+        V.wallMesh = build_walls();
+        break;
+    }
+    V.sceneBuilt = true;
 }
 
 /* ------------------------------------------------------------------ the people */
@@ -272,13 +752,6 @@ static int player_index(void)
 #ifndef __EMSCRIPTEN__
 static const char *speaker_name(int i) { return i >= 0 && i < V.cast.actorCount ? V.cast.actors[i].name : "Narrator"; }
 #endif
-
-/* where people stand at the start: the player by the stool, facing the room; the others in a loose
- * group in front of them */
-static const Vector3 PLAYER_SPOT = { 1.9f, 0, 1.9f };
-static const Vector3 SPOTS[MAX_PEOPLE] = {
-    { 0.45f, 0, -0.2f }, { -0.85f, 0, 0.1f }, { -0.3f, 0, 0.95f }, { 1.2f, 0, 0.55f }, { -1.5f, 0, -0.6f }, { 0.9f, 0, -0.9f },
-};
 
 /* body=NAME from the n-th entry of a setup line ("" if it has none) */
 static void body_of(const char *spec, int n, char *out, int size)
@@ -337,6 +810,15 @@ static char *nth_line(const char *lines, int n)
     return out;
 }
 
+static char *copy_text(const char *s)
+{
+    if (!s) return NULL;
+    size_t n = strlen(s) + 1;
+    char *c = malloc(n);
+    if (c) memcpy(c, s, n);
+    return c;
+}
+
 /* Who's in the room: a cast line as emote_cast_from_spec reads it ("Name [player] [he|she|they]
  * [aliases=a|b]", entries separated by ';', '_' for a space in a name), plus body=you|william|mira.
  * Without a body, the player gets "you", he "william", she "mira", and a second one of a kind the
@@ -346,6 +828,18 @@ static char *nth_line(const char *lines, int n)
  * forgotten. */
 static void setup_people(const char *spec, const char *looks)
 {
+    /* kept for a new scene (they may be V.spec and V.looks themselves) */
+    char *keepSpec = copy_text(spec), *keepLooks = copy_text(looks);
+    free(V.spec);
+    free(V.looks);
+    V.spec = keepSpec;
+    V.looks = keepLooks;
+    spec = V.spec;
+    looks = V.looks;
+    /* where people stand at the start: the player by the front, facing the room; the others in a
+     * loose group in front of them */
+    const Scene *sc = &SCENES[V.scene];
+
     for (int i = 0; i < V.people; i++) character_free(&V.chars[i]);
     V.people = 0;
 
@@ -385,8 +879,8 @@ static void setup_people(const char *spec, const char *looks)
 
     int spot = 0;
     for (int i = 0; i < V.cast.actorCount; i++) {
-        Vector3 pos = i == player ? PLAYER_SPOT : SPOTS[spot++ % MAX_PEOPLE];
-        Vector3 look = i == player ? (Vector3){ -0.1f, 0, -0.2f } : player >= 0 ? PLAYER_SPOT : (Vector3){ 0.3f, 0, 0.3f };
+        Vector3 pos = i == player ? sc->playerSpot : sc->spots[spot++ % MAX_PEOPLE];
+        Vector3 look = i == player ? sc->playerLook : player >= 0 ? sc->playerSpot : (Vector3){ 0.3f, 0, 0.3f };
         float yaw = atan2f(look.x - pos.x, look.z - pos.z);
         int b = body[i];
         if (!V.hasBody[b])
@@ -419,12 +913,13 @@ static void setup_people(const char *spec, const char *looks)
     emote_context_init(&V.ctx);
 
     emote_stage_init(V.stage, &V.cast);
-    emote_stage_set_world(V.stage, (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
+    if (sc->walls) emote_stage_set_world(V.stage, (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
+    else emote_stage_set_world(V.stage, (EmoteStageWorld){ NULL, NULL, field_blocked, NULL });
     for (int i = 0; i < V.people; i++) emote_stage_add_actor(V.stage, i, &V.chars[i]);
     emote_stage_set_voice(V.stage, bubbles_say, &V.bubbles);
     emote_stage_set_narrator(V.stage, bubbles_tell, &V.bubbles);
-    for (int i = 0; i < ROOM_PROP_COUNT; i++) {
-        const RoomProp *rp = &ROOM_PROPS[i];
+    for (int i = 0; i < sc->propCount; i++) {
+        const RoomProp *rp = &sc->props[i];
         const PropInfo *in = prop_info(rp->kind);
         EmoteStageProp p;
         memset(&p, 0, sizeof p);
@@ -459,8 +954,7 @@ static void viewer_init(void)
     setup_people(DEFAULT_SETUP, NULL);
 
     prop_meshes_load(&V.meshes);
-    V.floorMesh = render_make_floor(14, 14, 0.6f, 4321u);
-    V.wallMesh = build_walls();
+    build_scene_meshes();
     V.shadowMesh = render_make_blob_shadow(0.42f);
     V.lit = render_load_lit_shader();
     V.composite = render_load_composite_shader();
@@ -543,6 +1037,22 @@ VIEWER_API void viewer_setup(const char *spec)
 VIEWER_API void viewer_setup_looks(const char *spec, const char *looks)
 {
     setup_people(spec, looks);
+}
+
+/* Where it happens: "room" (the stone room, the default), "bedroom" or "outside" (a meadow by a
+ * lake). Everyone set up starts again in it, standing, and the conversation is forgotten (as
+ * viewer_setup). Returns the scene's number, 0 (the room) for a name it doesn't know. */
+VIEWER_API int viewer_scene(const char *name)
+{
+    int id = SCENE_ROOM;
+    for (int k = 0; k < SCENE_COUNT; k++)
+        if (name && !strcmp(name, SCENES[k].name)) id = k;
+    if (id != V.scene || !V.sceneBuilt) {
+        V.scene = id;
+        build_scene_meshes();
+    }
+    setup_people(V.spec, V.looks);
+    return id;
 }
 
 /* ---------------------------------------------------------------- the character editor */
@@ -846,7 +1356,10 @@ static Camera3D camera(void)
 
 static void draw_scene(Camera3D cam)
 {
+    const Scene *sc = &SCENES[V.scene];
     render_reset_scene_params(V.lit);
+    render_set_fog(V.lit, sc->fogStart, sc->fogRange);
+    render_set_fog_color(V.lit, sc->sky);
     render_set_view_pos(V.lit, cam.position);
     if (V.outlines) render_gbuffer_writes(true);
     render_set_outlined(V.lit, false);
@@ -965,14 +1478,14 @@ static void frame(void)
 
     Camera3D cam = camera();
     if (V.outlines) {
-        render_target_begin(&V.target, RENDER_BG_COLOR);
+        render_target_begin(&V.target, SCENES[V.scene].sky);
         BeginMode3D(cam);
         draw_scene(cam);
         EndMode3D();
         render_target_end();
     }
     BeginDrawing();
-    ClearBackground(RENDER_BG_COLOR);
+    ClearBackground(SCENES[V.scene].sky);
     if (V.outlines) {
         render_composite(&V.target, V.composite, 0.035f);
     } else {
@@ -988,7 +1501,7 @@ static void frame(void)
 int main(int argc, char **argv)
 {
     const char *play[8] = { 0 }, *speaker[8] = { 0 }, *shot = NULL, *camArg = NULL, *setup = NULL, *looks = NULL,
-               *preview = NULL;
+               *preview = NULL, *scene = NULL;
     int nplay = 0;
     float shotAfter = 3.0f, record = 0.0f, fps = 15.0f;
     bool mute = false;
@@ -1000,6 +1513,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--setup") && i + 1 < argc) setup = argv[++i];
         else if (!strcmp(argv[i], "--looks") && i + 1 < argc) looks = argv[++i];
         else if (!strcmp(argv[i], "--preview") && i + 1 < argc) preview = argv[++i];
+        else if (!strcmp(argv[i], "--scene") && i + 1 < argc) scene = argv[++i];
         else if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) shot = argv[++i];
         else if (!strcmp(argv[i], "--after") && i + 1 < argc) shotAfter = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--camera") && i + 1 < argc) camArg = argv[++i];
@@ -1036,6 +1550,7 @@ int main(int argc, char **argv)
         viewer_setup_looks(setup ? setup : DEFAULT_SETUP, l);
         free(l);
     }
+    if (scene) viewer_scene(scene);
     if (preview) viewer_preview(preview);
     /* --camera YAW,PITCH,DIST[,X,Y,Z]: degrees, metres; where it looks from, and at */
     if (camArg) {
@@ -1089,6 +1604,8 @@ int main(int argc, char **argv)
         if (V.hasBody[b]) character_parts_free(&V.bodies[b]);
     prop_meshes_unload(&V.meshes);
     free(V.stage);
+    free(V.spec);
+    free(V.looks);
     if (V.voices) {
         bubbles_set_sound(&V.bubbles, NULL, NULL);
         CloseAudioDevice();
