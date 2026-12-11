@@ -1,0 +1,11 @@
+# The web demo's "Greeting" example (web/app.js), in the demo's room.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+MIRA:
+"Hello, William!" *She waves at him, then hops up onto the crate and crosses her arms.*
+? + Mira wave t=William
+? Mira sitting (crate)

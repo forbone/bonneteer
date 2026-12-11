@@ -85,6 +85,7 @@ data/emote/base.emote  the vocabulary, in the format mods use (its header docume
 data/jiggle.cfg      how strong, stiff and damped the jiggle is
 mods/example/        a small working mod
 viewer/viewer.c      the 3D viewer (natively, and the stage in the web demo)
+viewer/demo_room.h   its room: walls, furniture, where everyone starts (stage_test plays the demo's examples in it)
 viewer/bubbles.c     speech and narration bubbles: wrapped, said a few words at a time
 examples/            minimal.c, and props.txt (a fantasy scene's props)
 tests/               regression cases, recorded model replies and their snapshots, key clauses,

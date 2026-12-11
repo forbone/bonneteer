@@ -45,6 +45,7 @@
 #include "render/render.h"
 #include "world/props.h"
 #include "bubbles.h"
+#include "demo_room.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -61,15 +62,7 @@
 
 /* ------------------------------------------------------------------ the room */
 
-/* a back wall (with a door) and a wall on the left; the other two sides are open to the camera */
-#define WALL_BACK  (-2.5f)
-#define WALL_LEFT  (-3.6f)
-#define ROOM_RIGHT 4.1f
-#define ROOM_FRONT 4.1f
-#define DOOR_X0    1.2f
-#define DOOR_X1    2.2f
-
-#define MAX_PEOPLE 6
+#define MAX_PEOPLE DEMO_MAX_PEOPLE
 
 /* the bodies anyone can have: data/characters/<name>.chr */
 static const char *const BODIES[] = { "you", "william", "mira" };
@@ -78,22 +71,6 @@ static const char *const BODIES[] = { "you", "william", "mira" };
 /* who's in the room when nobody says otherwise */
 #define DEFAULT_SETUP "You player they body=you; William he body=william; Mira she body=mira"
 
-typedef struct RoomProp { PropKind kind; float x, y, z, yawDeg; } RoomProp;
-
-static const RoomProp ROOM_PROPS[] = {
-    { PROP_CRATE, -2.2f, 0.0f, -1.4f, 17.0f },
-    { PROP_BOX, -1.7f, 0.0f, 1.25f, -23.0f },
-    { PROP_BARREL, -3.0f, 0.0f, 0.55f, 0.0f },
-    { PROP_BENCH, -0.6f, 0.0f, -2.0f, 0.0f },
-    { PROP_STOOL, 2.7f, 0.0f, 2.3f, 0.0f },
-    { PROP_TABLE, 2.1f, 0.0f, -1.45f, 0.0f },
-    { PROP_MUG, 1.85f, 0.78f, -1.3f, 0.0f },
-    { PROP_BOTTLE, 2.32f, 0.78f, -1.55f, 0.0f },
-    { PROP_CHEST, 3.35f, 0.0f, 0.15f, -90.0f },
-    { PROP_PILLAR, -3.05f, 0.0f, -1.0f, 0.0f },
-    { PROP_SKULL, -0.35f, 0.0f, 1.75f, 30.0f },
-};
-#define ROOM_PROP_COUNT ((int)(sizeof ROOM_PROPS / sizeof ROOM_PROPS[0]))
 
 #ifndef __EMSCRIPTEN__   /* the native window's example lines (the web page has its own) */
 typedef struct Example { const char *speaker, *text; } Example;
@@ -164,38 +141,6 @@ typedef struct Viewer {
 } Viewer;
 
 static Viewer V;
-
-static bool room_wall(void *user, Vector3 p, float maxDist, Vector3 *pt, Vector3 *n, bool *door)
-{
-    (void)user;
-    float db = p.z - WALL_BACK, dl = p.x - WALL_LEFT;
-    if (db <= dl) {
-        if (db > maxDist) return false;
-        *pt = (Vector3){ Clamp(p.x, WALL_LEFT + 0.3f, ROOM_RIGHT), p.y, WALL_BACK };
-        *n = (Vector3){ 0, 0, 1 };
-        if (door) *door = pt->x > DOOR_X0 && pt->x < DOOR_X1;
-    } else {
-        if (dl > maxDist) return false;
-        *pt = (Vector3){ WALL_LEFT, p.y, Clamp(p.z, WALL_BACK + 0.3f, ROOM_FRONT) };
-        *n = (Vector3){ 1, 0, 0 };
-        if (door) *door = false;
-    }
-    return true;
-}
-
-static bool room_blocked(void *user, Vector3 p, float r)
-{
-    (void)user;
-    return p.z - r < WALL_BACK || p.x - r < WALL_LEFT || p.x + r > ROOM_RIGHT || p.z + r > ROOM_FRONT;
-}
-
-static bool room_door(void *user, Vector3 from, Vector3 *pt, Vector3 *n)
-{
-    (void)user;
-    *pt = (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, from.y, WALL_BACK };
-    *n = (Vector3){ 0, 0, 1 };
-    return true;
-}
 
 static void box(MeshBuilder *mb, Vector3 c, Vector3 h, Color col)
 {
@@ -272,13 +217,6 @@ static int player_index(void)
 #ifndef __EMSCRIPTEN__
 static const char *speaker_name(int i) { return i >= 0 && i < V.cast.actorCount ? V.cast.actors[i].name : "Narrator"; }
 #endif
-
-/* where people stand at the start: the player by the stool, facing the room; the others in a loose
- * group in front of them */
-static const Vector3 PLAYER_SPOT = { 1.9f, 0, 1.9f };
-static const Vector3 SPOTS[MAX_PEOPLE] = {
-    { 0.45f, 0, -0.2f }, { -0.85f, 0, 0.1f }, { -0.3f, 0, 0.95f }, { 1.2f, 0, 0.55f }, { -1.5f, 0, -0.6f }, { 0.9f, 0, -0.9f },
-};
 
 /* body=NAME from the n-th entry of a setup line ("" if it has none) */
 static void body_of(const char *spec, int n, char *out, int size)
@@ -385,9 +323,9 @@ static void setup_people(const char *spec, const char *looks)
 
     int spot = 0;
     for (int i = 0; i < V.cast.actorCount; i++) {
-        Vector3 pos = i == player ? PLAYER_SPOT : SPOTS[spot++ % MAX_PEOPLE];
-        Vector3 look = i == player ? (Vector3){ -0.1f, 0, -0.2f } : player >= 0 ? PLAYER_SPOT : (Vector3){ 0.3f, 0, 0.3f };
-        float yaw = atan2f(look.x - pos.x, look.z - pos.z);
+        Vector3 pos;
+        float yaw;
+        demo_start(i == player ? 0 : spot++, i == player, player >= 0, &pos, &yaw);
         int b = body[i];
         if (!V.hasBody[b])
             for (int k = 0; k < BODY_COUNT; k++)
@@ -419,12 +357,12 @@ static void setup_people(const char *spec, const char *looks)
     emote_context_init(&V.ctx);
 
     emote_stage_init(V.stage, &V.cast);
-    emote_stage_set_world(V.stage, (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
+    emote_stage_set_world(V.stage, (EmoteStageWorld){ NULL, demo_room_wall, demo_room_blocked, demo_room_door });
     for (int i = 0; i < V.people; i++) emote_stage_add_actor(V.stage, i, &V.chars[i]);
     emote_stage_set_voice(V.stage, bubbles_say, &V.bubbles);
     emote_stage_set_narrator(V.stage, bubbles_tell, &V.bubbles);
-    for (int i = 0; i < ROOM_PROP_COUNT; i++) {
-        const RoomProp *rp = &ROOM_PROPS[i];
+    for (int i = 0; i < DEMO_PROP_COUNT; i++) {
+        const DemoProp *rp = &DEMO_PROPS[i];
         const PropInfo *in = prop_info(rp->kind);
         EmoteStageProp p;
         memset(&p, 0, sizeof p);

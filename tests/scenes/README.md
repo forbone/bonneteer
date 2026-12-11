@@ -20,5 +20,6 @@ Each scene is written to catch one way things go wrong in real play: the pattern
 | `lying.txt` | Lying back, sitting up, kneeling over someone on a bed or a chest. |
 | `crowd.txt` | Four people and furniture: who's where after everyone moves at once. |
 | `intimate.txt` | Close staging: straddling, kneeling in front of someone, from behind. |
+| `demo_*.txt` | The web demo's examples (`web/app.js`) in the demo's own room (`viewer/demo_room.h`): they should play the way they read. Change one with the other. |
 
-The format is a conversation log (see `stage_test.c`): a header with the room and the people, `NARRATOR:` and `YOU:` messages, and `?` lines after a message for what should hold. Write what *should* happen; a failing expectation is a bug to fix, not a line to change.
+The format is a conversation log (see `stage_test.c`): a header with the room and the people, `NARRATOR:` and `YOU:` messages (or a person's own, under their name in capitals: `MIRA:`), and `?` lines after a message for what should hold. Write what *should* happen; a failing expectation is a bug to fix, not a line to change.

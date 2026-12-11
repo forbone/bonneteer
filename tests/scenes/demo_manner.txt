@@ -1,0 +1,13 @@
+# The web demo's "Manner and speed" example (web/app.js), in the demo's room: turning toward the
+# door faces the door.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+NARRATOR:
+Mira slowly turns toward the door. William storms across the room and kicks the barrel angrily.
+? + Mira turn t=door spd=0.6
+? Mira facing door
+? + William kick t=barrel

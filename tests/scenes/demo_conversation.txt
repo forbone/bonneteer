@@ -1,0 +1,33 @@
+# The web demo's "A conversation" example (web/app.js), in the demo's room: you sit on the bench
+# before Mira sits beside you there; her mug goes down before she sits.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+NARRATOR:
+William leans against the pillar, arms folded. Mira picks up a mug and takes a long drink.
+? William leaning back (pillar)
+? Mira holding mug
+
+YOU:
+*I walk over to William and clap him on the shoulder.* "Rough day?"
+? You near William 1.2
+? William leaning back (pillar)
+
+WILLIAM:
+*He shrugs, then glances at the door.* "You could say that."
+? William leaning back (pillar)
+
+YOU:
+*I drop onto the bench with a sigh and stretch out my legs.*
+? You sitting (bench)
+
+NARRATOR:
+Mira sets her mug down and sits beside you on the bench.
+? Mira sitting (bench)
+? Mira not holding mug
+? You sitting (bench)
+? Mira near You 0.8
+

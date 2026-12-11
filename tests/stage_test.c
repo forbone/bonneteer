@@ -38,6 +38,16 @@
  * it exits 1 if fewer than PCT% of the expectations hold (the scenes' floor, so the score can rise
  * but not silently fall).
  *
+ * "# In the room: the demo room" plays it in the viewer's room instead (viewer/demo_room.h: its
+ * walls, its furniture with the mug and the bottle on the table, everyone where the web demo starts
+ * them), to check the demo's examples.
+ *
+ * Two more kinds of expectation, about things:
+ *
+ *   ? Mira holding mug             what someone holds ("not holding mug": they've put it down)
+ *   ? Mira facing door             turned to face it, within 30 degrees (the door, a thing, or someone)
+ *   ? box on table                 a thing resting on another, not held ("not on")
+ *
  * Opens a hidden window (characters build their meshes).
  */
 #include <math.h>
@@ -53,6 +63,7 @@
 #include "emote/emote_stage.h"
 #include "emote/emote_stage_rig.h"
 #include "world/props.h"
+#include "../viewer/demo_room.h"
 
 extern bool emote_debug_chunks;
 
@@ -195,9 +206,33 @@ static char *read_file(const char *path)
     return b;
 }
 
-/* "#   Name (female, she/her), role" lines and the messages */
+/* the people of "#   Name (...)" lines, for messages they write ("MIRA:", their name in capitals) */
+static char g_people[EMOTE_MAX_ACTORS][64];
+static int g_npeople;
+
+static const char *person_line(const char *l)
+{
+    for (int k = 0; k < g_npeople; k++) {
+        size_t n = strlen(g_people[k]);
+        if (strlen(l) != n + 1 || l[n] != ':') continue;
+        bool same = true;
+        for (size_t c = 0; c < n && same; c++)
+            same = l[c] == (g_people[k][c] >= 'a' && g_people[k][c] <= 'z' ? g_people[k][c] - 32 : g_people[k][c]);
+        if (same) return g_people[k];
+    }
+    return NULL;
+}
+
+static bool message_start(const char *l)
+{
+    return !strcmp(l, "NARRATOR:") || !strcmp(l, "YOU:") || person_line(l);
+}
+
+/* "#   Name (female, she/her), role" lines and the messages (NARRATOR:, YOU:, or a person's name
+ * in capitals: "MIRA:") */
 static int read_log(char *data, char *spec, int specSize, Msg *msgs)
 {
+    g_npeople = 0;
     snprintf(spec, (size_t)specSize, "You player they aliases=adventurer|the_adventurer");
     int nm = 0;
     char *lines[8192];
@@ -221,20 +256,21 @@ static int read_log(char *data, char *spec, int specSize, Msg *msgs)
             char name[64], role[96] = "";
             snprintf(name, sizeof name, "%.*s", (int)(open - l - 5), l + 4);
             for (char *p = name; *p; p++) if (*p == ' ') *p = '_';
+            if (g_npeople < EMOTE_MAX_ACTORS) snprintf(g_people[g_npeople++], sizeof g_people[0], "%s", name);
             if (close[1] == ',' && close[2] == ' ') snprintf(role, sizeof role, "%s", close + 3);
             for (char *p = role; *p; p++) if (*p == ' ') *p = '_';
             const char *pr = strstr(open, "she/her") ? "she" : strstr(open, "he/him") ? "he" : "they";
             int n = (int)strlen(spec);
             snprintf(spec + n, (size_t)(specSize - n), "; %s %s%s%s%s%s", name, pr, role[0] ? " aliases=" : "", role,
                      role[0] ? "|the_" : "", role);
-        } else if ((!strcmp(l, "NARRATOR:") || !strcmp(l, "YOU:")) && nm < MAX_MSGS) {
+        } else if (message_start(l) && nm < MAX_MSGS) {
             Msg *m = &msgs[nm];
-            m->speaker = l[0] == 'N' ? "narrator" : "You";
+            m->speaker = !strcmp(l, "NARRATOR:") ? "narrator" : !strcmp(l, "YOU:") ? "You" : person_line(l);
             size_t cap = 16384, len = 0;
             m->text = calloc(cap, 1);
             for (i++; i < nl; i++) {
                 const char *t = lines[i];
-                if (!strcmp(t, "NARRATOR:") || !strcmp(t, "YOU:") || !strncmp(t, "-- ", 3) || t[0] == '#' || t[0] == '?') break;
+                if (message_start(t) || !strncmp(t, "-- ", 3) || t[0] == '#' || t[0] == '?') break;
                 len += (size_t)snprintf(m->text + len, cap - len, "%s%s", len ? "\n\n" : "", t);
                 if (len >= cap) len = cap - 1;
             }
@@ -408,6 +444,50 @@ static const char *word(const char *s, int *len)
     return s;
 }
 
+/* the first prop on the stage of that kind (its name, as props.c gives it), or -1 */
+static int prop_on_stage(const EmoteStage *st, const char *name, int len)
+{
+    for (int i = 0; i < st->propCount; i++) {
+        const char *n = prop_info((PropKind)st->props[i].castProp)->name;
+        if ((int)strlen(n) == len && !strncmp(n, name, (size_t)len)) return i;
+    }
+    return -1;
+}
+
+/* "? box on table": rest is " on table" or " not on table" */
+static bool check_prop(const EmoteStage *st, int pi, const char *rest, char *why, int whySize)
+{
+    const EmoteStageProp *p = &st->props[pi];
+    while (*rest == ' ') rest++;
+    bool neg = !strncmp(rest, "not ", 4);
+    if (neg) rest += 4;
+    if (strncmp(rest, "on ", 3)) {
+        snprintf(why, (size_t)whySize, "say \"on THING\"");
+        return false;
+    }
+    int m;
+    const char *o = word(rest + 3, &m);
+    int qi = prop_on_stage(st, o, m);
+    if (qi < 0) {
+        snprintf(why, (size_t)whySize, "no %.*s in the room", m, o);
+        return false;
+    }
+    const EmoteStageProp *q = &st->props[qi];
+    bool ok;
+    if (p->holder >= 0) {
+        ok = false;
+        snprintf(why, (size_t)whySize, "held by %s", st->cast.actors[st->actors[p->holder].cast].name);
+    } else {
+        Vector3 at = { p->xf.m12, p->xf.m13, p->xf.m14 };   /* where it's drawn: its base */
+        float dx = at.x - q->pos.x, dz = at.z - q->pos.z;
+        float c = cosf(-q->yaw), s = sinf(-q->yaw);
+        float lx = dx * c + dz * s, lz = -dx * s + dz * c;
+        ok = fabsf(lx) <= q->half.x + 0.05f && fabsf(lz) <= q->half.z + 0.05f && fabsf(at.y - q->top) < 0.1f;
+        snprintf(why, (size_t)whySize, "at %.2f %.2f %.2f", at.x, at.y, at.z);
+    }
+    return neg ? !ok : ok;
+}
+
 /* does the command line have every word of pat? A word matches a word of the command that is the
  * same, or that it starts up to a dot ("t=You" matches "t=You.hair", "eff=arm" "eff=arm.both").
  * A pattern starting with a capital letter starts with who does it: that must be the actor. */
@@ -456,6 +536,8 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
     int n;
     const char *w = word(e, &n);
     int ai = actor_named(st, w, n);
+    int pi = ai < 0 ? prop_on_stage(st, w, n) : -1;
+    if (pi >= 0) return check_prop(st, pi, w + n, why, whySize);
     if (ai < 0) {
         snprintf(why, (size_t)whySize, "nobody called %.*s", n, w);
         return false;
@@ -480,6 +562,34 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
         float d = Vector2Distance((Vector2){ pa.x, pa.z }, (Vector2){ pb.x, pb.z });
         ok = d <= lim;
         snprintf(why, (size_t)whySize, "%.2f m apart", d);
+    } else if (!strncmp(rest, "facing ", 7)) {
+        int m;
+        const char *o = word(rest + 7, &m);
+        Vector3 at = a->ch->position, to;
+        int bi = actor_named(st, o, m), pi = prop_on_stage(st, o, m);
+        if (m == 4 && !strncmp(o, "door", 4) && st->world.door) {
+            Vector3 n;
+            st->world.door(st->world.user, at, &to, &n);
+        } else if (bi >= 0) {
+            to = st->actors[bi].ch->position;
+        } else if (pi >= 0) {
+            to = st->props[pi].pos;
+        } else {
+            snprintf(why, (size_t)whySize, "no %.*s here", m, o);
+            return false;
+        }
+        float want = atan2f(to.x - at.x, to.z - at.z), off = fabsf(remainderf(a->ch->yaw - want, 2.0f * PI)) * RAD2DEG;
+        ok = off <= 30.0f;
+        snprintf(why, (size_t)whySize, "%.0f degrees off", off);
+    } else if (!strncmp(rest, "holding ", 8)) {
+        char desc[1024];
+        emote_stage_describe(st, ai, desc, sizeof desc);
+        ok = false;
+        for (const char *h = strstr(desc, rest); h && !ok; h = strstr(h + 1, rest)) {
+            char after = h[strlen(rest)];
+            ok = after == 0 || after == ',' || after == ' ';
+        }
+        snprintf(why, (size_t)whySize, "%s", desc);
     } else if (!strcmp(rest, "upright")) {
         Vector3 up = Vector3Subtract(joint(a, BONE_HEAD), joint(a, BONE_PELVIS));
         float ang = acosf(fmaxf(-1.0f, fminf(1.0f, up.y / fmaxf(Vector3Length(up), 1e-4f)))) * RAD2DEG;
@@ -577,7 +687,8 @@ static int run_log(const char *path, bool check, bool score)
     RoomProp room[24];
     int nroom = 0;
     const char *roomLine = strstr(data, "# In the room: ");
-    if (roomLine) {
+    bool demo = roomLine && !strncmp(roomLine + 15, "the demo room", 13);
+    if (roomLine && !demo) {
         char line[1024];
         const char *e = strchr(roomLine, '\n');
         int len = e ? (int)(e - roomLine) : (int)strlen(roomLine);
@@ -586,7 +697,7 @@ static int run_log(const char *path, bool check, bool score)
         while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == ' ')) line[--len] = 0;
         nroom = room_from_line(line, room, 24);
     }
-    if (!nroom) {
+    if (!nroom && !demo) {
         memcpy(room, ROOM, sizeof ROOM);
         nroom = (int)(sizeof ROOM / sizeof ROOM[0]);
     }
@@ -604,7 +715,8 @@ static int run_log(const char *path, bool check, bool score)
 
     EmoteStage *st = calloc(1, sizeof *st);
     emote_stage_init(st, &cast);
-    emote_stage_set_world(st, (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
+    emote_stage_set_world(st, demo ? (EmoteStageWorld){ NULL, demo_room_wall, demo_room_blocked, demo_room_door }
+                                   : (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
     static Character chars[EMOTE_MAX_ACTORS];
     /* the viewer's three people (data/characters), taking turns */
     static const char *const PEOPLE[3] = { "you", "william", "mira" };
@@ -614,9 +726,13 @@ static int run_log(const char *path, bool check, bool score)
             fprintf(stderr, "stage_test: can't load data/characters/%s.chr\n", PEOPLE[k]);
             return 2;
         }
-    for (int i = 0; i < cast.actorCount; i++) {
+    int player = -1;
+    for (int i = 0; i < cast.actorCount; i++)
+        if (cast.actors[i].player) player = i;
+    for (int i = 0, spot = 0; i < cast.actorCount; i++) {
         Vector3 pos = { 2.2f + 0.9f * (float)i, 0, 3.2f + (i % 2) * 0.4f };
         float yaw = atan2f(3.0f - pos.x, 2.0f - pos.z);
+        if (demo) demo_start(i == player ? 0 : spot++, i == player, player >= 0, &pos, &yaw);
         character_init_parts(&chars[i], &parts[i % 3], pos, yaw);
         chars[i].noSkin = true;
         emote_stage_add_actor(st, i, &chars[i]);
@@ -628,6 +744,21 @@ static int run_log(const char *path, bool check, bool score)
         p.castProp = (int)room[i].kind;
         p.pos = (Vector3){ room[i].x, 0, room[i].z };
         p.yaw = room[i].yawDeg * DEG2RAD;
+        p.half = in->half;
+        p.top = in->top;
+        p.seat = in->seat;
+        p.flags = in->flags;
+        emote_stage_add_prop(st, &p);
+    }
+    for (int i = 0; demo && i < DEMO_PROP_COUNT; i++) {   /* as viewer.c sets them out */
+        const DemoProp *rp = &DEMO_PROPS[i];
+        const PropInfo *in = prop_info(rp->kind);
+        EmoteStageProp p;
+        memset(&p, 0, sizeof p);
+        p.castProp = (int)rp->kind;
+        p.user = (int)rp->kind;
+        p.pos = (Vector3){ rp->x, rp->y, rp->z };
+        p.yaw = rp->yawDeg * DEG2RAD;
         p.half = in->half;
         p.top = in->top;
         p.seat = in->seat;

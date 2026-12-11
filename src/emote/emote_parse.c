@@ -2673,6 +2673,22 @@ static void emit(Ctx *x, EmoteCmd *c)
             }
         }
     }
+    /* "picks up the box and walks to the table", "sets her mug down and sits on the bench": a
+     * thing taken up or put down by someone who then goes somewhere, or sits, lies or kneels, is in
+     * hand (or out of it) first; nobody walks off before they've got it, or sits still holding it */
+    if (x->groupUsed && (posture(c->action) || c->action == EA_MOVE || c->action == EA_APPROACH ||
+                         c->action == EA_RETREAT || c->action == EA_CRAWL)) {
+        for (int i = 0; i < o->count; i++) {
+            const EmoteCmd *p = &o->cmds[i];
+            if (p->group != x->group || p->actor != c->actor) continue;
+            bool small = p->target.kind == ER_PROP && p->target.id >= 0 && p->target.id < x->cast->propCount &&
+                         (x->cast->props[p->target.id].flags & (EMOTE_PROP_HOLD | EMOTE_PROP_CARRY));
+            if ((p->action == EA_HOLD && p->mode != EM_STOP && small) || (p->action == EA_RELEASE && p->obj.kind == ER_PROP)) {
+                boundary(x);
+                break;
+            }
+        }
+    }
     open_group(x);
     c->group = x->group;
     c->clause = x->clauseIdx;

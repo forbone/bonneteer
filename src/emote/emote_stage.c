@@ -2213,6 +2213,11 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         x->chans = CH_LOCO;
         x->dur = hold ? 0.0f : 1.6f;
         x->block = 0.6f;
+        /* "turns toward the door": where it is, as for a look (else they'd face straight ahead) */
+        if (r->kind == ER_SURFACE) {
+            Vector3 n;
+            x->hasPoint = surface_near(s, r->id, actor_eye(a), 6.0f, &x->point, &n);
+        }
         break;
     /* ---------------------------------------------------------------- head */
     case EA_NOD:
@@ -2515,9 +2520,12 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
                 x->fadeIn = 0.25f;
                 x->block = fminf(x->dur, 1.2f);
             } else if (act == EA_HOLD) {
-                /* a pick-up is an act of its own */
+                /* a pick-up is an act of its own; asked for ("picks up the box"), not implied by
+                 * something else, so what comes next waits for it: "and carries it to the table"
+                 * walks there with the box, not off before it's in hand */
                 x->live = false;
-                start_pickup(s, ai, x->prop, cmd);
+                StageAct *pick = start_pickup(s, ai, x->prop, cmd);
+                pick->cmd.implied = cmd->implied;
                 return;
             } else {
                 StageAct *pick = start_pickup(s, ai, x->prop, cmd);
@@ -3245,6 +3253,8 @@ static void after_dep(EmoteStage *s, StageAct *x)
         if (d > 1.05f) {
             Vector3 dir = vnorm(flatv(vsub(a->ch->position, b->ch->position)));
             Vector3 spot = vadd(flatv(b->ch->position), vmul(dir, 0.85f * a->ch->measure.s));
+            /* not inside the table they're both standing by: they'd never get there to hand it over */
+            if (!spot_ok(s, x->actor, spot, -1)) spot = find_spot(s, x->actor, b->ch->position, dir, 0.85f * a->ch->measure.s, -1);
             go_to(s, x, spot, yaw_to(spot, b->ch->position), true);
         }
     }

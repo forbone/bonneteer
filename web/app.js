@@ -75,8 +75,8 @@ const EXAMPLES = [
       ["narrator", `William leans against the pillar, arms folded. Mira picks up a mug and takes a long drink.`],
       ["You", `*I walk over to William and clap him on the shoulder.* "Rough day?"`],
       ["William", `*He shrugs, then glances at the door.* "You could say that."`],
-      ["narrator", `Mira sets her mug down and sits beside you on the bench. She rests her head on your shoulder.`],
-      ["You", `*I put my arm around her.*`],
+      ["You", `*I drop onto the bench with a sigh and stretch out my legs.*`],
+      ["narrator", `Mira sets her mug down and sits beside you on the bench.`],
     ],
   },
   {
@@ -85,7 +85,7 @@ const EXAMPLES = [
   },
   {
     label: "Props",
-    msgs: [["narrator", `William picks up the small box and carries it to the table. Mira opens the chest, takes out a bottle and tosses it to him.`]],
+    msgs: [["narrator", `William picks up the small box and carries it to the table. Mira opens the chest, then picks up the bottle and tosses it to him.`]],
   },
   {
     label: "Manner and speed",
@@ -227,7 +227,11 @@ function renderMessages() {
       <div class="msg-text">${script ? highlight(r.text, script.clauses) : esc(m.text)}</div>
       <div class="steps">${steps}</div>
       ${showJson && script ? `<pre class="json">${esc(JSON.stringify(script, null, 2))}</pre>` : ""}`;
-    li.querySelector("button").addEventListener("click", () => { state.messages.splice(i, 1); reparse(); });
+    li.querySelector("button").addEventListener("click", () => {
+      state.messages.splice(i, 1);
+      reparse();
+      stagePlay([], true, state.messages);   // the room as the messages left would have it
+    });
     // a clause and the commands it made light up together
     li.querySelectorAll("[data-clause]").forEach((el) => {
       const k = el.dataset.clause;
@@ -264,9 +268,20 @@ function setStatus(text, error) {
   s.classList.toggle("error", !!error);
 }
 
-// the stage (stage.js) acts out messages, one after another; fresh: from everyone's starting places
-function stagePlay(msgs, fresh) {
-  window.dispatchEvent(new CustomEvent("bonneteer:play", { detail: { msgs, fresh } }));
+// the stage (stage.js) acts out messages, one after another, with the same people (and the same
+// other names for them) the parser has. fresh: everyone back to their places, the messages in
+// `before` caught up with at once, unseen, and then msgs played; else msgs follow what's playing.
+function stagePlay(msgs, fresh, before = []) {
+  const cast = state.cast
+    .filter((a) => a.name.trim())
+    .map((a) => ({
+      name: a.name.trim(),
+      pronoun: a.pron,
+      player: a.player,
+      aliases: a.aliases.split(",").map((s) => s.trim()).filter(Boolean),
+      body: a.name.trim().toLowerCase(),   // You, William and Mira have saved bodies; anyone else gets one made
+    }));
+  window.dispatchEvent(new CustomEvent("bonneteer:play", { detail: { msgs, fresh, before, cast } }));
 }
 
 function loadExample(ex) {
@@ -307,7 +322,7 @@ async function main() {
     state.messages.push({ speaker: $("#speaker").value, text });
     $("#input").value = "";
     reparse();
-    stagePlay(state.messages.slice(-1), false);
+    stagePlay(state.messages.slice(-1), false, state.messages.slice(0, -1));
   });
   $("#input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); }

@@ -1,0 +1,15 @@
+# The web demo's "Props" example (web/app.js), in the demo's room: the box is carried to the
+# table (not left behind as he walks off), and the bottle is handed over by the table.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+NARRATOR:
+William picks up the small box and carries it to the table. Mira opens the chest, then picks up the bottle and tosses it to him.
+? box on table
+? William not holding box
+? + Mira open t=chest
+? William holding bottle
+? Mira not holding bottle
