@@ -618,7 +618,7 @@ static void bush(MeshBuilder *mb, Vector3 at, float k, int seed)
 }
 
 /* Everything round the meadow that nobody uses: trees all round (leafy ones and pines), bushes at
- * the edge, reeds and lily pads on the lake, and clouds (the grass is build_meadow_grass). */
+ * the edge, and clouds (the grass and the lake's reeds are build_meadow_grass). */
 static Mesh build_outside_scenery(void)
 {
     MeshBuilder mb;
@@ -650,31 +650,6 @@ static Mesh build_outside_scenery(void)
         { 0.2f, -5.8f, 1.0f }, { -4.2f, -5.3f, 0.8f }, { 5.4f, -5.4f, 0.9f }, { -6.4f, 3.9f, 0.9f }, { 6.4f, 4.4f, 1.0f },
     };
     for (int i = 0; i < COUNT(BUSHES); i++) bush(&mb, (Vector3){ BUSHES[i].x, 0.0f, BUSHES[i].z }, BUSHES[i].k, i);
-    /* reeds round the lake's edge, some with a brown head; lily pads, one or two in flower */
-    const Color reed = { 108, 140, 70, 255 }, cattail = { 110, 72, 44, 255 }, pad = { 70, 132, 66, 255 };
-    for (int i = 0; i < 26; i++) {
-        float a = jitter(i, 31) * 2.0f * PI;
-        if (a > 1.0f && a < 2.4f) continue;   /* the front of the lake, toward the people, stays open */
-        float r = lake_radius(a) - 0.05f - jitter(i, 32) * 0.2f;
-        float x = LAKE_X + cosf(a) * r, z = LAKE_Z + sinf(a) * r;
-        for (int b = 0; b < 4; b++) {
-            float h = 0.5f + jitter(i, b + 40) * 0.45f, ox = (jitter(i, b + 50) - 0.5f) * 0.18f, oz = (jitter(i, b + 60) - 0.5f) * 0.18f;
-            abox(&mb, (Vector3){ x + ox - 0.012f, WATER_Y - 0.05f, z + oz - 0.012f }, (Vector3){ x + ox + 0.012f, WATER_Y + h, z + oz + 0.012f }, tint(reed, 0.9f + 0.2f * jitter(b, i)));
-            if (b == 1) abox(&mb, (Vector3){ x + ox - 0.025f, WATER_Y + h - 0.16f, z + oz - 0.025f }, (Vector3){ x + ox + 0.025f, WATER_Y + h - 0.02f, z + oz + 0.025f }, cattail);
-        }
-    }
-    for (int i = 0; i < 9; i++) {
-        float a = i * 0.71f + 0.2f, r = 0.5f + jitter(i, 71) * 1.1f;
-        float x = LAKE_X + cosf(a) * r, z = LAKE_Z + sinf(a) * r, pr = 0.12f + jitter(i, 72) * 0.08f;
-        Vector3 rim[10];
-        for (int k = 0; k < 9; k++) {
-            float t = 0.4f + 2.0f * PI * k / 10.0f;   /* a notch in each */
-            rim[k] = (Vector3){ x + cosf(t + i) * pr, WATER_Y + 0.008f, z + sinf(t + i) * pr };
-        }
-        rim[9] = (Vector3){ x, WATER_Y + 0.008f, z };
-        for (int k = 0; k < 8; k++) mb_tri(&mb, rim[9], rim[k + 1], rim[k], tint(pad, 0.9f + 0.1f * (k & 1)), s, s, s);
-        if (i % 4 == 1) abox(&mb, (Vector3){ x - 0.04f, WATER_Y + 0.01f, z - 0.04f }, (Vector3){ x + 0.04f, WATER_Y + 0.06f, z + 0.04f }, (Color){ 246, 186, 206, 255 });
-    }
     /* clouds, far off (alpha < 255: they glow through the haze) */
     static const struct { float x, y, z, k; } CLOUDS[] = {
         { -26.0f, 15.0f, -45.0f, 1.2f }, { -4.0f, 18.0f, -55.0f, 1.6f }, { 22.0f, 14.0f, -42.0f, 1.0f }, { 40.0f, 17.0f, -20.0f, 1.3f }, { -42.0f, 16.0f, -10.0f, 1.2f },
@@ -691,8 +666,8 @@ static Mesh build_outside_scenery(void)
     return m;
 }
 
-/* Tufts of grass and flowers over the meadow, not in the water: drawn without outlines (ink round
- * every blade is too much). */
+/* Tufts of grass and flowers over the meadow, and reeds and lily pads on the lake: drawn without
+ * outlines (ink round every blade is too much). */
 static Mesh build_meadow_grass(void)
 {
     MeshBuilder mb;
@@ -717,6 +692,31 @@ static Mesh build_meadow_grass(void)
             abox(&mb, (Vector3){ x - 0.008f, y, z - 0.008f }, (Vector3){ x + 0.008f, y + h, z + 0.008f }, blade);
             abox(&mb, (Vector3){ x - 0.035f, y + h, z - 0.035f }, (Vector3){ x + 0.035f, y + h + 0.03f, z + 0.035f }, petals[i % 5]);
         }
+    }
+    /* reeds round the lake's edge, some with a brown head; lily pads, one or two in flower */
+    const Color reed = { 108, 140, 70, 255 }, cattail = { 110, 72, 44, 255 }, pad = { 70, 132, 66, 255 };
+    for (int i = 0; i < 26; i++) {
+        float a = jitter(i, 31) * 2.0f * PI;
+        if (a > 1.0f && a < 2.4f) continue;   /* the front of the lake, toward the people, stays open */
+        float r = lake_radius(a) - 0.05f - jitter(i, 32) * 0.2f;
+        float x = LAKE_X + cosf(a) * r, z = LAKE_Z + sinf(a) * r;
+        for (int b = 0; b < 4; b++) {
+            float h = 0.5f + jitter(i, b + 40) * 0.45f, ox = (jitter(i, b + 50) - 0.5f) * 0.18f, oz = (jitter(i, b + 60) - 0.5f) * 0.18f;
+            abox(&mb, (Vector3){ x + ox - 0.012f, WATER_Y - 0.05f, z + oz - 0.012f }, (Vector3){ x + ox + 0.012f, WATER_Y + h, z + oz + 0.012f }, tint(reed, 0.9f + 0.2f * jitter(b, i)));
+            if (b == 1) abox(&mb, (Vector3){ x + ox - 0.025f, WATER_Y + h - 0.16f, z + oz - 0.025f }, (Vector3){ x + ox + 0.025f, WATER_Y + h - 0.02f, z + oz + 0.025f }, cattail);
+        }
+    }
+    for (int i = 0; i < 9; i++) {
+        float a = i * 0.71f + 0.2f, r = 0.5f + jitter(i, 71) * 1.1f;
+        float x = LAKE_X + cosf(a) * r, z = LAKE_Z + sinf(a) * r, pr = 0.12f + jitter(i, 72) * 0.08f;
+        Vector3 rim[10];
+        for (int k = 0; k < 9; k++) {
+            float t = 0.4f + 2.0f * PI * k / 10.0f;   /* a notch in each */
+            rim[k] = (Vector3){ x + cosf(t + i) * pr, WATER_Y + 0.008f, z + sinf(t + i) * pr };
+        }
+        rim[9] = (Vector3){ x, WATER_Y + 0.008f, z };
+        for (int k = 0; k < 8; k++) mb_tri(&mb, rim[9], rim[k + 1], rim[k], tint(pad, 0.9f + 0.1f * (k & 1)), s, s, s);
+        if (i % 4 == 1) abox(&mb, (Vector3){ x - 0.04f, WATER_Y + 0.01f, z - 0.04f }, (Vector3){ x + 0.04f, WATER_Y + 0.06f, z + 0.04f }, (Color){ 246, 186, 206, 255 });
     }
     Mesh m = mb_to_mesh(&mb, false);
     mb_free(&mb);
