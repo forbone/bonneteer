@@ -206,6 +206,8 @@ typedef struct Viewer {
     EmoteScript script;
     PropMeshes meshes;
     Mesh floorMesh, wallMesh, shadowMesh;   /* the floor (or ground) and the walls (or scenery) */
+    Mesh detailMesh;          /* small things without outlines (the meadow's grass), if hasDetail */
+    bool hasDetail;
     bool sceneBuilt;          /* floorMesh and wallMesh are V.scene's */
     int scene;                /* SceneId */
     char *spec, *looks;       /* who's in the room, as last set up (a new scene sets them up again) */
@@ -616,7 +618,7 @@ static void bush(MeshBuilder *mb, Vector3 at, float k, int seed)
 }
 
 /* Everything round the meadow that nobody uses: trees all round (leafy ones and pines), bushes at
- * the edge, grass and flowers, reeds and lily pads on the lake, and clouds. */
+ * the edge, reeds and lily pads on the lake, and clouds (the grass is build_meadow_grass). */
 static Mesh build_outside_scenery(void)
 {
     MeshBuilder mb;
@@ -648,28 +650,6 @@ static Mesh build_outside_scenery(void)
         { 0.2f, -5.8f, 1.0f }, { -4.2f, -5.3f, 0.8f }, { 5.4f, -5.4f, 0.9f }, { -6.4f, 3.9f, 0.9f }, { 6.4f, 4.4f, 1.0f },
     };
     for (int i = 0; i < COUNT(BUSHES); i++) bush(&mb, (Vector3){ BUSHES[i].x, 0.0f, BUSHES[i].z }, BUSHES[i].k, i);
-
-    /* tufts of grass and flowers, not in the water */
-    const Color blade = { 84, 140, 60, 255 }, blade2 = { 120, 168, 76, 255 };
-    const Color petals[] = { { 240, 220, 90, 255 }, { 246, 246, 240, 255 }, { 200, 90, 160, 255 }, { 150, 120, 220, 255 }, { 236, 110, 80, 255 } };
-    for (int i = 0; i < 420; i++) {
-        float x = -10.0f + jitter(i, 21) * 20.0f, z = -9.0f + jitter(i, 22) * 15.0f;
-        if (lake_depth(x, z) > -0.25f) continue;
-        float y = ground_height(x, z);
-        if (i % 3) {
-            for (int b = 0; b < 3; b++) {
-                float a = i * 0.7f + b * 2.1f, h = 0.12f + jitter(i, b) * 0.12f;
-                Vector3 bot = { x + cosf(a) * 0.03f, y, z + sinf(a) * 0.03f }, top = { x + cosf(a) * 0.09f, y + h, z + sinf(a) * 0.09f };
-                Vector3 side = { -sinf(a) * 0.018f, 0, cosf(a) * 0.018f };
-                mb_tri(&mb, Vector3Subtract(bot, side), Vector3Add(bot, side), top, b & 1 ? blade : blade2, s, s, s);
-                mb_tri(&mb, Vector3Add(bot, side), Vector3Subtract(bot, side), top, b & 1 ? blade : blade2, s, s, s);
-            }
-        } else {
-            float h = 0.1f + jitter(i, 5) * 0.1f;
-            abox(&mb, (Vector3){ x - 0.008f, y, z - 0.008f }, (Vector3){ x + 0.008f, y + h, z + 0.008f }, blade);
-            abox(&mb, (Vector3){ x - 0.035f, y + h, z - 0.035f }, (Vector3){ x + 0.035f, y + h + 0.03f, z + 0.035f }, petals[i % 5]);
-        }
-    }
     /* reeds round the lake's edge, some with a brown head; lily pads, one or two in flower */
     const Color reed = { 108, 140, 70, 255 }, cattail = { 110, 72, 44, 255 }, pad = { 70, 132, 66, 255 };
     for (int i = 0; i < 26; i++) {
@@ -705,6 +685,39 @@ static Mesh build_outside_scenery(void)
             mb_ellipsoid(&mb, (Vector3){ CLOUDS[i].x + (b - 1.5f) * 3.2f * k, CLOUDS[i].y + (b == 1 || b == 2 ? 1.0f : 0.0f) * k, CLOUDS[i].z },
                          (Vector3){ 3.0f * k, (b == 1 || b == 2 ? 2.2f : 1.5f) * k, 2.2f * k }, 8, 4, -0.2f, (Color){ 250, 250, 252, 200 }, s);
         }
+
+    Mesh m = mb_to_mesh(&mb, false);
+    mb_free(&mb);
+    return m;
+}
+
+/* Tufts of grass and flowers over the meadow, not in the water: drawn without outlines (ink round
+ * every blade is too much). */
+static Mesh build_meadow_grass(void)
+{
+    MeshBuilder mb;
+    mb_init(&mb);
+    Skin s = skin_one(0);
+    const Color blade = { 84, 140, 60, 255 }, blade2 = { 120, 168, 76, 255 };
+    const Color petals[] = { { 240, 220, 90, 255 }, { 246, 246, 240, 255 }, { 200, 90, 160, 255 }, { 150, 120, 220, 255 }, { 236, 110, 80, 255 } };
+    for (int i = 0; i < 420; i++) {
+        float x = -10.0f + jitter(i, 21) * 20.0f, z = -9.0f + jitter(i, 22) * 15.0f;
+        if (lake_depth(x, z) > -0.25f) continue;
+        float y = ground_height(x, z);
+        if (i % 3) {
+            for (int b = 0; b < 3; b++) {
+                float a = i * 0.7f + b * 2.1f, h = 0.12f + jitter(i, b) * 0.12f;
+                Vector3 bot = { x + cosf(a) * 0.03f, y, z + sinf(a) * 0.03f }, top = { x + cosf(a) * 0.09f, y + h, z + sinf(a) * 0.09f };
+                Vector3 side = { -sinf(a) * 0.018f, 0, cosf(a) * 0.018f };
+                mb_tri(&mb, Vector3Subtract(bot, side), Vector3Add(bot, side), top, b & 1 ? blade : blade2, s, s, s);
+                mb_tri(&mb, Vector3Add(bot, side), Vector3Subtract(bot, side), top, b & 1 ? blade : blade2, s, s, s);
+            }
+        } else {
+            float h = 0.1f + jitter(i, 5) * 0.1f;
+            abox(&mb, (Vector3){ x - 0.008f, y, z - 0.008f }, (Vector3){ x + 0.008f, y + h, z + 0.008f }, blade);
+            abox(&mb, (Vector3){ x - 0.035f, y + h, z - 0.035f }, (Vector3){ x + 0.035f, y + h + 0.03f, z + 0.035f }, petals[i % 5]);
+        }
+    }
     Mesh m = mb_to_mesh(&mb, false);
     mb_free(&mb);
     return m;
@@ -716,7 +729,9 @@ static void build_scene_meshes(void)
     if (V.sceneBuilt) {
         UnloadMesh(V.floorMesh);
         UnloadMesh(V.wallMesh);
+        if (V.hasDetail) UnloadMesh(V.detailMesh);
     }
+    V.hasDetail = false;
     switch (V.scene) {
     case SCENE_BEDROOM:
         V.floorMesh = build_plank_floor();
@@ -725,6 +740,8 @@ static void build_scene_meshes(void)
     case SCENE_OUTSIDE:
         V.floorMesh = build_ground();
         V.wallMesh = build_outside_scenery();
+        V.detailMesh = build_meadow_grass();
+        V.hasDetail = true;
         break;
     default:
         V.floorMesh = render_make_floor(14, 14, 0.6f, 4321u);
@@ -1365,6 +1382,7 @@ static void draw_scene(Camera3D cam)
     render_set_outlined(V.lit, false);
     render_set_rim(V.lit, false);
     DrawMesh(V.floorMesh, V.litMat, MatrixIdentity());
+    if (V.hasDetail) DrawMesh(V.detailMesh, V.litMat, MatrixIdentity());
     render_set_outlined(V.lit, true);
     DrawMesh(V.wallMesh, V.litMat, MatrixIdentity());
     for (int i = 0; i < V.stage->propCount; i++) {
