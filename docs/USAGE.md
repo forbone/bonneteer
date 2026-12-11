@@ -114,7 +114,7 @@ Each line is babbled in the speaker's own voice, game style, through Web Audio (
 
 `stage.restore(messages)` catches the room up with a conversation at once, unseen and unsaid: after a reload, or to go back to before a message and play a different one in its place (a regenerated reply). It plays each message to its end without drawing it, about 2 ms a message.
 
-When a message plays wrong, `stage.direct("Brann sits on the bench next to you")` puts it right by hand: the direction is read as narration ("you" is the player) and acted out at once over whatever was playing, untold, and it returns `{ commands, unknown }` (no commands: nothing changed). `stage.resetPoses()` has everyone stand up where they are. To keep them across a `restore()`, put them in its list where they happened: `{ direct: "..." }` or `{ resetPoses: true }`.
+When a message plays wrong, `stage.direct("Brann sits on the bench next to you")` puts it right by hand: the direction is read as narration ("you" is the player) and acted out at once over whatever was playing, untold, and it returns `{ commands, unknown }` (no commands: nothing changed). `stage.resetPoses()` has everyone stand up where they are. To keep them across a `restore()`, put them in its list where they happened: `{ direct: "..." }`, `{ resetPoses: true }` or `{ reset: true }`.
 
 `status()`, `pause()`, `clear()` and the parser on its own (`createParser()`, commands as JSON) are documented at the top of the file.
 
