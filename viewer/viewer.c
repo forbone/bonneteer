@@ -668,6 +668,22 @@ VIEWER_API const char *viewer_chargen_describe(const char *text, const char *who
 #endif
 }
 
+/* V.script played to its end at once, unseen and unsaid: where everyone ends up, what they hold. */
+static void play_instant(void)
+{
+    emote_stage_play(V.stage, &V.script);
+    emote_stage_hush(V.stage);   /* nobody says anything: just where everything ends up */
+    /* the bones only: nobody sees the steps, so the meshes aren't skinned until the next frame */
+    bool skin[MAX_PEOPLE];
+    for (int i = 0; i < V.people; i++) skin[i] = !V.chars[i].noSkin, V.chars[i].noSkin = true;
+    float t = 0.0f;
+    while (t < 90.0f && emote_stage_busy(V.stage)) emote_stage_update(V.stage, 0.1f), t += 0.1f;
+    /* the last group has started, not finished: time for what it does (a sip, then the mug down) */
+    for (float settle = 0.0f; settle < 5.0f; settle += 0.1f) emote_stage_update(V.stage, 0.1f);
+    for (int i = 0; i < V.people; i++) V.chars[i].noSkin = !skin[i];
+    bubbles_clear(&V.bubbles);
+}
+
 /* Plays a message, as said by `speaker`: a name set up in the room, or anything else (say
  * "narrator") for a narrator; "" keeps the last. The messages before it are remembered (who "she"
  * is, what's being carried) until the next viewer_setup or viewer_reset. */
@@ -692,21 +708,48 @@ VIEWER_API void viewer_play_as(const char *text, const char *speaker, int flags)
     emote_stage_hush(V.stage);
     bubbles_hurry(&V.bubbles);
     if (flags & VIEWER_INSTANT) {
-        emote_stage_play(V.stage, &V.script);
-        emote_stage_hush(V.stage);   /* nobody says anything: just where everything ends up */
-        /* the bones only: nobody sees the steps, so the meshes aren't skinned until the next frame */
-        bool skin[MAX_PEOPLE];
-        for (int i = 0; i < V.people; i++) skin[i] = !V.chars[i].noSkin, V.chars[i].noSkin = true;
-        float t = 0.0f;
-        while (t < 90.0f && emote_stage_busy(V.stage)) emote_stage_update(V.stage, 0.1f), t += 0.1f;
-        /* the last group has started, not finished: time for what it does (a sip, then the mug down) */
-        for (float settle = 0.0f; settle < 5.0f; settle += 0.1f) emote_stage_update(V.stage, 0.1f);
-        for (int i = 0; i < V.people; i++) V.chars[i].noSkin = !skin[i];
-        bubbles_clear(&V.bubbles);
+        play_instant();
         return;
     }
     if (V.speaker < 0 || (flags & VIEWER_TELL)) emote_stage_play_told(V.stage, &V.script, V.text);
     else emote_stage_play_text(V.stage, &V.script, V.text);
+}
+
+/* A stage direction from whoever is watching, to put right what a message got wrong ("Mira sits
+ * next to you", "Brann stands up and walks to the door"): read as narration, "you" being the player,
+ * and played at once over whatever was playing. It cuts off the line being said, drops what was
+ * still to come and takes over whoever it gives new orders to; nobody tells it. If nothing in it
+ * reads as an action or a line, nothing changes. flags: VIEWER_INSTANT as for viewer_play_as (a
+ * direction caught up with, after the message it put right). Returns "COMMANDS UNKNOWN": how many
+ * commands it gave and how many parts of it weren't understood ("0 0": nothing changed). */
+VIEWER_API const char *viewer_direct(const char *text, int flags)
+{
+    static char out[32];
+    static EmoteScript sc;
+    EmoteCast cast = V.cast;
+    cast.speaker = -1;
+    cast.listener = player_index();
+    EmoteContext cx = V.ctx;
+    emote_parse_in(text ? text : "", &cast, &cx, &sc);
+    int unknown = 0;
+    bool words = false;
+    for (int k = 0; k < sc.clauseCount; k++) {
+        unknown += sc.clauses[k].status == ECS_UNKNOWN;
+        words |= sc.clauses[k].status == ECS_SPEECH && sc.clauses[k].said;
+    }
+    snprintf(out, sizeof out, "%d %d", sc.count, unknown);
+    if (sc.count == 0 && !words) return out;
+    V.speaker = -1;
+    V.cast = cast;
+    V.ctx = cx;
+    V.script = sc;
+    snprintf(V.text, sizeof V.text, "%s", text);
+    emote_stage_set_cast(V.stage, &V.cast);
+    emote_stage_hush(V.stage);
+    bubbles_hurry(&V.bubbles);
+    if (flags & VIEWER_INSTANT) play_instant();
+    else emote_stage_play_text(V.stage, &V.script, V.text);
+    return out;
 }
 
 /* Settings: "labels" 0 hides the name over each head (and, natively, what they're doing);
@@ -740,6 +783,19 @@ VIEWER_API void viewer_reset(void)
 {
     emote_stage_reset(V.stage);
     emote_context_init(&V.ctx);
+    bubbles_clear(&V.bubbles);
+}
+
+/* Everyone stops and stands up where they are, putting back what they held; whatever two of them
+ * were in together is over. Who "she" is is remembered. */
+VIEWER_API void viewer_reset_poses(void)
+{
+    emote_stage_reset_poses(V.stage);
+    V.ctx.npos = 0;
+    for (int a = 0; a < EMOTE_MAX_ACTORS; a++) {
+        V.ctx.pose[a] = EPOSE_STAND;
+        V.ctx.poseOn[a] = -1;
+    }
     bubbles_clear(&V.bubbles);
 }
 

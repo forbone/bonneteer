@@ -225,7 +225,7 @@ if(BONNETEER_STAGE)
         target_link_options(bonneteer_viewer PRIVATE
             -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1 -sALLOW_MEMORY_GROWTH=1
             -sSTACK_SIZE=4MB -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createViewer
-            "-sEXPORTED_FUNCTIONS=['_main','_viewer_setup','_viewer_play','_viewer_play_as','_viewer_option','_viewer_reset','_viewer_status','_viewer_resize','_viewer_busy','_viewer_pause','_viewer_hurry','_viewer_setup_looks','_viewer_preview','_viewer_chargen_schema','_viewer_chargen_read','_viewer_chargen_restyle','_viewer_chargen_summary','_viewer_chargen_describe']"
+            "-sEXPORTED_FUNCTIONS=['_main','_viewer_setup','_viewer_play','_viewer_play_as','_viewer_option','_viewer_reset','_viewer_reset_poses','_viewer_direct','_viewer_status','_viewer_resize','_viewer_busy','_viewer_pause','_viewer_hurry','_viewer_setup_looks','_viewer_preview','_viewer_chargen_schema','_viewer_chargen_read','_viewer_chargen_restyle','_viewer_chargen_summary','_viewer_chargen_describe']"
             "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString']"
             "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/data@/data"
             "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/mods@/mods")
