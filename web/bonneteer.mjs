@@ -319,15 +319,16 @@ export async function createStage(canvas, options = {}) {
     },
     /** Catches the room up with a conversation at once, unseen and unsaid: everyone back where
      *  they started, then each of messages ([{ text, speaker }], oldest first) played to its end.
-     *  An entry may instead be a direction ({ direct: "Mira sits down" }) or { resetPoses: true },
-     *  done where it comes. What was queued is dropped. Then play() the next one as usual. */
+     *  An entry may instead be a direction ({ direct: "Mira sits down" }), { resetPoses: true } or
+     *  { reset: true } (everyone back where they started), done where it comes. What was queued is dropped. Then play() the next one as usual. */
     restore(messages) {
       queue = [];
       clearTimeout(timer);
       c.reset();
       for (const m of messages || []) {
         if (!m) continue;
-        if (m.resetPoses) c.resetPoses();
+        if (m.reset) c.reset();
+        else if (m.resetPoses) c.resetPoses();
         else if (m.direct && String(m.direct).trim()) c.direct(String(m.direct), INSTANT);
         else if (m.text && String(m.text).trim()) c.play(String(m.text), m.speaker || "narrator", INSTANT);
       }
