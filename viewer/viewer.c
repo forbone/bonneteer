@@ -463,11 +463,12 @@ static Mesh build_bedroom_walls(void)
 
     /* the window: daylight through four panes, a frame, a sill and curtains */
     const Color sky = { 176, 214, 236, 225 }, frame = { 230, 224, 210, 255 }, curtain = { 132, 46, 52, 255 };
-    abox(&mb, (Vector3){ WALL_LEFT - T, WIN_Y0, WIN_Z0 }, (Vector3){ WALL_LEFT - T + 0.04f, WIN_Y1, WIN_Z1 }, sky);
+    /* (all set back a little from the wall's outside face, which would flicker through them) */
+    abox(&mb, (Vector3){ WALL_LEFT - T + 0.03f, WIN_Y0, WIN_Z0 }, (Vector3){ WALL_LEFT - T + 0.07f, WIN_Y1, WIN_Z1 }, sky);
     float zm = (WIN_Z0 + WIN_Z1) * 0.5f, ym = (WIN_Y0 + WIN_Y1) * 0.5f;
-    abox(&mb, (Vector3){ WALL_LEFT - T, WIN_Y0, zm - 0.03f }, (Vector3){ WALL_LEFT - 0.08f, WIN_Y1, zm + 0.03f }, frame);
-    abox(&mb, (Vector3){ WALL_LEFT - T, ym - 0.03f, WIN_Z0 }, (Vector3){ WALL_LEFT - 0.08f, ym + 0.03f, WIN_Z1 }, frame);
-    abox(&mb, (Vector3){ WALL_LEFT - T, WIN_Y0 - 0.07f, WIN_Z0 - 0.08f }, (Vector3){ WALL_LEFT + 0.08f, WIN_Y0, WIN_Z1 + 0.08f }, frame);
+    abox(&mb, (Vector3){ WALL_LEFT - T + 0.01f, WIN_Y0, zm - 0.03f }, (Vector3){ WALL_LEFT - 0.08f, WIN_Y1, zm + 0.03f }, frame);
+    abox(&mb, (Vector3){ WALL_LEFT - T + 0.01f, ym - 0.03f, WIN_Z0 }, (Vector3){ WALL_LEFT - 0.08f, ym + 0.03f, WIN_Z1 }, frame);
+    abox(&mb, (Vector3){ WALL_LEFT - T + 0.01f, WIN_Y0 - 0.07f, WIN_Z0 - 0.08f }, (Vector3){ WALL_LEFT + 0.08f, WIN_Y0, WIN_Z1 + 0.08f }, frame);
     abox(&mb, (Vector3){ WALL_LEFT - 0.02f, WIN_Y1, WIN_Z0 - 0.08f }, (Vector3){ WALL_LEFT + 0.03f, WIN_Y1 + 0.07f, WIN_Z1 + 0.08f }, frame);
     abox(&mb, (Vector3){ WALL_LEFT + 0.04f, WIN_Y1 + 0.12f, WIN_Z0 - 0.45f }, (Vector3){ WALL_LEFT + 0.07f, WIN_Y1 + 0.15f, WIN_Z1 + 0.45f }, timber);
     for (int sd = 0; sd < 2; sd++) {

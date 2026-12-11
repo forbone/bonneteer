@@ -277,10 +277,10 @@ static void build_shelf(MeshBuilder *mb)
 {
     const PropInfo *in = &INFO[PROP_SHELF];
     float hx = in->half.x, hz = in->half.z, top = in->top;
-    aabb(mb, (Vector3){ -hx, 0.0f, -hz }, (Vector3){ hx, top, -hz + 0.04f }, WOOD_DARK);   /* back */
+    aabb(mb, (Vector3){ -hx + 0.05f, 0.0f, -hz }, (Vector3){ hx - 0.05f, top - 0.05f, -hz + 0.04f }, WOOD_DARK);   /* back, between the sides */
     for (int sd = -1; sd <= 1; sd += 2)
         aabb(mb, (Vector3){ sd > 0 ? hx - 0.05f : -hx, 0.0f, -hz }, (Vector3){ sd > 0 ? hx : -hx + 0.05f, top, hz }, WOOD);
-    aabb(mb, (Vector3){ -hx - 0.02f, top - 0.05f, -hz }, (Vector3){ hx + 0.02f, top + 0.02f, hz + 0.02f }, WOOD_LIGHT);
+    aabb(mb, (Vector3){ -hx - 0.02f, top - 0.05f, -hz - 0.01f }, (Vector3){ hx + 0.02f, top + 0.02f, hz + 0.02f }, WOOD_LIGHT);
     Rng r;
     rng_seed(&r, 4242u);
     const float levels[] = { 0.04f, 0.46f, 0.88f, 1.30f };
@@ -331,8 +331,9 @@ static void build_bed(MeshBuilder *mb)
         float x = (i & 1) ? hx - 0.05f : -hx + 0.05f, z = (i & 2) ? hz - 0.05f : -hz + 0.05f;
         aabb(mb, (Vector3){ x - 0.05f, 0.0f, z - 0.05f }, (Vector3){ x + 0.05f, (i & 2) ? 0.36f : 0.62f, z + 0.05f }, WOOD_DARK);
     }
-    aabb(mb, (Vector3){ -hx, 0.18f, -hz }, (Vector3){ hx, 0.28f, hz }, WOOD);                                    /* frame */
-    aabb(mb, (Vector3){ -hx + 0.05f, 0.5f, -hz }, (Vector3){ hx - 0.05f, 0.58f, -hz + 0.06f }, WOOD_LIGHT);     /* headboard */
+    /* (every face a little in from the legs' and the blanket's, or they'd flicker through each other) */
+    aabb(mb, (Vector3){ -hx + 0.015f, 0.18f, -hz + 0.015f }, (Vector3){ hx - 0.015f, 0.28f, hz - 0.015f }, WOOD);   /* frame */
+    aabb(mb, (Vector3){ -hx + 0.05f, 0.5f, -hz + 0.012f }, (Vector3){ hx - 0.05f, 0.58f, -hz + 0.07f }, WOOD_LIGHT); /* headboard */
     aabb(mb, (Vector3){ -hx + 0.03f, 0.28f, -hz + 0.04f }, (Vector3){ hx - 0.03f, 0.4f, hz - 0.04f }, straw);
     aabb(mb, (Vector3){ -hx + 0.01f, 0.32f, -hz + 0.6f }, (Vector3){ hx - 0.01f, 0.43f, hz - 0.02f }, wool);    /* blanket */
     aabb(mb, (Vector3){ -hx + 0.03f, 0.425f, -hz + 0.6f }, (Vector3){ hx - 0.03f, 0.44f, -hz + 0.72f }, shade(wool, 1.25f));
@@ -683,7 +684,7 @@ Mesh prop_build_chest_base(void)
     mb_init(&mb);
     const Color wood = { 124, 78, 44, 255 }, dark = { 92, 56, 32, 255 }, band = { 62, 60, 70, 255 };
     const Color gold = { 236, 188, 66, 255 }, gold2 = { 255, 220, 110, 255 };
-    aabb(&mb, (Vector3){ -0.4f, 0.0f, -0.25f }, (Vector3){ 0.4f, 0.05f, 0.25f }, dark);
+    aabb(&mb, (Vector3){ -0.395f, 0.0f, -0.245f }, (Vector3){ 0.395f, 0.05f, 0.245f }, dark);   /* the bottom, inside the walls */
     aabb(&mb, (Vector3){ -0.4f, 0.0f, 0.2f }, (Vector3){ 0.4f, 0.38f, 0.25f }, wood);
     aabb(&mb, (Vector3){ -0.4f, 0.0f, -0.25f }, (Vector3){ 0.4f, 0.38f, -0.2f }, wood);
     aabb(&mb, (Vector3){ -0.4f, 0.0f, -0.2f }, (Vector3){ -0.35f, 0.38f, 0.2f }, dark);
