@@ -15,7 +15,10 @@
 
 typedef enum FieldType { FT_FLOAT, FT_BOOL, FT_COLOR, FT_ENUM, FT_INT } FieldType;
 
-enum { F_ADV = 1, F_CLOTHES = 2 };
+/* F_NEW: a part added after descriptions were first saved. A description that names every older
+ * field (one chargen_desc_write wrote before the part existed) reads without it, instead of taking
+ * it from the seed, so a saved look stays the look it was. */
+enum { F_ADV = 1, F_CLOTHES = 2, F_NEW = 4 };
 
 typedef struct Field {
     const char *key, *label, *group;
@@ -30,8 +33,10 @@ typedef struct Field {
 
 static const char *const RACE_K[] = { "human", "elf", "orc", "demon", "catfolk", NULL };
 static const char *const RACE_L[] = { "Human", "Elf", "Orc", "Succubus / incubus", "Catfolk" };
-static const char *const HAIR_K[] = { "buzz", "spiky", "messy", "bob", "hime", "long", "ponytail", "twintails", "buns", "wild", NULL };
-static const char *const HAIR_L[] = { "Buzz cut", "Spiky", "Messy", "Bob", "Hime cut", "Long", "Ponytail", "Twin tails", "Buns", "Wild mane" };
+static const char *const HAIR_K[] = { "buzz", "spiky", "messy", "bob", "hime", "long", "ponytail", "twintails", "buns", "wild",
+                                      "twin_ponytails", NULL };
+static const char *const HAIR_L[] = { "Buzz cut", "Spiky", "Messy", "Bob", "Hime cut", "Long", "Ponytail", "Twin tails", "Buns", "Wild mane",
+                                      "Twin ponytails (long, low)" };
 static const char *const FACIAL_K[] = { "none", "mustache", "goatee", "full_beard", "long_beard", NULL };
 static const char *const FACIAL_L[] = { "None", "Mustache", "Goatee", "Full beard", "Long beard" };
 static const char *const EXPR_K[] = { "neutral", "smile", "surprised", NULL };
@@ -56,6 +61,10 @@ static const char *const HAT_L[] = { "None", "Witch's hat" };
 #define OBO(k, l, g, m) { k, l, g, FT_BOOL, O(m), 0, 1, NULL, NULL, NULL, F_CLOTHES }
 #define OCO(k, l, g, m, pal) { k, l, g, FT_COLOR, O(m), 0, 0, NULL, NULL, pal, F_CLOTHES }
 #define OEN(k, l, g, m, K, L) { k, l, g, FT_ENUM, O(m), 0, 0, K, L, NULL, F_CLOTHES }
+/* clothes added later (F_NEW) */
+#define NBO(k, l, g, m) { k, l, g, FT_BOOL, O(m), 0, 1, NULL, NULL, NULL, F_CLOTHES | F_NEW }
+#define NCO(k, l, g, m, pal) { k, l, g, FT_COLOR, O(m), 0, 0, NULL, NULL, pal, F_CLOTHES | F_NEW }
+#define NFL(k, l, g, m, lo, hi) { k, l, g, FT_FLOAT, O(m), lo, hi, NULL, NULL, NULL, F_CLOTHES | F_NEW }
 #define HEM(n, i)                                                                                    \
     OFL("hem" #n ".len", "Length", "Skirt " #n, hems[i].len, 0.05f, 1.0f, 0),                       \
     OFL("hem" #n ".flare", "Flare", "Skirt " #n, hems[i].flare, 1.0f, 1.7f, 0),                     \
@@ -125,6 +134,11 @@ static const Field FIELDS[] = {
     OBO("lowRise", "Low on the hips (bare midriff)", "Top", lowRise),
     OFL("topMul", "Thickness", "Top", topMul, 1.0f, 1.15f, F_ADV),
     OFL("sleeveMul", "Sleeve thickness", "Top", sleeveMul, 1.0f, 1.3f, F_ADV),
+    NBO("cuffs", "Banded cuffs (trim colour)", "Top", cuffs),
+    NBO("undershirt", "Shirt underneath, showing down the front", "Top", undershirt),
+    NCO("undershirtCol", "Shirt underneath: colour", "Top", undershirtCol, "cloth"),
+    NBO("stripes", "Shirt underneath: striped", "Top", stripes),
+    NCO("stripeCol", "Stripe colour", "Top", stripeCol, "cloth"),
 
     OBO("vest", "Vest or chest armour", "Vest", vest),
     OCO("vestCol", "Colour", "Vest", vestCol, "leather"),
@@ -141,7 +155,7 @@ static const Field FIELDS[] = {
     OFL("pantsLen", "Trouser length", "Legs", pantsLen, 0.05f, 1.0f, 0),
     OBO("stockings", "Stockings", "Legs", stockings),
     OCO("stockingCol", "Stocking colour", "Legs", stockingCol, "cloth"),
-    OFL("stockingTop", "Stockings up to", "Legs", stockingTop, 0.1f, 1.0f, 0),
+    OFL("stockingTop", "Stockings up to (all the way: tights)", "Legs", stockingTop, 0.1f, 1.0f, 0),
     OBO("garters", "Garters", "Legs", garters),
     OCO("garterCol", "Garter colour", "Legs", garterCol, "trim"),
 
@@ -150,6 +164,7 @@ static const Field FIELDS[] = {
     OBO("laces", "Laces up the calf", "Feet", laces),
     OCO("shoeCol", "Shoe colour", "Feet", shoeCol, "leather"),
     OFL("bootHeight", "Boot height", "Feet", bootHeight, 0.0f, 1.0f, 0),
+    NBO("bootCuffs", "Boot tops folded down", "Feet", bootCuffs),
     OBO("anklets", "Anklets", "Feet", anklets),
 
     OBO("belt", "Belt", "Accessories", belt),
@@ -175,6 +190,14 @@ static const Field FIELDS[] = {
     OBO("bracelets", "Bracelets", "Accessories", bracelets),
     OBO("choker", "Choker", "Accessories", choker),
     OCO("jewelCol", "Jewellery colour", "Accessories", jewelCol, "trim"),
+    NBO("earrings", "Earrings", "Accessories", earrings),
+
+    NBO("capelet", "Capelet", "Capelet and collar", capelet),
+    NCO("capeletCol", "Capelet colour", "Capelet and collar", capeletCol, "cloth"),
+    NFL("capeletLen", "Capelet length", "Capelet and collar", capeletLen, 0.1f, 0.32f),
+    NBO("collar", "High collar", "Capelet and collar", collar),
+    NCO("collarCol", "Collar colour", "Capelet and collar", collarCol, "cloth"),
+    NCO("trimCol", "Trim colour (collar, capelet, cuffs)", "Capelet and collar", trimCol, "trim"),
 };
 #define FIELD_COUNT ((int)(sizeof FIELDS / sizeof FIELDS[0]))
 
@@ -351,7 +374,11 @@ static void each_pair(const char *text, void (*fn)(const char *k, int kl, const 
     }
 }
 
-typedef struct Pre { bool hasSeed; uint32_t seed; int race, outfit, frame; int keys; } Pre;
+typedef struct Pre { bool hasSeed; uint32_t seed; int race, outfit, frame; int keys, older; } Pre;
+
+/* a field every full description has always named: not added later, and not one of a skirt's
+ * (written only when there is that skirt) */
+static bool always_written(const Field *f) { return !(f->flags & F_NEW) && strncmp(f->key, "hem", 3); }
 
 static void pre_pass(const char *k, int kl, const char *v, int vl, void *u)
 {
@@ -359,6 +386,8 @@ static void pre_pass(const char *k, int kl, const char *v, int vl, void *u)
     char val[32];
     snprintf(val, sizeof val, "%.*s", vl < 31 ? vl : 31, v);
     pre->keys++;
+    const Field *f = find_field(k, kl);
+    if (f && always_written(f)) pre->older++;
     if (kl == 4 && !strncmp(k, "seed", 4)) {
         pre->hasSeed = true;
         pre->seed = (uint32_t)strtoul(val, NULL, 10);
@@ -379,8 +408,10 @@ static void apply_pair(const char *k, int kl, const char *v, int vl, void *u)
 
 bool chargen_desc_read(const char *text, CharacterDesc *out)
 {
-    Pre pre = { false, 1u, -1, -1, -1, 0 };
+    Pre pre = { false, 1u, -1, -1, -1, 0, 0 };
     each_pair(text, pre_pass, &pre);
+    int older = 0;
+    for (int i = 0; i < FIELD_COUNT; i++) older += always_written(&FIELDS[i]);
     uint32_t seed = pre.seed;
     if (pre.frame >= 0) {
         for (uint32_t s = seed; s < seed + 4000u; s++) {
@@ -390,6 +421,9 @@ bool chargen_desc_read(const char *text, CharacterDesc *out)
         }
     }
     chargen_random_outfit(seed, pre.race, pre.outfit, out);
+    if (pre.older >= older)   /* written in full: the parts it doesn't name weren't there */
+        for (int i = 0; i < FIELD_COUNT; i++)
+            if ((FIELDS[i].flags & F_NEW) && FIELDS[i].type == FT_BOOL) *b_ptr(&FIELDS[i], out) = false;
     each_pair(text, apply_pair, out);
     chargen_name_colours(out);
     return pre.keys > 0;
@@ -534,6 +568,7 @@ static const char *hair_words(HairStyle h)
     case HAIR_TWINTAILS: return "twin-tailed";
     case HAIR_BUNS:      return "double-bun";
     case HAIR_WILD:      return "long, wild spiky";
+    case HAIR_TWIN_PONYTAILS: return "long";
     default:             return "";
     }
 }
@@ -595,9 +630,10 @@ int chargen_describe(const CharacterDesc *d, const char *who, const char *pronou
     lower_into(hairCol, sizeof hairCol, d->hairColorName ? d->hairColorName : "dark");
     lower_into(eyeCol, sizeof eyeCol, d->eyeColorName ? d->eyeColorName : "dark");
     lower_into(skinCol, sizeof skinCol, d->skinColorName ? d->skinColorName : skin_word(d->skin));
-    put(&o, "%s %s a %s, %s%s %s with %s %s hair%s, %s eyes and %s skin.", named ? who : SUBJ[p], named ? "is" : IS[p], tall,
-        build, muscle, what, hair_words(d->hairStyle), hairCol, d->ahoge ? " (one stubborn strand sticking up)" : "", eyeCol,
-        skinCol);
+    put(&o, "%s %s a %s, %s%s %s with %s %s hair%s%s, %s eyes and %s skin.", named ? who : SUBJ[p], named ? "is" : IS[p], tall,
+        build, muscle, what, hair_words(d->hairStyle), hairCol,
+        d->hairStyle == HAIR_TWIN_PONYTAILS ? " worn in two long ponytails" : "",
+        d->ahoge ? " (one stubborn strand sticking up)" : "", eyeCol, skinCol);
 
     /* what the race adds */
     switch (d->race) {

@@ -27,6 +27,8 @@ typedef enum HairStyle {
     HAIR_TWINTAILS,
     HAIR_BUNS,
     HAIR_WILD,        /* long spiky mane */
+    HAIR_TWIN_PONYTAILS, /* two long ponytails hanging behind the shoulders, a parted fringe and long
+                          * locks framing the face */
     HAIR_COUNT
 } HairStyle;
 
@@ -155,6 +157,21 @@ typedef struct Outfit {
     Color scarfCol;
     HatStyle hat;
     Color hatCol, hatBand;
+
+    /* Added later, and rolled from a stream of their own (so every older seed kept its outfit). */
+    bool undershirt;     /* a shirt under the top, showing in a band down the front (or in a V neckline) */
+    Color undershirtCol;
+    bool stripes;        /* ... striped across */
+    Color stripeCol;
+    bool collar;         /* a high standing collar */
+    Color collarCol;
+    bool capelet;        /* a short cape round the shoulders and upper arms, open at the front */
+    Color capeletCol;
+    float capeletLen;    /* metres (scaled by height) below the shoulders */
+    bool cuffs;          /* bands of trim round the ends of the sleeves */
+    Color trimCol;       /* edging on the collar, the capelet and the cuffs */
+    bool bootCuffs;      /* the tops of the boots folded down */
+    bool earrings;       /* drops hanging from the ears (jewelCol) */
 } Outfit;
 
 typedef struct CharacterDesc {

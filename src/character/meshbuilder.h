@@ -28,6 +28,7 @@ enum {
     MB_TAG_HAIR,
     MB_TAG_SHELL0,      /* garment shells around the body: MB_TAG_SHELL0 + i for hem i ... */
     MB_TAG_CAPE = MB_TAG_SHELL0 + 8,
+    MB_TAG_CAPELET = MB_TAG_SHELL0 + 9,
 };
 
 typedef struct MeshBuilder {
