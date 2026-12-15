@@ -11,6 +11,14 @@
  *     --record SECONDS --fps N          saves every frame as frame_0001.png... in the current
  *                                       folder, at a fixed N per second, then quits (for GIFs)
  *     --mute                           no voices (pictures and recordings have none anyway)
+ *     --chat CHAT.jsonl                 plays a SillyTavern chat through, message by message, as
+ *                                       the plug-in does (--setup names the persona and the card's
+ *                                       people); --from N starts at the Nth (the ones before played
+ *                                       at once, unseen); --fixes plays what was put right by hand
+ *                                       after a message (the plug-in's Fix bar) too. Right: the next
+ *                                       message now, Left: the one before again, Space: pause (time
+ *                                       stops), F: faster (1x, 2x, 4x, 8x, round again), Esc: from
+ *                                       the start; or the buttons at the bottom right
  *     Tab                              who's speaking (Mira, William, You, the narrator)
  *     Up / Down                        step through the examples
  *     drag / middle-drag / wheel       turn, pan and zoom the camera
@@ -130,6 +138,7 @@ typedef struct Viewer {
     char status[4096];
     bool noHud;               /* --screenshot: just the scene */
     float fixedDt;            /* --record: every frame is this long, however long it took */
+    bool hudPress;            /* the mouse went down on the bar at the bottom (a button, not the camera) */
 
     /* the character editor's preview: one person alone in the room, the camera on them */
     bool preview;
@@ -417,6 +426,8 @@ static void viewer_init(void)
 
 /* ------------------------------------------------------------------ voices */
 
+static float chat_time(void);
+
 #ifdef __EMSCRIPTEN__
 /* the page plays them: Module.bonneteerVoice(slot, samples or null, rate, volume), slot -1 all */
 EM_JS(void, page_voice, (int slot, const float *samples, int count, int rate, float volume), {
@@ -449,6 +460,7 @@ static void play_voice(void *user, int slot, const float *samples, int count, in
     if (slot >= BUBBLES_SLOTS) return;
     stop_voice(slot);
     if (!samples || count <= 0 || !IsAudioDeviceReady()) return;
+    if (chat_time() > 2.0f) return;   /* (a chat played fast: babble that fast is only noise) */
     short *pcm = malloc(sizeof(short) * (size_t)count);
     if (!pcm) return;
     for (int i = 0; i < count; i++) pcm[i] = (short)(Clamp(samples[i], -1.0f, 1.0f) * 32000.0f);
@@ -771,9 +783,12 @@ VIEWER_API const char *viewer_status(void)
 
 /* ------------------------------------------------------------------ input (native) */
 
+static bool chat_on(void);
+
 static void native_input(void)
 {
 #ifndef __EMSCRIPTEN__
+    if (chat_on()) return;   /* the chat's own keys (chat_input) */
     int len = (int)strlen(V.input);
     for (int c = GetCharPressed(); c > 0; c = GetCharPressed()) {
         if (c >= 32 && c < 127 && len < (int)sizeof V.input - 1) {
@@ -801,7 +816,9 @@ static void native_input(void)
 
 static void camera_input(void)
 {
-    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+        V.hudPress = chat_on() && GetMousePosition().y >= (float)GetScreenHeight() - 64.0f;
+    if ((IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) && !V.hudPress) {
         Vector2 md = GetMouseDelta();
         V.camYaw -= md.x * 0.008f;
         V.camPitch = Clamp(V.camPitch + md.y * 0.006f, 0.04f, 1.35f);
@@ -922,12 +939,409 @@ static void draw_labels(Camera3D cam)
                  (Rectangle){ 0, 0, (float)GetScreenWidth(), (float)GetScreenHeight() });
 }
 
+/* ------------------------------------------------------------------ a chat played through (native) */
+
+#ifndef __EMSCRIPTEN__
+/* a SillyTavern chat (data/<user>/chats/<card>/<chat>.jsonl): a line of JSON per message, after one
+ * for the chat itself. Only what playing it takes is read: who, whether it's the user's, the text,
+ * and what was put right by hand after it. */
+typedef struct ChatFix { char kind; char *text; } ChatFix;   /* 'd' a direction, 'p' everyone stood up, 'r' everyone back */
+typedef struct ChatMsg {
+    char name[64];
+    bool user, flagged;
+    char *text;
+    ChatFix fix[8];
+    int nfix;
+} ChatMsg;
+
+static struct {
+    ChatMsg *m;
+    int n;
+    int next;          /* the message to play next */
+    int fixNext;       /* the fix of message next-1 to play next (with --fixes) */
+    bool fixes, paused;
+    int speed;         /* 1 to 4: how much faster than life it plays */
+    float idle;
+} Chat;
+
+static const char *json_ws(const char *p) { while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++; return p; }
+
+/* a JSON string at p (its opening quote) as UTF-8, malloc'd; *end after its closing quote */
+static char *json_str(const char *p, const char **end)
+{
+    if (*p != '"') { *end = p; return NULL; }
+    p++;
+    size_t cap = 64, n = 0;
+    char *o = malloc(cap);
+    while (*p && *p != '"') {
+        if (n + 8 >= cap) o = realloc(o, cap *= 2);
+        if (*p != '\\') { o[n++] = *p++; continue; }
+        p++;
+        char e = *p ? *p++ : 0;
+        if (e == 'n') o[n++] = '\n';
+        else if (e == 't') o[n++] = '\t';
+        else if (e == 'r') o[n++] = '\r';
+        else if (e == 'b' || e == 'f') o[n++] = ' ';
+        else if (e == 'u') {
+            unsigned cp = 0;
+            for (int i = 0; i < 4 && *p; i++, p++) cp = cp * 16 + (unsigned)(*p <= '9' ? *p - '0' : (*p | 32) - 'a' + 10);
+            if (cp >= 0xD800 && cp < 0xDC00 && p[0] == '\\' && p[1] == 'u') {
+                unsigned lo = 0;
+                const char *q = p + 2;
+                for (int i = 0; i < 4 && *q; i++, q++) lo = lo * 16 + (unsigned)(*q <= '9' ? *q - '0' : (*q | 32) - 'a' + 10);
+                if (lo >= 0xDC00 && lo < 0xE000) { cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); p = q; }
+            }
+            if (cp < 0x80) o[n++] = (char)cp;
+            else if (cp < 0x800) { o[n++] = (char)(0xC0 | cp >> 6); o[n++] = (char)(0x80 | (cp & 63)); }
+            else if (cp < 0x10000) { o[n++] = (char)(0xE0 | cp >> 12); o[n++] = (char)(0x80 | (cp >> 6 & 63)); o[n++] = (char)(0x80 | (cp & 63)); }
+            else { o[n++] = (char)(0xF0 | cp >> 18); o[n++] = (char)(0x80 | (cp >> 12 & 63)); o[n++] = (char)(0x80 | (cp >> 6 & 63)); o[n++] = (char)(0x80 | (cp & 63)); }
+        } else if (e) o[n++] = e;
+    }
+    o[n] = 0;
+    *end = *p == '"' ? p + 1 : p;
+    return o;
+}
+
+/* past the JSON value at p */
+static const char *json_skip(const char *p)
+{
+    p = json_ws(p);
+    if (*p == '"') {
+        for (p++; *p && *p != '"'; p++)
+            if (*p == '\\' && p[1]) p++;
+        return *p ? p + 1 : p;
+    }
+    if (*p == '{' || *p == '[') {
+        int depth = 0;
+        for (; *p; p++) {
+            if (*p == '"') { p = json_skip(p) - 1; continue; }
+            if (*p == '{' || *p == '[') depth++;
+            else if ((*p == '}' || *p == ']') && --depth == 0) return p + 1;
+        }
+        return p;
+    }
+    while (*p && *p != ',' && *p != '}' && *p != ']') p++;
+    return p;
+}
+
+/* the value of `key` in the object at p (its '{'), or NULL */
+static const char *json_get(const char *p, const char *key)
+{
+    p = json_ws(p);
+    if (*p != '{') return NULL;
+    p++;
+    for (;;) {
+        p = json_ws(p);
+        if (*p != '"') return NULL;
+        const char *after;
+        char *k = json_str(p, &after);
+        p = json_ws(after);
+        if (*p != ':') { free(k); return NULL; }
+        p = json_ws(p + 1);
+        bool hit = k && !strcmp(k, key);
+        free(k);
+        if (hit) return p;
+        p = json_ws(json_skip(p));
+        if (*p != ',') return NULL;
+        p++;
+    }
+}
+
+static bool json_true(const char *v) { return v && !strncmp(v, "true", 4); }
+
+/* the text as the plug-in has the stage read it: no hidden reasoning, code or HTML */
+static void chat_clean(char *t)
+{
+    static const char *const HIDDEN[] = { "think", "thinking", "reasoning", NULL };
+    for (int h = 0; HIDDEN[h]; h++) {
+        char open[24], close[24];
+        snprintf(open, sizeof open, "<%s>", HIDDEN[h]);
+        snprintf(close, sizeof close, "</%s>", HIDDEN[h]);
+        for (char *a; (a = strstr(t, open));) {
+            char *b = strstr(a, close);
+            if (!b) break;
+            b += strlen(close);
+            memset(a, ' ', (size_t)(b - a));
+        }
+    }
+    for (char *a; (a = strstr(t, "```"));) {
+        char *b = strstr(a + 3, "```");
+        if (!b) break;
+        memset(a, ' ', (size_t)(b + 3 - a));
+    }
+    for (char *a = t; (a = strchr(a, '<'));) {
+        char *b = strchr(a, '>');
+        if (!b) break;
+        memset(a, ' ', (size_t)(b + 1 - a));
+    }
+    for (char *a; (a = strstr(t, "&nbsp;"));) memset(a, ' ', 6);
+}
+
+static void chat_fix(ChatMsg *m, const char *f)
+{
+    if (m->nfix >= 8) return;
+    const char *d = json_get(f, "direct");
+    if (d && *d == '"') {
+        const char *e;
+        char *text = json_str(d, &e);
+        if (text && text[0]) m->fix[m->nfix++] = (ChatFix){ 'd', text };
+        else free(text);
+    } else if (json_true(json_get(f, "resetPoses"))) m->fix[m->nfix++] = (ChatFix){ 'p', NULL };
+    else if (json_true(json_get(f, "reset"))) m->fix[m->nfix++] = (ChatFix){ 'r', NULL };
+}
+
+static bool chat_load(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) { fprintf(stderr, "viewer: can't open %s\n", path); return false; }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *all = malloc((size_t)size + 1);
+    size_t got = fread(all, 1, (size_t)size, f);
+    all[got] = 0;
+    fclose(f);
+    int cap = 64;
+    Chat.m = calloc((size_t)cap, sizeof *Chat.m);
+    for (char *line = all; line && *line;) {
+        char *nl = strchr(line, '\n');
+        if (nl) *nl = 0;
+        const char *mes = json_get(line, "mes");
+        if (mes && *mes == '"' && !json_true(json_get(line, "is_system"))) {
+            if (Chat.n == cap) {
+                Chat.m = realloc(Chat.m, sizeof *Chat.m * (size_t)(cap *= 2));
+                memset(Chat.m + Chat.n, 0, sizeof *Chat.m * (size_t)(cap - Chat.n));
+            }
+            ChatMsg *m = &Chat.m[Chat.n++];
+            const char *e;
+            m->text = json_str(mes, &e);
+            chat_clean(m->text);
+            m->user = json_true(json_get(line, "is_user"));
+            const char *nm = json_get(line, "name");
+            char *name = nm && *nm == '"' ? json_str(nm, &e) : NULL;
+            snprintf(m->name, sizeof m->name, "%s", name ? name : "narrator");
+            free(name);
+            const char *extra = json_get(line, "extra");
+            if (extra && *extra == '{') {
+                m->flagged = json_get(extra, "bonneteer_flag") != NULL;
+                const char *fx = json_get(extra, "bonneteer_fixes");
+                if (fx && *fx == '[') {
+                    const char *p = json_ws(fx + 1);
+                    while (*p == '{') {
+                        chat_fix(m, p);
+                        p = json_ws(json_skip(p));
+                        if (*p != ',') break;
+                        p = json_ws(p + 1);
+                    }
+                }
+            }
+        }
+        line = nl ? nl + 1 : NULL;
+    }
+    free(all);
+    if (Chat.n == 0) fprintf(stderr, "viewer: no messages in %s\n", path);
+    return Chat.n > 0;
+}
+
+static bool chat_blank(const char *t)
+{
+    for (; t && *t; t++)
+        if (*t != ' ' && *t != '\n' && *t != '\t' && *t != '\r') return false;
+    return true;
+}
+
+/* message i, as the plug-in plays it: a character's prose told by the narrator as it's acted out,
+ * the user's own only acted out */
+static void chat_play(int i, int flags)
+{
+    const ChatMsg *m = &Chat.m[i];
+    if (chat_blank(m->text)) return;
+    viewer_play_as(m->text, m->name, flags | (m->user ? 0 : VIEWER_TELL));
+    if (!(flags & VIEWER_INSTANT)) {
+        printf("#%d %s%s%s\n", i + 1, m->name, m->flagged ? "  (flagged)" : "", m->nfix ? "  (put right by hand after it)" : "");
+        fflush(stdout);
+    }
+}
+
+static void chat_play_fix(const ChatFix *f, int flags)
+{
+    if (f->kind == 'd') viewer_direct(f->text, flags);
+    else if (f->kind == 'p') viewer_reset_poses();
+    else viewer_reset();
+    if (!(flags & VIEWER_INSTANT)) {
+        printf("   put right by hand: %s\n", f->kind == 'd' ? f->text : f->kind == 'p' ? "everyone stood up" : "everyone back");
+        fflush(stdout);
+    }
+}
+
+/* everything before message k played at once, unseen; k is next */
+static void chat_seek(int k)
+{
+    if (k < 0) k = 0;
+    if (k > Chat.n) k = Chat.n;
+    viewer_reset();
+    for (int i = 0; i < k; i++) {
+        chat_play(i, VIEWER_INSTANT);
+        for (int j = 0; Chat.fixes && j < Chat.m[i].nfix; j++) chat_play_fix(&Chat.m[i].fix[j], VIEWER_INSTANT);
+    }
+    Chat.next = k;
+    Chat.fixNext = Chat.fixes && k > 0 ? Chat.m[k - 1].nfix : 0;
+    Chat.idle = 1.0f;
+}
+
+/* the next thing: the fixes after the last message (with --fixes), then the next message */
+static void chat_step(void)
+{
+    if (Chat.fixes && Chat.next > 0 && Chat.fixNext < Chat.m[Chat.next - 1].nfix) {
+        chat_play_fix(&Chat.m[Chat.next - 1].fix[Chat.fixNext++], 0);
+        return;
+    }
+    if (Chat.next >= Chat.n) return;
+    chat_play(Chat.next++, 0);
+    Chat.fixNext = 0;
+}
+
+/* the buttons at the bottom right: back one, pause / play, faster, next */
+enum { CB_BACK, CB_PAUSE, CB_FASTER, CB_NEXT, CB_COUNT };
+
+static Rectangle chat_button(int b, int sw, int sh)
+{
+    static const float W[CB_COUNT] = { 40, 40, 64, 40 };
+    float x = (float)sw - 14.0f;
+    for (int i = CB_COUNT - 1; i >= b; i--) x -= W[i] + (i < CB_COUNT - 1 ? 6.0f : 0.0f);
+    return (Rectangle){ x, (float)sh - 56.0f, W[b], 40.0f };
+}
+
+static void chat_back(void)
+{
+    chat_seek(Chat.next - 2);
+    Chat.idle = 1.0f;
+    Chat.paused = false;
+}
+
+static void chat_next(void)
+{
+    viewer_hurry();
+    chat_step();
+    Chat.idle = 0.0f;
+    Chat.paused = false;
+}
+
+static void chat_faster(void)
+{
+    Chat.speed = Chat.speed >= 8 ? 1 : Chat.speed * 2;   /* (the same play, in more of its 1/20 s steps a frame: nothing skipped) */
+}
+
+static void chat_input(float dt)
+{
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        Vector2 at = GetMousePosition();
+        V.hudPress = at.y >= (float)sh - 64.0f;
+        for (int b = 0; b < CB_COUNT; b++) {
+            if (!CheckCollisionPointRec(at, chat_button(b, sw, sh))) continue;
+            if (b == CB_BACK) chat_back();
+            else if (b == CB_PAUSE) Chat.paused = !Chat.paused;
+            else if (b == CB_FASTER) chat_faster();
+            else {
+                chat_next();
+                return;
+            }
+        }
+    }
+    if (IsKeyPressed(KEY_SPACE)) Chat.paused = !Chat.paused;
+    if (IsKeyPressed(KEY_F)) chat_faster();
+    if (IsKeyPressed(KEY_ESCAPE)) chat_seek(0);
+    if (IsKeyPressed(KEY_LEFT)) chat_back();
+    if (IsKeyPressed(KEY_RIGHT)) {
+        chat_next();
+        return;
+    }
+    if (Chat.paused) return;
+    Chat.idle = viewer_busy() ? 0.0f : Chat.idle + dt * (float)Chat.speed;
+    if (Chat.idle > 1.0f) {
+        chat_step();
+        Chat.idle = 0.0f;
+    }
+}
+
+static void chat_hud(int sw, int sh)
+{
+    char line[200];
+    const ChatMsg *m = Chat.next > 0 ? &Chat.m[Chat.next - 1] : NULL;
+    snprintf(line, sizeof line, "message %d of %d%s%s%s%s", Chat.next, Chat.n, m ? ": " : "", m ? m->name : "",
+             m && m->flagged ? "   (flagged)" : "", Chat.paused ? "   PAUSED" : Chat.next >= Chat.n && !viewer_busy() ? "   (the end)" : "");
+    DrawText(line, 14, sh - 52, 20, RAYWHITE);
+    DrawText(Chat.fixes ? "Right: next   Left: back one   Space: pause   F: faster   Esc: from the start   (with the fixes made by hand)"
+                        : "Right: next   Left: back one   Space: pause   F: faster   Esc: from the start   drag/wheel: camera",
+             14, sh - 24, 14, (Color){ 150, 146, 166, 255 });
+
+    Vector2 mouse = GetMousePosition();
+    const Color ink = RAYWHITE, lit = (Color){ 255, 196, 110, 255 };
+    for (int b = 0; b < CB_COUNT; b++) {
+        Rectangle r = chat_button(b, sw, sh);
+        bool hover = CheckCollisionPointRec(mouse, r);
+        bool on = (b == CB_PAUSE && Chat.paused) || (b == CB_FASTER && Chat.speed > 1);
+        DrawRectangleRounded(r, 0.25f, 6, hover ? (Color){ 74, 68, 92, 255 } : (Color){ 46, 42, 58, 255 });
+        if (on) DrawRectangleRoundedLinesEx(r, 0.25f, 6, 1.5f, lit);
+        Color c = on ? lit : ink;
+        float cx = r.x + r.width * 0.5f, cy = r.y + r.height * 0.5f;
+        switch (b) {
+        case CB_BACK:      /* |< */
+            DrawRectangle((int)(cx - 8), (int)(cy - 8), 3, 16, c);
+            DrawTriangle((Vector2){ cx + 7, cy - 8 }, (Vector2){ cx - 4, cy }, (Vector2){ cx + 7, cy + 8 }, c);
+            break;
+        case CB_PAUSE:     /* || while playing, > while paused */
+            if (Chat.paused) DrawTriangle((Vector2){ cx - 5, cy - 9 }, (Vector2){ cx - 5, cy + 9 }, (Vector2){ cx + 8, cy }, c);
+            else {
+                DrawRectangle((int)(cx - 7), (int)(cy - 8), 5, 16, c);
+                DrawRectangle((int)(cx + 2), (int)(cy - 8), 5, 16, c);
+            }
+            break;
+        case CB_FASTER: {  /* >> and how fast */
+            float x0 = r.x + 10;
+            DrawTriangle((Vector2){ x0, cy - 7 }, (Vector2){ x0, cy + 7 }, (Vector2){ x0 + 9, cy }, c);
+            DrawTriangle((Vector2){ x0 + 9, cy - 7 }, (Vector2){ x0 + 9, cy + 7 }, (Vector2){ x0 + 18, cy }, c);
+            DrawText(TextFormat("%dx", Chat.speed), (int)(x0 + 24), (int)(cy - 9), 18, c);
+            break;
+        }
+        default:           /* >| */
+            DrawTriangle((Vector2){ cx - 7, cy - 8 }, (Vector2){ cx - 7, cy + 8 }, (Vector2){ cx + 4, cy }, c);
+            DrawRectangle((int)(cx + 5), (int)(cy - 8), 3, 16, c);
+            break;
+        }
+    }
+}
+#endif
+
+/* how fast time goes: a chat played faster, or stopped */
+static float chat_time(void)
+{
+#ifndef __EMSCRIPTEN__
+    if (Chat.n > 0) return Chat.paused ? 0.0f : (float)Chat.speed;
+#endif
+    return 1.0f;
+}
+
+static bool chat_on(void)
+{
+#ifndef __EMSCRIPTEN__
+    return Chat.n > 0;
+#else
+    return false;
+#endif
+}
+
 static void draw_hud(void)
 {
 #ifndef __EMSCRIPTEN__
     if (V.noHud) return;
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     DrawRectangle(0, sh - 64, sw, 64, (Color){ 22, 20, 28, 236 });
+    if (Chat.n > 0) {
+        chat_hud(sw, sh);
+        return;
+    }
     char who[64];
     snprintf(who, sizeof who, "%s:", speaker_name(V.speaker));
     DrawText(who, 14, sh - 52, 20, (Color){ 255, 196, 110, 255 });
@@ -947,9 +1361,11 @@ static void frame(void)
     float dt = V.fixedDt > 0.0f ? V.fixedDt : fminf(GetFrameTime(), 0.5f);
     native_input();
     camera_input();
-    for (float left = dt; left > 0.0f; left -= 1.0f / 20.0f) emote_stage_update(V.stage, fminf(left, 1.0f / 20.0f));
+    /* (a chat played faster or paused: the stage and what's said, not the camera) */
+    float play = dt * chat_time();
+    for (float left = play; left > 0.0f; left -= 1.0f / 20.0f) emote_stage_update(V.stage, fminf(left, 1.0f / 20.0f));
     if (V.preview && V.hasPreview) character_update(&V.previewChar, dt, false);
-    bubbles_update(&V.bubbles, dt);
+    bubbles_update(&V.bubbles, play);
 
     if (IsWindowResized() && V.target.fbo) {
         render_target_unload(&V.target);
@@ -982,8 +1398,9 @@ static void frame(void)
 int main(int argc, char **argv)
 {
     const char *play[8] = { 0 }, *speaker[8] = { 0 }, *shot = NULL, *camArg = NULL, *setup = NULL, *looks = NULL,
-               *preview = NULL;
-    int nplay = 0;
+               *preview = NULL, *chat = NULL;
+    int nplay = 0, chatFrom = 1;
+    bool chatFixes = false;
     float shotAfter = 3.0f, record = 0.0f, fps = 15.0f;
     bool mute = false;
     for (int i = 1; i < argc; i++) {
@@ -998,6 +1415,9 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--after") && i + 1 < argc) shotAfter = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--camera") && i + 1 < argc) camArg = argv[++i];
         else if (!strcmp(argv[i], "--mute")) mute = true;
+        else if (!strcmp(argv[i], "--chat") && i + 1 < argc) chat = argv[++i];
+        else if (!strcmp(argv[i], "--from") && i + 1 < argc) chatFrom = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--fixes")) chatFixes = true;
     }
 #ifdef __EMSCRIPTEN__
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);   /* the page sizes it: viewer_resize() */
@@ -1041,6 +1461,17 @@ int main(int argc, char **argv)
             V.camTarget = (Vector3){ x, y, z };
         }
     }
+#ifndef __EMSCRIPTEN__
+    if (chat && chat_load(chat)) {
+        Chat.fixes = chatFixes;
+        Chat.speed = 1;
+        chat_seek(chatFrom - 1);
+    }
+#else
+    (void)chat;
+    (void)chatFrom;
+    (void)chatFixes;
+#endif
     int next = 0;               /* --play lines wait for the one before to finish, and a breath */
     float idle = 0.0f;
     if (nplay > 0) viewer_play(play[next], speaker[next] ? speaker[next] : "Mira"), next++;
@@ -1059,6 +1490,7 @@ int main(int argc, char **argv)
     if (record > 0.0f) SetTargetFPS(0);
     while (!WindowShouldClose()) {
         frame();
+        if (Chat.n > 0) chat_input(V.fixedDt > 0.0f ? V.fixedDt : GetFrameTime());
         if (next < nplay) {
             idle = viewer_busy() ? 0.0f : idle + (V.fixedDt > 0.0f ? V.fixedDt : GetFrameTime());
             if (idle > 0.6f) {

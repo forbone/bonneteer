@@ -1,0 +1,67 @@
+# One sat on the bench, the other kneeling at her feet, then astride her: the seated one stays
+# seated through leaning in, straightening, reaching and sinking back, and the one at her feet
+# stays on his knees. Words that only look like actions ("a low cry", "his voice breaks apart",
+# "drinks it all in", "until she reaches his ear") move nobody. In the demo room, with a named
+# player, as the SillyTavern plug-in has it.
+# In the room: the demo room
+# The player: Dorian (he/him)
+#   Wren (she/her)
+
+WREN:
+*Wren sits down on the bench and crooks a finger at him.*
+? Wren sitting (bench)
+
+DORIAN:
+*I crawl over to her on my hands and knees and take her hand.*
+? Dorian kneeling
+? Dorian near Wren 0.9
+? Dorian facing Wren
+? Wren sitting (bench)
+
+WREN:
+*She leans close, her thumb tracing the corner of his mouth.*
+? + Wren t=Dorian.mouth
+? Wren sitting (bench)
+? Dorian kneeling
+
+WREN:
+*She winds her fingers into Dorian's hair and tips his head back. Straightening, she leads his hand to the ties of her vest.*
+? Wren sitting (bench)
+? Dorian kneeling
+? Dorian facing Wren
+
+DORIAN:
+*My voice breaks apart.*
+? - Dorian shudder
+? - Dorian arch_back
+
+WREN:
+*She reaches out to cup his face, then sets one boot gently on his chest.*
+? - Wren offer_hand
+? + Wren t=Dorian.face
+? + Wren eff=foot t=Dorian.chest
+? Wren sitting (bench)
+
+WREN:
+*Her composure cracks with a low cry that echoes off the stone, and she sinks back against the bench. A slow smile curls her lips.*
+? - Wren express sad
+? - Wren express disgust
+? Wren sitting (bench)
+
+DORIAN:
+*I climb onto her lap and straddle her.*
+? Dorian astride someone
+? Wren sitting (bench)
+
+WREN:
+*Her hands find his hips and steer him. He's seated just right now. One hand drifts over his ribs, then wanders down to settle on his knee.*
+? - Wren lean
+? Dorian astride someone
+? Wren sitting (bench)
+
+WREN:
+*Her mouth wanders over his cheek, slowly, until she reaches his ear. She drinks it all in, eyes half-closed.*
+? - Wren move
+? - Wren drink
+? Dorian astride someone
+? Wren sitting (bench)

@@ -46,7 +46,7 @@ const LexWord LEX_PARTS[] = {
     { "butt", EP_REAR, 0 }, { "arse", EP_REAR, 0 }, { "bum", EP_REAR, 0 }, { "rump", EP_REAR, 0 },
     { "groin", EP_GROIN, 0 }, { "crotch", EP_GROIN, 0 }, { "cock", EP_GROIN, 0 }, { "shaft", EP_GROIN, 0 }, { "dick", EP_GROIN, 0 },
     { "penis", EP_GROIN, 0 }, { "member", EP_GROIN, 0 }, { "erection", EP_GROIN, 0 }, { "manhood", EP_GROIN, 0 },
-    { "bulge", EP_GROIN, 0 }, { "pussy", EP_GROIN, 0 }, { "cunt", EP_GROIN, 0 }, { "clit", EP_GROIN, 0 }, { "clitoris", EP_GROIN, 0 }, { "tip", EP_GROIN, 0 }, { "fastening", EP_BODY, 0 }, { "buckle", EP_BODY, 0 }, { "button", EP_BODY, 0 }, { "tasset", EP_HIP, 0 },
+    { "bulge", EP_GROIN, 0 }, { "pussy", EP_GROIN, 0 }, { "cunt", EP_GROIN, 0 }, { "clit", EP_GROIN, 0 }, { "clitoris", EP_GROIN, 0 }, { "tip", EP_GROIN, 0 }, { "hardness", EP_GROIN, 0 }, { "arousal", EP_GROIN, 0 }, { "fastening", EP_BODY, 0 }, { "buckle", EP_BODY, 0 }, { "button", EP_BODY, 0 }, { "tasset", EP_HIP, 0 },
     { "fabric", EP_BODY, 0 }, { "cloth", EP_BODY, 0 },
     /* clothes are the part they cover: "unlaces her trousers" is at her hips */
     { "trousers", EP_HIP, 0 }, { "breeches", EP_HIP, 0 }, { "britches", EP_HIP, 0 }, { "pants", EP_HIP, 0 },
@@ -238,6 +238,9 @@ const char *const LEX_JOINS[][2] = {
     { "face to face", "face_to_face" }, { "toe to toe", "toe_to_toe" }, { "nose to nose", "nose_to_nose" },
     { "chest to chest", "chest_to_chest" }, { "body to body", "body_to_body" }, { "inches from", "inches_from" },
     { "inches away", "inches_away" }, { "a breath away", "a_breath_away" }, { "a breath from", "a_breath_from" },
+    { "drink it all in", "drink_in" }, { "drinks it all in", "drink_in" }, { "drank it all in", "drink_in" },
+    { "drinking it all in", "drink_in" }, { "drink it in", "drink_in" }, { "drinks it in", "drink_in" },
+    { "drinking it in", "drink_in" }, { "drank it in", "drink_in" },
     { "get up", "get_up" }, { "gets up", "get_up" }, { "got up", "got_up" },
     { "stand up", "stand_up" }, { "stands up", "stand_up" }, { "stood up", "stood_up" }, { "tense up", "tense_up" },
     { "tenses up", "tense_up" }, { "to the music", "to_the_music" }, { "out of the corner of", "out_of_the_corner_of" },

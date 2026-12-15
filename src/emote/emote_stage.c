@@ -99,6 +99,11 @@ static Vector3 actor_part(const StageActor *a, EmotePart part, int side, Vector3
 }
 static Vector3 actor_joint(const StageActor *a, int bone) { return to_world(a, rig_jpos(a->world, bone)); }
 static bool upright(const StageActor *a) { return a->post.kind == SP_STAND && a->postT >= a->postDur; }
+/* in the posture they're in, done getting there (a lean or slump in the seat changes only the
+ * slouch: they're still sat) */
+static bool posed(const StageActor *a) {
+    return a->postT >= a->postDur || (a->prevPost.kind == a->post.kind && a->prevPost.prop == a->post.prop);
+}
 
 static int stage_of(const EmoteStage *s, int castActor)
 {
@@ -932,7 +937,7 @@ static void setup_contact(EmoteStage *s, StageAct *x)
             down = o;
     }
     if (down && !foot) from.y -= floor_low(down->post.kind) * a->ch->measure.s;
-    StagePosture now = a->postT >= a->postDur ? a->post.kind : SP_STAND;
+    StagePosture now = posed(a) ? a->post.kind : SP_STAND;
     float d = Vector3Distance(from, tp);
     bool low = tp.y < 0.5f;
     /* sitting or kneeling on something, and so is what they reach for (the bed they're on, someone
@@ -955,8 +960,13 @@ static void setup_contact(EmoteStage *s, StageAct *x)
      * goes out once they arrive, rather than a walk of its own from where they stood */
     if (!samePlace && a->hasGoal && a->goalAct >= 0 && c->action != EA_HUG) {
         StageAct *w = &s->acts[a->goalAct];
-        if (w != x && w->live && !w->ending && w->play == x->play && (w->cmd.action == EA_MOVE || w->cmd.action == EA_APPROACH) &&
-            Vector3Distance(v3(a->goal.x, from.y, a->goal.z), tp) < reach * 0.9f) {
+        if (w != x && w->live && !w->ending && w->play == x->play &&
+            (((w->cmd.action == EA_MOVE || w->cmd.action == EA_APPROACH) &&
+              Vector3Distance(v3(a->goal.x, from.y, a->goal.z), tp) < reach * 0.9f) ||
+             /* (going down on their knees in front of them, or crawling there: from the knees
+              * anywhere on someone right there is in reach, as once they've got there) */
+             ((w->cmd.action == EA_KNEEL || w->cmd.action == EA_CRAWL) && x->tactor >= 0 && w->tactor == x->tactor &&
+              flat_dist(a->goal, actor_joint(&s->actors[x->tactor], BONE_PELVIS)) < 1.0f * a->ch->measure.s))) {
             /* (a walk that stops at talking distance isn't close enough for a hand on a shoulder:
              * the touch walks them the rest of the way, as its own walk) */
             samePlace = true;
@@ -972,8 +982,18 @@ static void setup_contact(EmoteStage *s, StageAct *x)
     }
     /* sitting, a hand out to someone in front ("strokes her" from the bench, she standing at his
      * knees): they lean forward to it (reach_fix) rather than getting up for a few inches */
-    if (!foot && (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR) && !a->hasGoal && a->postT >= a->postDur)
+    if (!foot && (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR) && !a->hasGoal && posed(a))
         reach += 0.2f * a->ch->measure.s;
+    /* ...and someone kneeling or standing right at their knees is in reach, whatever part it is:
+     * they lean to it (and a hand someone takes comes to them); so is someone sitting right in
+     * front of someone kneeling, from the knees */
+    if (!foot && x->tactor >= 0 && c->action != EA_HUG && !a->hasGoal && posed(a) &&
+        (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR || a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2)) {
+        const StageActor *b = &s->actors[x->tactor];
+        /* (where they're going, if they're on their way: kneeling up in front of them) */
+        Vector3 bp = b->hasGoal ? b->goal : actor_joint(b, BONE_PELVIS);
+        if (flat_dist(actor_joint(a, BONE_PELVIS), bp) < 1.0f * a->ch->measure.s) samePlace = true;
+    }
     if ((d > reach && !samePlace) || (x->tactor >= 0 && c->action == EA_HUG)) {
         float standoff = foot ? 0.42f : x->tactor >= 0 ? 0.40f : x->hasPoint ? 0.42f : 0.36f;
         if (low) standoff = 0.34f;
@@ -1288,8 +1308,8 @@ static bool straddle_geom(const EmoteStage *s, int ai, int bi, StagePostureState
             break;
         }
         case SP_SIT: case SP_SIT_FLOOR: case SP_KNEEL: case SP_KNEEL2: case SP_SLUMP_WALL: case SP_CROUCH: case SP_COWER:
-            /* on the lap, facing them */
-            at = Vector3Lerp(pel, knees, 0.45f);
+            /* on the lap, facing them: out on the thighs, room between them for hands */
+            at = Vector3Lerp(pel, knees, 0.6f);
             face = flatv(vsub(pel, knees));
             top = at.y + b->ch->measure.thighR;
             break;
@@ -1498,6 +1518,9 @@ static bool kneel_spot(const EmoteStage *s, StageAct *x, int pi, int by, Vector3
                 for (int j = 0; j < (int)(sizeof body / sizeof body[0]) && ok; j++)
                     if (flat_dist(actor_joint(b, body[j]), q) < 0.24f * sc) ok = false;
             }
+            /* (and the shins and feet, back behind the knees, not through a wall) */
+            float qy = flat_dist(look, q) > 0.1f ? yaw_to(q, look) : a->ch->yaw;
+            if (s->world.blocked && s->world.blocked(s->world.user, vsub(q, vmul(fwd_of(qy), 0.45f * sc)), 0.1f)) continue;
             if (!ok) continue;
             float d = flat_dist(q, want);
             float score = by >= 0 ? fabsf(d - 0.3f * sc) : d;
@@ -2170,6 +2193,64 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         start_cmd(s, &lc);
         return;
     }
+    /* "straightening", said of someone sitting, kneeling, astride or lying: they sit (kneel) up
+     * straight where they are (from bent over a table, or a lean on a wall, it's standing up) */
+    if (cmd->weak && cmd->action == EA_STAND && !a->hasGoal &&
+        (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR || a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2 ||
+         a->post.kind == SP_LIE || a->post.kind == SP_STRADDLE || a->post.kind == SP_CRAWL)) {
+        if (a->post.slouch != 0.0f) {
+            StagePostureState ps = a->post;
+            ps.slouch = 0.0f;
+            set_posture(a, ps, 0.6f);
+            a->prevPost = a->post;
+        }
+        return;
+    }
+    /* "the shake in his arms as they push at the rough boards", of someone on all fours or
+     * on their knees: their hands are on the floor they're on, or on a wall right there; not a
+     * crawl over to the wall */
+    if ((cmd->action == EA_HOLD || cmd->action == EA_PLACE || cmd->action == EA_PUSH || cmd->action == EA_TOUCH) &&
+        cmd->target.kind == ER_SURFACE && cmd->eff != EP_FOOT &&
+        (a->post.kind == SP_CRAWL || a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2)) {
+        Vector3 pt, n;
+        if (cmd->target.id == EMS_FLOOR ||
+            !surface_near(s, cmd->target.id, actor_joint(a, BONE_CHEST), 0.7f * a->ch->measure.s, &pt, &n))
+            return;
+    }
+    /* someone on all fours who puts a hand on someone, or whose hand someone takes: up on their
+     * knees first, in front of the other ("crawls to her ... she takes his wrist") */
+    if (cmd->target.kind == ER_ACTOR && !cmd->implied) {
+        bool handy = cmd->action == EA_PLACE || cmd->action == EA_TOUCH || cmd->action == EA_STROKE || cmd->action == EA_HOLD ||
+                     cmd->action == EA_PAT || cmd->action == EA_SHAKE || cmd->action == EA_PULL || cmd->action == EA_GIVE;
+        int ti = stage_of(s, cmd->target.id), up = -1, by = -1;
+        /* (or on the way to them on all fours: "crawls over to her and takes her hand") */
+        bool crawling = a->post.kind == SP_CRAWL;
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !crawling && ti >= 0; i++) {
+            const StageAct *o = &s->acts[i];
+            crawling = o->live && !o->ending && o->actor == ai && o->cmd.action == EA_CRAWL && o->tactor == ti;
+        }
+        if (handy && ti >= 0 && ti != ai && crawling && cmd->eff != EP_FOOT && cmd->eff != EP_HEAD)
+            up = ai, by = ti;
+        else if (handy && ti >= 0 && ti != ai && s->actors[ti].post.kind == SP_CRAWL &&
+                 (cmd->target.part == EP_HAND || cmd->target.part == EP_FINGER || cmd->target.part == EP_FOREARM ||
+                  cmd->target.part == EP_FIST))
+            up = ti, by = ai;
+        if (up >= 0) {
+            EmoteCmd k;
+            memset(&k, 0, sizeof k);
+            k.actor = s->actors[up].cast;
+            k.action = EA_KNEEL;
+            k.mode = EM_HOLD;
+            k.target.kind = ER_ACTOR;
+            k.target.id = s->actors[by].cast;
+            k.rel = EREL_FRONT;
+            k.intensity = k.speed = 1.0f;
+            k.group = cmd->group;
+            k.clause = -1;
+            k.implied = true;
+            start_cmd(s, &k);
+        }
+    }
     StageAct *x = act_new(s);
     x->cmd = *cmd;
     x->actor = ai;
@@ -2420,6 +2501,14 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         break;
     case EA_SWAY:
         x->chans = upright(a) ? CH_TORSO : CH_LEGS;
+        /* sitting with the feet on the floor (a bench, a chair): the body sways, the legs stay */
+        if (!upright(a) && (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR || a->post.kind == SP_STRADDLE)) {
+            float top = a->post.prop >= 0 ? s->props[a->post.prop].pos.y + s->props[a->post.prop].top : 0.0f;
+            if (a->post.kind != SP_SIT || top < 0.58f * a->ch->measure.s) {
+                x->chans = 0;   /* added on top, as an added piece is */
+                x->sub = 1;
+            }
+        }
         x->fadeIn = 0.5f;
         x->fadeOut = 0.6f;
         x->dur = mode == EM_ONCE ? 4.0f : loopDur;
@@ -2777,6 +2866,12 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         x->block = 0.9f;
         break;
     case EA_SIT:
+        /* "he's seated just right" of someone already astride, or sat: where they are already */
+        if (x->tactor < 0 && x->prop < 0 && cmd->obj.kind == ER_NONE && cmd->target.kind == ER_NONE && !a->hasGoal &&
+            (a->post.kind == SP_STRADDLE || a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR)) {
+            x->live = false;
+            return;
+        }
         x->chans = CH_POSTURE;
         setup_sit(s, x);
         if (x->post.prop < 0) after_walk(s, x);
@@ -2821,6 +2916,12 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
             const StageActor *b = &s->actors[x->tactor];
             float sc = a->ch->measure.s, d = (cmd->near > 0.0f ? cmd->near : 0.6f) * sc;
             Vector3 tp = flatv(b->ch->position);
+            /* someone sitting is where their feet are: in front of them is from their hips, close
+             * in between their knees (as the text says, or near enough to touch) */
+            if (b->post.kind == SP_SIT || b->post.kind == SP_SIT_FLOOR) {
+                tp = flatv(actor_joint(b, BONE_PELVIS));
+                d = (cmd->near > 0.0f ? fmaxf(cmd->near, 0.42f) : 0.72f) * sc;
+            }
             Vector3 spot = direct_spot(s, ai, x->tactor, tp, fwd_of(b->ch->yaw), d, -1);
             float yaw = yaw_to(spot, tp);
             if (flat_dist(spot, a->ch->position) > 0.08f * sc || fabsf(wrapf(yaw - a->ch->yaw)) > 0.3f)
@@ -2972,6 +3073,13 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     case EA_PIECE: {
         const EmotePiece *pc = emote_piece_get(cmd->ext);
         if (!pc) { x->live = false; return; }
+        /* the same piece again ("lets her thighs fall apart ... wider"): it takes over from the one
+         * going, rather than adding on to it (an added piece twice is twice as far) */
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            StageAct *o = &s->acts[i];
+            if (o != x && o->live && !o->ending && o->actor == ai && o->cmd.action == EA_PIECE && o->cmd.ext == cmd->ext)
+                act_end(s, o, 0.3f);
+        }
         x->side = cmd->effSide == ES_LEFT ? 0 : 1;
         x->chans = piece_chans(pc, x->side);
         x->fadeIn = fmaxf(pc->fade, 0.02f) / sp;
@@ -2987,7 +3095,54 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     }
     if (!x->live) return;
     if (x->dur > 0.0f && x->block > x->dur) x->block = x->dur;
+    /* a moment's sigh, laugh or flinch from someone whose mouth is held on someone (a kiss
+     * that goes on, a mouth on them in a position): it doesn't take the mouth off them */
+    if (x->dur > 0.0f && !(x->chans & (CH_LOCO | CH_POSTURE | CH_ARMS | CH_LEGS)))
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            const StageAct *o = &s->acts[i];
+            if (o != x && o->live && !o->ending && o->actor == ai && (o->chans & x->chans) && head_contact(o) &&
+                o->dur <= 0.0f) {
+                x->live = false;
+                return;
+            }
+        }
+    /* a foot on someone whose face is in your lap: there's no way under them to there; nor
+     * leaning in to them (down after their face, folded over them) */
+    if ((x->eff == EP_FOOT || x->cmd.action == EA_LEAN) && x->tactor >= 0)
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            const StageAct *o = &s->acts[i];
+            if (o != x && o->live && !o->ending && o->actor == x->tactor && o->tactor == ai && head_contact(o) &&
+                (x->eff == EP_FOOT || o->tpart >= EP_STOMACH)) {
+                x->live = false;
+                return;
+            }
+        }
     end_overlapping(s, ai, x->chans, x);
+    /* (and their face coming down there takes it off; nor do they go on leaning in to that face,
+     * after it down into their own lap) */
+    if (head_contact(x) && x->tactor >= 0)
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            StageAct *o = &s->acts[i];
+            if (!o->live || o->ending || o->actor != x->tactor || o->tactor != ai) continue;
+            if (o->eff == EP_FOOT || (o->cmd.action == EA_LEAN && x->tpart >= EP_STOMACH)) act_end(s, o, 0.6f);
+        }
+    /* someone getting up, kneeling, climbing onto a lap...: a foot resting on them comes off
+     * (a boot pressed to him as he kneels isn't still up there once he's astride her) */
+    if ((x->chans & CH_POSTURE) && !cmd->implied)
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            StageAct *o = &s->acts[i];
+            if (o->live && !o->ending && o->actor != ai && o->tactor == ai && o->eff == EP_FOOT) act_end(s, o, 0.4f);
+        }
+    /* a mouth going where one's own hand rests ("his hand on her crotch", then his mouth on
+     * her): the hand comes off it, or it'd be at his own face */
+    if (head_contact(x) && x->tactor >= 0)
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            StageAct *o = &s->acts[i];
+            if (o != x && o->live && !o->ending && o->actor == ai && o->tactor == x->tactor &&
+                (o->eff == EP_HAND || o->eff == EP_FINGER) && o->tpart == x->tpart &&
+                (o->cmd.action == EA_PLACE || o->cmd.action == EA_TOUCH || o->cmd.action == EA_HOLD))
+                act_end(s, o, 0.5f);
+        }
     if (!cmd->implied) s->focus = ai;
 }
 
@@ -3484,7 +3639,21 @@ static void step_act(EmoteStage *s, StageAct *x, float dt)
             float sc = a->ch->measure.s;
             Vector3 me = a->ch->position, tp = me;
             float stop = 0.0f;
-            if (x->tactor >= 0) { tp = s->actors[x->tactor].ch->position; stop = 0.75f * sc; }
+            if (x->tactor >= 0) {
+                /* in front of them (behind, if the text says so), the head short of their feet */
+                const StageActor *b = &s->actors[x->tactor];
+                bool seated = b->post.kind == SP_SIT || b->post.kind == SP_SIT_FLOOR;
+                Vector3 bp = seated ? flatv(actor_joint(b, BONE_PELVIS)) : flatv(b->ch->position);
+                Vector3 dir = fwd_of(b->ch->yaw);
+                if (x->cmd.rel == EREL_BEHIND) dir = vmul(dir, -1.0f);
+                Vector3 spot = direct_spot(s, x->actor, x->tactor, bp, dir, (seated ? 1.1f : 0.85f) * sc, -1);
+                x->sub = 2;
+                if (flat_dist(spot, me) > 0.1f) {
+                    go_to(s, x, spot, yaw_to(spot, bp), true);
+                    a->speedMul = act_sp(x);
+                }
+                break;
+            }
             else if (x->prop >= 0) {
                 const EmoteStageProp *p = &s->props[x->prop];
                 tp = p->pos;
@@ -3639,8 +3808,11 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
     }
 
     bool crawl = a->post.kind == SP_CRAWL;
+    /* a step or two on the knees (closer to someone, kneeling in front of them): not up and down */
+    bool shuffle = a->hasGoal && (a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2) && a->post.prop < 0 &&
+                   a->postT >= a->postDur && flat_dist(a->goal, c->position) < 0.7f * c->measure.s;
     if (a->hasGoal) {
-        if (!upright(a) && !(crawl && a->postT >= a->postDur)) {
+        if (!upright(a) && !(crawl && a->postT >= a->postDur) && !shuffle) {
             if (a->post.kind != SP_STAND && !crawl) set_posture(a, standing(), 0.85f);
             a->speed = 0.0f;
         } else {
@@ -3651,7 +3823,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                 float diff = wrapf(head - c->yaw);
                 float rate = TURN_RATE * (crawl ? 0.4f : 1.0f);
                 c->yaw = wrapf(c->yaw + clampf(diff, -rate * dt, rate * dt));
-                float maxSp = (crawl ? CRAWL_SPEED : WALK_SPEED) * (a->speedMul > 0 ? a->speedMul : 1.0f);
+                float maxSp = (crawl || shuffle ? CRAWL_SPEED : WALK_SPEED) * (a->speedMul > 0 ? a->speedMul : 1.0f);
                 if (a->goalKeepFacing) maxSp *= 0.55f;
                 float want = (!a->goalKeepFacing && fabsf(diff) > 1.4f) ? 0.0f : fminf(maxSp, dist * 2.4f + 0.12f);
                 a->speed += clampf(want - a->speed, -4.0f * dt, 3.0f * dt);
@@ -4014,7 +4186,11 @@ static void apply_body(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
         break;
     }
     case EA_SWAY:
-        if (x->chans & CH_TORSO) {
+        if (x->sub == 1) {   /* sitting: the chest and the head only */
+            float b = sinf(x->t * 2.0f * PI * 0.45f) * w * I;
+            rig_add(p, BONE_SPINE, 0, 1.5f * b, 3.0f * b, 1);
+            rig_add(p, BONE_CHEST, 0, 1.0f * b, 2.0f * b, 1);
+        } else if (x->chans & CH_TORSO) {
             float b = sinf(x->t * 2.0f * PI * 0.55f) * w * I;
             rig_add(p, BONE_PELVIS, 0, 2.0f * b, 3.0f * b, 1);
             rig_add(p, BONE_CHEST, 0, -1.5f * b, -2.5f * b, 1);
@@ -4105,15 +4281,22 @@ static void apply_bend(StageActor *a, Pose *p)
 /* Hands that should be on something low and can't get there (leaning on a barrel, a hand on
  * someone's knee) stop short in the air. Bend forward at the waist, from the spine up, until the
  * lowest such hand is in reach: the smallest bend that does it, up to 55 degrees more. */
-static void reach_fix(StageActor *a, Pose *p)
+static float clear_of_others(const EmoteStage *s, int ai);
+
+static void reach_fix(EmoteStage *s, int ai, Pose *p, float dt)
 {
+    StageActor *a = &s->actors[ai];
     /* leaning on the hands solves its own bend (rig_posture), and more on top of it folded the
      * body past flat with the head under the table. Sitting, they lean forward from the seat to
      * someone standing in front of them, not only down to something low. */
-    bool seated = (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR) && a->postT >= a->postDur && !a->hasGoal;
-    if (!upright(a) && !seated) return;
+    bool seated = (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR) && posed(a) && !a->hasGoal;
     Character *c = a->ch;
-    for (int pass = 0; pass < 2; pass++) {
+    /* How far is worked out on a copy, and the body goes there at a bending pace: the hand it's
+     * for can be on someone it also moves (a fist in his hair tipping his head back), and a bend
+     * snapped to each frame's answer rocked back and forth from one frame to the next. */
+    float want = 0.0f;
+    Pose q = *p;
+    for (int pass = 0; pass < 2 && (upright(a) || seated); pass++) {
         Vector3 piv = rig_jpos(a->world, BONE_SPINE);
         float need = 0.0f, wt = 0.0f;
         for (int h = 0; h < 2; h++) {
@@ -4134,20 +4317,310 @@ static void reach_fix(StageActor *a, Pose *p)
             need = fmaxf(need, th);
             wt = fmaxf(wt, clampf(g->w, 0.0f, 1.0f));
         }
-        if (need <= 0.0f) return;
+        if (need <= 0.0f) break;
         float d = need * RAD2DEG * wt;
-        rig_add(p, BONE_SPINE, d * 0.55f, 0, 0, 1);
-        rig_add(p, BONE_CHEST, d * 0.45f, 0, 0, 1);
-        rig_add(p, BONE_NECK, -d * 0.2f, 0, 0, 1);
-        rig_compute(c, p, a->world, NULL);
+        want += d;
+        rig_add(&q, BONE_SPINE, d * 0.55f, 0, 0, 1);
+        rig_add(&q, BONE_CHEST, d * 0.45f, 0, 0, 1);
+        rig_add(&q, BONE_NECK, -d * 0.2f, 0, 0, 1);
+        rig_compute(c, &q, a->world, NULL);
     }
+    /* Not bending down onto someone to get there, though: the head and chest keep a hand's
+     * breadth off anyone else's (or no nearer than they were), and the hand stops short. Down
+     * past someone kneeling with their face in her lap to his groin behind it, she folded flat
+     * over his back. */
+    float cap = 90.0f;
+    if (want > 0.0f && s->actorCount > 1) {
+        const float gap = 0.06f * c->measure.s;
+        rig_compute(c, p, a->world, NULL);
+        float floor0 = fminf(-gap, clear_of_others(s, ai));
+        for (float d = want; d > 0.0f; d -= 4.0f) {
+            Pose r = *p;
+            rig_add(&r, BONE_SPINE, d * 0.55f, 0, 0, 1);
+            rig_add(&r, BONE_CHEST, d * 0.45f, 0, 0, 1);
+            rig_add(&r, BONE_NECK, -d * 0.2f, 0, 0, 1);
+            rig_compute(c, &r, a->world, NULL);
+            if (clear_of_others(s, ai) <= floor0 + 0.002f) break;
+            cap = fmaxf(d - 4.0f, 0.0f);
+        }
+    }
+    /* (the limit eased too: worked out afresh each frame it came out a step one way, then the
+     * other, and the head snapped back and forth with it) */
+    a->reachCut += (90.0f - cap - a->reachCut) * fminf(dt * 4.0f, 1.0f);
+    want = fminf(want, 90.0f - a->reachCut);
+    /* (towards it smoothly, at most 90 degrees a second; letting go is a little quicker) */
+    float diff = want - a->reachLean, step = fminf(fabsf(diff) * fminf(dt * 6.0f, 1.0f), (diff > 0.0f ? 90.0f : 120.0f) * dt);
+    a->reachLean += diff > 0.0f ? step : -step;
+    if (a->reachLean < 0.05f) {
+        a->reachLean = 0.0f;
+        rig_compute(c, p, a->world, NULL);
+        return;
+    }
+    float d = a->reachLean;
+    rig_add(p, BONE_SPINE, d * 0.55f, 0, 0, 1);
+    rig_add(p, BONE_CHEST, d * 0.45f, 0, 0, 1);
+    rig_add(p, BONE_NECK, -d * 0.2f, 0, 0, 1);
+    rig_compute(c, p, a->world, NULL);
+}
+
+/* ------------------------------------------------------------------ the body as capsules */
+
+/* each person as a few capsules (round-ended rods), for telling when two bodies, or an arm and its
+ * own body, have gone into each other: the head, the torso, the thighs and shins, the upper arms
+ * and the forearms with the hand */
+enum { BS_HEAD, BS_TORSO, BS_THIGH_L, BS_THIGH_R, BS_SHIN_L, BS_SHIN_R, BS_UPARM_L, BS_UPARM_R, BS_FOREARM_L, BS_FOREARM_R, BS_COUNT };
+typedef struct BodySeg { Vector3 a, b; float r; } BodySeg;
+
+static const char *const BODY_SEG_NAME[BS_COUNT] = { "head", "torso", "left thigh", "right thigh", "left shin", "right shin",
+                                                     "left upper arm", "right upper arm", "left forearm", "right forearm" };
+
+static void body_segs(const StageActor *a, BodySeg *g)
+{
+    float sc = a->ch->measure.s;
+    Vector3 neck = actor_joint(a, BONE_NECK), head = actor_joint(a, BONE_HEAD);
+    Vector3 up = vnorm(vsub(head, neck));
+    g[BS_HEAD] = (BodySeg){ vadd(head, vmul(up, 0.05f * sc)), vadd(head, vmul(up, 0.14f * sc)), 0.115f * sc };   /* (with the hair) */
+    g[BS_TORSO] = (BodySeg){ actor_joint(a, BONE_SPINE), neck, 0.11f * sc };
+    for (int h = 0; h < 2; h++) {
+        int th = h ? BONE_THIGH_R : BONE_THIGH_L, sh = h ? BONE_SHIN_R : BONE_SHIN_L, ft = h ? BONE_FOOT_R : BONE_FOOT_L;
+        int ua = h ? BONE_UPPERARM_R : BONE_UPPERARM_L, fa = h ? BONE_FOREARM_R : BONE_FOREARM_L, hd = h ? BONE_HAND_R : BONE_HAND_L;
+        Vector3 hand = actor_joint(a, hd), elbow = actor_joint(a, fa);
+        g[BS_THIGH_L + h] = (BodySeg){ actor_joint(a, th), actor_joint(a, sh), 0.075f * sc };
+        g[BS_SHIN_L + h] = (BodySeg){ actor_joint(a, sh), actor_joint(a, ft), 0.05f * sc };
+        g[BS_UPARM_L + h] = (BodySeg){ actor_joint(a, ua), elbow, 0.045f * sc };
+        /* (to the knuckles: past the wrist joint) */
+        g[BS_FOREARM_L + h] = (BodySeg){ elbow, vadd(hand, vmul(vnorm(vsub(hand, elbow)), 0.07f * sc)), 0.035f * sc };
+    }
+}
+
+/* the shortest distance between two segments */
+static float seg_dist(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+{
+    Vector3 d1 = vsub(q1, p1), d2 = vsub(q2, p2), r = vsub(p1, p2);
+    float a = Vector3DotProduct(d1, d1), e = Vector3DotProduct(d2, d2), f = Vector3DotProduct(d2, r);
+    float s = 0.0f, t = 0.0f;
+    if (a <= 1e-8f && e <= 1e-8f) return vlen(r);
+    if (a <= 1e-8f) t = clampf(f / e, 0.0f, 1.0f);
+    else {
+        float c = Vector3DotProduct(d1, r);
+        if (e <= 1e-8f) s = clampf(-c / a, 0.0f, 1.0f);
+        else {
+            float b = Vector3DotProduct(d1, d2), den = a * e - b * b;
+            s = den > 1e-8f ? clampf((b * f - c * e) / den, 0.0f, 1.0f) : 0.0f;
+            t = (b * s + f) / e;
+            if (t < 0.0f) { t = 0.0f; s = clampf(-c / a, 0.0f, 1.0f); }
+            else if (t > 1.0f) { t = 1.0f; s = clampf((b - c) / a, 0.0f, 1.0f); }
+        }
+    }
+    return vlen(vsub(vadd(p1, vmul(d1, s)), vadd(p2, vmul(d2, t))));
+}
+
+/* which pairs count: two people, every pair (a hand on someone rests on them, it doesn't sink
+ * in, so even forearms count, a little less); one person, an arm in their own torso or head, a
+ * head in their own thighs */
+static float seg_overlap(int u, int v, bool self)
+{
+    bool armU = u >= BS_UPARM_L, armV = v >= BS_UPARM_L;
+    if (!self) return armU || armV ? 0.6f : 1.0f;
+    if (armU == armV) return 0.0f;
+    int other = armU ? v : u, arm = armU ? u : v;
+    if (other == BS_TORSO) return arm >= BS_FOREARM_L ? 1.0f : 0.0f;   /* (the upper arm hangs against the side) */
+    if (other == BS_HEAD) return 1.0f;
+    return 0.0f;
+}
+
+/* Two bodies don't go into each other: a head or torso that a bend has put into someone else's
+ * head, torso or thighs (leaning in over someone kneeling close, reaching for their hair, a
+ * forward lean with someone on their lap) straightens up, back past upright a little if it has
+ * to, until it's clear. Not toward someone their own mouth is on (a kiss, a mouth on them): that
+ * closeness is the point. Worked out on a copy and eased into, like reach_fix. */
+static float clear_of_others(const EmoteStage *s, int ai)
+{
+    BodySeg g[BS_COUNT], o[BS_COUNT];
+    body_segs(&s->actors[ai], g);
+    float worst = -1.0f;   /* (less than nothing: that far clear) */
+    for (int bi = 0; bi < s->actorCount; bi++) {
+        if (bi == ai) continue;
+        bool mouth = false;
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !mouth; i++) {
+            const StageAct *x = &s->acts[i];
+            mouth = x->live && x->w > 0.0f && x->actor == ai && x->tactor == bi && head_contact(x);   /* (till it's off them) */
+        }
+        if (mouth) continue;
+        body_segs(&s->actors[bi], o);
+        static const int MINE[] = { BS_HEAD, BS_TORSO }, THEIRS[] = { BS_HEAD, BS_TORSO, BS_THIGH_L, BS_THIGH_R };
+        for (int u = 0; u < 2; u++)
+            for (int v = 0; v < 4; v++) {
+                const BodySeg *p = &g[MINE[u]], *q = &o[THEIRS[v]];
+                worst = fmaxf(worst, p->r + q->r - seg_dist(p->a, p->b, q->a, q->b));
+            }
+    }
+    return worst;
+}
+
+static void body_clear(EmoteStage *s, int ai, Pose *p, float dt)
+{
+    StageActor *a = &s->actors[ai];
+    Character *c = a->ch;
+    StagePosture k = a->post.kind;
+    float want = 0.0f;
+    const float allow = 0.015f * c->measure.s;
+    bool bends = k == SP_STAND || k == SP_SIT || k == SP_SIT_FLOOR || k == SP_KNEEL || k == SP_KNEEL2 || k == SP_STRADDLE;
+    if (bends && s->actorCount > 1 && clear_of_others(s, ai) > allow) {
+        /* the least straightening that clears it; the most it can (leaning back 12 degrees past
+         * upright) if nothing does */
+        Matrix keep[BONE_COUNT];
+        memcpy(keep, a->world, sizeof keep);
+        Vector3 pv = rig_jpos(a->world, BONE_PELVIS), nk = rig_jpos(a->world, BONE_NECK);
+        float pitch = atan2f(nk.z - pv.z, nk.y - pv.y) * RAD2DEG, most = fmaxf(pitch + 12.0f, 0.0f);
+        float best = 1e9f;
+        for (float d = 4.0f; d <= most + 0.01f; d += 4.0f) {
+            Pose q = *p;
+            rig_add(&q, BONE_SPINE, -d * 0.55f, 0, 0, 1);
+            rig_add(&q, BONE_CHEST, -d * 0.45f, 0, 0, 1);
+            rig_compute(c, &q, a->world, NULL);
+            float in = clear_of_others(s, ai);
+            if (in < best - 0.005f) best = in, want = d;
+            if (in <= allow) break;
+        }
+        memcpy(a->world, keep, sizeof keep);
+    }
+    /* legs in someone else's legs (kneeling close, then sat back, the other's knees together
+     * again): whoever's on their own feet or knees, not on their way somewhere, shifts back out
+     * of them, a little at a time */
+    bool free = (k == SP_STAND || k == SP_KNEEL || k == SP_KNEEL2 || k == SP_CROUCH) && !a->hasGoal && posed(a) &&
+                a->post.prop < 0 && a->post.height <= 0.01f;   /* (on the floor: not shuffled about on a bed) */
+    for (int bi = 0; bi < s->actorCount && free; bi++) {
+        if (bi == ai) continue;
+        const StageActor *b = &s->actors[bi];
+        if ((b->post.kind == SP_STRADDLE && b->post.onActor == ai) || b->post.kind == SP_LIE) continue;
+        /* (not out of someone they've just come in close to on purpose: "kneels close", a
+         * position's "near") */
+        bool mouth = false;
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !mouth; i++) {
+            const StageAct *x = &s->acts[i];
+            if (!x->live || x->ending) continue;
+            mouth = (x->w > 0.0f && head_contact(x) && ((x->actor == ai && x->tactor == bi) || (x->actor == bi && x->tactor == ai))) ||
+                    (x->actor == ai && x->tactor == bi && x->cmd.near > 0.0f && (x->chans & CH_POSTURE));
+        }
+        if (mouth) continue;
+        BodySeg g[BS_COUNT], o[BS_COUNT];
+        body_segs(a, g);
+        body_segs(b, o);
+        static const int MINE[] = { BS_TORSO, BS_THIGH_L, BS_THIGH_R, BS_SHIN_L, BS_SHIN_R }, THEIRS[] = { BS_THIGH_L, BS_THIGH_R, BS_SHIN_L, BS_SHIN_R };
+        float in = 0.0f;
+        for (int u = 0; u < 5; u++)
+            for (int v = 0; v < 4; v++)
+                in = fmaxf(in, g[MINE[u]].r + o[THEIRS[v]].r - seg_dist(g[MINE[u]].a, g[MINE[u]].b, o[THEIRS[v]].a, o[THEIRS[v]].b));
+        if (in <= 0.02f * c->measure.s) continue;
+        Vector3 away = flatv(vsub(actor_joint(a, BONE_PELVIS), actor_joint(b, BONE_PELVIS)));
+        if (vlen(away) < 1e-3f) away = fwd_of(c->yaw + PI);
+        a->shove = vadd(a->shove, vmul(vnorm(away), fminf(in * 3.0f, 0.4f) * dt * 6.0f));
+    }
+    /* (quick to get out of someone, slower to come back) */
+    float diff = want - a->clearLean, step = fminf(fabsf(diff) * fminf(dt * 8.0f, 1.0f), (diff > 0.0f ? 160.0f : 60.0f) * dt);
+    a->clearLean += diff > 0.0f ? step : -step;
+    if (a->clearLean < 0.05f) {
+        a->clearLean = 0.0f;
+        return;
+    }
+    rig_add(p, BONE_SPINE, -a->clearLean * 0.55f, 0, 0, 1);
+    rig_add(p, BONE_CHEST, -a->clearLean * 0.45f, 0, 0, 1);
+    rig_compute(c, p, a->world, NULL);
+}
+
+/* How far an arm (as it is in a->world now) is in a body: its own torso and head (the forearm;
+ * the upper arm only the head, it hangs against the side), or anyone else's torso and head (up to
+ * the wrist: a hand on them rests there). */
+static float arm_in_body(const EmoteStage *s, int ai, int h)
+{
+    const StageActor *a = &s->actors[ai];
+    float sc = a->ch->measure.s;
+    BodySeg g[BS_COUNT];
+    body_segs(a, g);
+    const BodySeg *up = &g[BS_UPARM_L + h], *fa = &g[BS_FOREARM_L + h];
+    Vector3 wrist = actor_joint(a, h ? BONE_HAND_R : BONE_HAND_L);
+    float in = 0.0f;
+    in = fmaxf(in, fa->r + g[BS_TORSO].r - seg_dist(fa->a, fa->b, g[BS_TORSO].a, g[BS_TORSO].b));
+    in = fmaxf(in, fa->r + g[BS_HEAD].r - seg_dist(fa->a, fa->b, g[BS_HEAD].a, g[BS_HEAD].b));
+    in = fmaxf(in, up->r + g[BS_HEAD].r - seg_dist(up->a, up->b, g[BS_HEAD].a, g[BS_HEAD].b));
+    for (int bi = 0; bi < s->actorCount; bi++) {
+        if (bi == ai) continue;
+        BodySeg o[BS_COUNT];
+        body_segs(&s->actors[bi], o);
+        for (int v = BS_HEAD; v <= BS_TORSO; v++) {
+            in = fmaxf(in, fa->r + o[v].r - seg_dist(fa->a, wrist, o[v].a, o[v].b) - 0.02f * sc);
+            in = fmaxf(in, up->r + o[v].r - seg_dist(up->a, up->b, o[v].a, o[v].b) - 0.02f * sc);
+        }
+    }
+    return in;
+}
+
+/* The arm reaching for its goal, the elbow swung round (about the line from the shoulder to the
+ * hand, the hand staying where it's going) as little as gets the arm out of a body: reaching up
+ * across the face to someone's hair, a hand down past the belly. Eased like the bends. */
+static void arm_ik_clear(EmoteStage *s, int ai, Pose *p, int h, float dt)
+{
+    StageActor *a = &s->actors[ai];
+    Character *c = a->ch;
+    StageLimbGoal g = a->hand[h];
+    if (!g.on || g.w <= 0.001f) {
+        a->armSwivel[h] = 0.0f;
+        return;
+    }
+    float sg = rig_sg(h);
+    Vector3 pole0 = vlen(g.pole) > 1e-4f ? vnorm(g.pole) : vnorm(v3(sg * 0.5f, -0.3f, -1.0f));
+    Vector3 axis = vsub(g.p, rig_jpos(a->world, RIG_UPPER[h]));
+    float want = 0.0f;
+    if (vlen(axis) > 1e-3f) {
+        axis = vnorm(axis);
+        Matrix keep[BONE_COUNT];
+        memcpy(keep, a->world, sizeof keep);
+        const float allow = 0.01f * c->measure.s;
+        /* nearest to where the elbow is now first, so it doesn't flip from side to side */
+        float best = 1e9f, cur = a->armSwivel[h];
+        float tries[13];
+        int nt = 0;
+        tries[nt++] = cur;
+        for (int k = 1; k <= 6; k++) {
+            tries[nt++] = cur + (float)k * 0.35f;
+            tries[nt++] = cur - (float)k * 0.35f;
+        }
+        for (int i = 0; i < nt; i++) {
+            float th = clampf(tries[i], -2.1f, 2.1f);
+            Pose q = *p;
+            StageLimbGoal g2 = g;
+            g2.pole = Vector3RotateByAxisAngle(pole0, axis, th);
+            rig_arm_ik(c, &q, a->world, h, &g2);
+            float in = arm_in_body(s, ai, h);
+            memcpy(a->world, keep, sizeof keep);
+            if (i == 0 && in <= allow) { best = in; want = th; break; }
+            if (in < best - 0.004f) best = in, want = th;
+            if (in <= allow) break;
+        }
+        /* (back toward the way it'd go of itself when nothing's in the way) */
+        if (best > allow && fabsf(want) < 1e-3f) want = 0.0f;
+        if (best <= allow && want == cur && fabsf(cur) > 1e-3f) {
+            Pose q = *p;
+            StageLimbGoal g2 = g;
+            float back = cur * (1.0f - fminf(dt * 2.0f, 1.0f));
+            g2.pole = Vector3RotateByAxisAngle(pole0, axis, back);
+            rig_arm_ik(c, &q, a->world, h, &g2);
+            if (arm_in_body(s, ai, h) <= allow) want = back;
+            memcpy(a->world, keep, sizeof keep);
+        }
+    }
+    float diff = want - a->armSwivel[h], step = fminf(fabsf(diff) * fminf(dt * 12.0f, 1.0f), 8.0f * dt);
+    a->armSwivel[h] += diff > 0.0f ? step : -step;
+    g.pole = vlen(axis) > 1e-3f ? Vector3RotateByAxisAngle(pole0, axis, a->armSwivel[h]) : pole0;
+    rig_arm_ik(c, p, a->world, h, &g);
 }
 
 /* A head contact: bends the back, chest, neck and head (yaw and pitch, or roll and pitch for
  * the side of the head) until the point of ours (x->sub: lips, forehead, the side of the head)
  * is on the target, a few passes measuring where it got to. A kiss on the lips tilts the head
  * so the noses pass, and when they lean in too they meet halfway. */
-static void apply_head_contact(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
+static void apply_head_contact(EmoteStage *s, StageActor *a, StageAct *x, Pose *p, float dt)
 {
     if (!head_contact(x) || x->phase == 0 || x->w <= 0.0f) return;
     Vector3 tw, tn;
@@ -4169,17 +4642,39 @@ static void apply_head_contact(EmoteStage *s, StageActor *a, StageAct *x, Pose *
         (void)b;
     }
     Vector3 tm = to_model(a, vadd(tw, vmul(tn, (lips ? 0.004f : 0.012f) * sc)));
+    /* kneeling to something low (a lap, someone seated): back onto the heels first, the hips
+     * down and back, and the bend from there (from upright knees the mouth can't come down
+     * to a seat's height, and the chest went into the one sat there) */
+    if ((a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2) && posed(a)) {
+        float low = rig_jpos(a->world, BONE_SPINE).y - tm.y;
+        if (low > -0.1f * sc) {
+            float drop = clampf(low + 0.12f * sc, 0.0f, 0.3f * sc) * rig_smooth(x->w);
+            p->local[BONE_PELVIS].t.y -= drop;
+            p->local[BONE_PELVIS].t.z -= drop * 0.0f;
+            rig_compute(c, p, a->world, a->skin);
+        }
+    }
     bool side = x->sub == EP_EAR || x->sub == EP_CHEEK;
     int hs = side ? (tm.x >= 0.0f ? 0 : 1) : 1;   /* the side of our head toward it */
     static const int J[4] = { BONE_SPINE, BONE_CHEST, BONE_NECK, BONE_HEAD };
     static const float SH[4] = { 0.3f, 0.3f, 0.22f, 0.18f };
     float tilt = lips ? 13.0f : 0.0f;
     Pose base = *p;
+    /* up to someone above (sat with them astride her lap): the chin comes up to them. Bent
+     * forward from the waist only, the head level, the forehead got there first, into his face. */
+    float up = 0.0f;
+    if (!side) {
+        Vector3 hp0;
+        rig_part(c, a->skin, (EmotePart)x->sub, hs, &hp0, NULL);
+        Vector3 d = vsub(tm, hp0);
+        up = clampf(atan2f(d.y, sqrtf(d.x * d.x + d.z * d.z) + 0.05f * sc) * RAD2DEG * 0.8f, 0.0f, 35.0f);
+    }
     float yaw = 0.0f, pitch = 0.0f, roll = 0.0f;
     for (int it = 0; it < 6; it++) {
         *p = base;
         for (int j = 0; j < 4; j++) rig_add(p, J[j], pitch * SH[j] * RAD2DEG, yaw * SH[j] * RAD2DEG, roll * SH[j] * RAD2DEG, 1);
         if (tilt > 0.0f) rig_add(p, BONE_HEAD, 0, 0, tilt, 1);
+        if (up > 0.0f) rig_add(p, BONE_NECK, -up * 0.4f, 0, 0, 1), rig_add(p, BONE_HEAD, -up * 0.6f, 0, 0, 1);
         rig_compute(c, p, a->world, a->skin);
         Vector3 hp;
         rig_part(c, a->skin, (EmotePart)x->sub, hs, &hp, NULL);
@@ -4194,14 +4689,28 @@ static void apply_head_contact(EmoteStage *s, StageActor *a, StageAct *x, Pose *
             dPitch = atan2f(sqrtf(u.x * u.x + u.z * u.z), u.y) - atan2f(sqrtf(v.x * v.x + v.z * v.z), v.y);
         }
         yaw = clampf(yaw + dYaw, -0.9f, 0.9f);
-        pitch = clampf(pitch + dPitch, -0.4f, 1.25f);
+        pitch = clampf(pitch + dPitch, -0.4f, 1.5f);
         roll = clampf(roll + dRoll, -0.75f, 0.75f);
         if (fabsf(dYaw) + fabsf(dPitch) + fabsf(dRoll) < 0.002f) break;
     }
+    /* (eased toward it: two people each aiming at the other's moving head, a kiss and the
+     * other's gaze, chased each other back and forth a frame behind) */
+    if (!x->hcSet) {
+        x->hcPitch = pitch, x->hcYaw = yaw, x->hcRoll = roll, x->hcUp = up;
+        x->hcSet = true;
+    } else {
+        float k = fminf(dt * 10.0f, 1.0f);
+        x->hcPitch += (pitch - x->hcPitch) * k;
+        x->hcYaw += (yaw - x->hcYaw) * k;
+        x->hcRoll += (roll - x->hcRoll) * k;
+        x->hcUp += (up - x->hcUp) * k;
+    }
+    pitch = x->hcPitch, yaw = x->hcYaw, roll = x->hcRoll, up = x->hcUp;
     float e = rig_smooth(x->w);
     *p = base;
     for (int j = 0; j < 4; j++) rig_add(p, J[j], pitch * SH[j] * RAD2DEG * e, yaw * SH[j] * RAD2DEG * e, roll * SH[j] * RAD2DEG * e, 1);
     if (tilt > 0.0f) rig_add(p, BONE_HEAD, 0, 0, tilt * e, 1);
+    if (up > 0.0f) rig_add(p, BONE_NECK, -up * 0.4f * e, 0, 0, 1), rig_add(p, BONE_HEAD, -up * 0.6f * e, 0, 0, 1);
     (void)sc;
 }
 
@@ -5098,7 +5607,7 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
     for (int i = 0; i < n; i++) apply_head(s, a, acts[i], p);
     apply_manip(s, ai, p, false);   /* someone holding them moves them */
     rig_compute(c, p, a->world, a->skin);
-    for (int i = 0; i < n; i++) apply_head_contact(s, a, acts[i], p);
+    for (int i = 0; i < n; i++) apply_head_contact(s, a, acts[i], p, dt);
     rig_compute(c, p, a->world, a->skin);
 
     /* hands holding things rest in front of the body */
@@ -5113,9 +5622,10 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
     for (int i = 0; i < n; i++) apply_legs(s, a, acts[i]);
     apply_manip(s, ai, p, true);
     rig_compute(c, p, a->world, NULL);
-    reach_fix(a, p);
+    reach_fix(s, ai, p, dt);
+    body_clear(s, ai, p, dt);
 
-    for (int h = 0; h < 2; h++) rig_arm_ik(c, p, a->world, h, &a->hand[h]);
+    for (int h = 0; h < 2; h++) arm_ik_clear(s, ai, p, h, dt);
     for (int h = 0; h < 2; h++) rig_leg_ik(c, p, a->world, h, &a->foot[h]);
     for (int i = 0; i < n; i++) apply_post(s, a, acts[i], p);
     rig_compute(c, p, a->world, a->skin);
@@ -5586,6 +6096,44 @@ float emote_stage_wall_clip(const EmoteStage *s, int ai, int *boneOut)
             if (boneOut) *boneOut = b;
         }
     }
+    return worst;
+}
+
+Vector3 emote_stage_part_point(const EmoteStage *s, int ai, EmotePart part, int side)
+{
+    if (ai < 0 || ai >= s->actorCount) return (Vector3){ 0 };
+    return actor_part(&s->actors[ai], part, side, NULL);
+}
+
+float emote_stage_body_overlap(const EmoteStage *s, int ai, int bi, const char **partA, const char **partB)
+{
+    if (partA) *partA = NULL;
+    if (partB) *partB = NULL;
+    if (ai < 0 || bi < 0 || ai >= s->actorCount || bi >= s->actorCount) return 0.0f;
+    BodySeg ga[BS_COUNT], gb[BS_COUNT];
+    body_segs(&s->actors[ai], ga);
+    body_segs(&s->actors[bi], gb);
+    bool self = ai == bi;
+    /* (a mouth on someone is meant to be there: that head against them doesn't count) */
+    bool mouthA = false, mouthB = false;
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !self; i++) {
+        const StageAct *x = &s->acts[i];
+        if (!x->live || x->w <= 0.0f || !head_contact(x)) continue;   /* (one ending still: till it's off them) */
+        mouthA |= x->actor == ai && x->tactor == bi;
+        mouthB |= x->actor == bi && x->tactor == ai;
+    }
+    float worst = 0.0f;
+    for (int u = 0; u < BS_COUNT; u++)
+        for (int v = self ? u + 1 : 0; v < BS_COUNT; v++) {
+            float w = seg_overlap(u, v, self);
+            if (w <= 0.0f || (mouthA && u == BS_HEAD) || (mouthB && v == BS_HEAD)) continue;
+            float in = (ga[u].r + gb[v].r - seg_dist(ga[u].a, ga[u].b, gb[v].a, gb[v].b)) * w;
+            if (in > worst) {
+                worst = in;
+                if (partA) *partA = BODY_SEG_NAME[u];
+                if (partB) *partB = BODY_SEG_NAME[v];
+            }
+        }
     return worst;
 }
 

@@ -202,6 +202,10 @@ typedef struct StageActor {
     bool feetPlanted;
     Vector3 footLock[2];         /* world: where each foot is planted (posture) */
     float bend;                  /* forward bend for reaching low (radians) */
+    float reachLean;
+    float clearLean;           /* straightened up out of someone else's body (degrees, eased) */
+    float reachCut;            /* how much of 90 degrees reach_fix may not bend, to keep off others (eased) */
+    float armSwivel[2];        /* each elbow swung round the shoulder-hand line, out of a body (radians, eased) */             /* reach_fix's bend forward to a hand out of reach (degrees), eased */
     float crouchW;               /* extra knee bend for reaching the floor */
     Matrix world[MAX_BONES], skin[MAX_BONES];
 } StageActor;
@@ -224,6 +228,9 @@ typedef struct StageAct {
     float block;                 /* the next group waits until t >= block */
     bool ending;
     float age;                   /* seconds since it started (any phase) */
+    float hcPitch, hcYaw, hcRoll; /* a head contact's bend, eased toward what it aims at (radians) */
+    float hcUp;                  /* and its chin up to something above (degrees) */
+    bool hcSet;
     int prop;                    /* stage prop it's about (-1) */
     int tactor;                  /* stage actor it's about (-1) */
     int tpart, tside[2];         /* contacts: the part of them, and its side for each of our hands */
@@ -338,5 +345,13 @@ int emote_stage_describe(const EmoteStage *s, int stageActor, char *buf, int siz
 /* How far an actor's body pokes through the nearest wall (the deepest joint, allowing for the
  * flesh around it), 0 = clear. *bone (optional) gets the joint. */
 float emote_stage_wall_clip(const EmoteStage *s, int stageActor, int *bone);
+/* How far two actors' bodies have gone into each other (or, with a == b, an arm into its own
+ * body): each body as a few capsules (head, torso, thighs, shins, upper arms, forearms with the
+ * hand), the deepest overlap in metres (a forearm's counts a little less: it rests on people), 0 =
+ * clear. *partA / *partB (optional) get the two parts' names. */
+float emote_stage_body_overlap(const EmoteStage *s, int a, int b, const char **partA, const char **partB);
+/* Where on an actor a part is, in the world: the surface point the stage aims contacts at
+ * (EP_MOUTH the lips, EP_GROIN the front of the hips...; side 0 left, 1 right). */
+Vector3 emote_stage_part_point(const EmoteStage *s, int stageActor, EmotePart part, int side);
 
 #endif

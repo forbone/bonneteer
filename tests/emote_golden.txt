@@ -44,7 +44,7 @@ Mira peers over his shoulder. "That's a fine find. Could fetch a good price."
 @text
 *She lifts the small box, gives it a sharp tap, and flips open a hidden compartment in the bottom.* "Bet you didn't see that one coming. Perfect for stashing little secrets."
 @expect
-[1] Mira hold t=box i=0.6 hold
+[1] Mira hold t=box i=0.75 hold
 @end
 
 @case harvest-1795205349-4
@@ -243,7 +243,6 @@ Mera rolls her eyes, crouching by the crate. "Fine, stay put. Let's see what's i
 *William picks up the mug, gives it a suspicious sniff, and raises an eyebrow at Mira.* "You sure about this? It smells like something died in a brewery."
 @expect
 [1] William hold t=mug hold
-[1] William express sad hold
 [1] William express brow t=Mira once
 [1] William look t=Mira hold +
 @end

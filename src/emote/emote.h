@@ -272,6 +272,13 @@ typedef struct EmoteContext {
     EmotePosition pos[EMOTE_MAX_POSITIONS];
     bool youNamed;                     /* the narrator has called the player "the adventurer" */
     int lastSubj;                      /* who the narrator's last sentence was about, -1 */
+    /* a pronoun the text calls someone by besides their own (the model's slip: "her" for a man,
+     * "holding her there" with only one woman in the room), until it calls them by theirs again;
+     * 0 none (the parser's own pronoun numbers) */
+    unsigned char alsoCalled[EMOTE_MAX_ACTORS];
+    /* whose groin each one's hand was last on (-1 none), till they get up or go: "stroking him",
+     * "her fingers tighten around him" go on being there */
+    int handOn[EMOTE_MAX_ACTORS];
 } EmoteContext;
 
 void emote_context_init(EmoteContext *c);

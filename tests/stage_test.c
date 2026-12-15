@@ -3,7 +3,9 @@
  *   stage_test LOG... [--check] [--score]
  *
  * The log is a recorded conversation (a "# People:" header, then NARRATOR: / YOU: messages,
- * as emote_test --logs reads them). Each message is parsed with what the ones before it left
+ * as emote_test --logs reads them). The player is "You", unless a "# The player: Ada (he/him)"
+ * line (before the people) names them as a chat plug-in does: then they write as "ADA:" (or
+ * "YOU:"), in the first person, and narration calls them Ada. Each message is parsed with what the ones before it left
  * and played on the stage in a small furnished room (a bed against the back wall, a table, a
  * stool, a bench, a crate, a shelf; or, if the log has an "# In the room: two benches, a barrel
  * and a table..." line as the game writes it, that furniture, set along the walls); once everyone
@@ -16,6 +18,12 @@
  *   THROUGH  a hip, chest, head, knee or foot sunk into a piece of furniture (a bed, a crate...)
  *   MERGED   two bodies in each other (a hip or chest within a hand's width of the other's), not in a position
  *   WALL     some of the body more than 10 cm into a wall
+ *   INTO     at any moment while the message played, two bodies (or an arm and its own body) more
+ *            than 5 cm into each other (each body as capsules: emote_stage_body_overlap)
+ *   JERKS    someone's head snapping back and forth, frame to frame (a pose that flickers)
+ *
+ * (INTO and JERKS are counted apart from the rest: what the animation looks like on the way,
+ * not where everyone ends up. BONNETEER_FPS=60 plays at the viewer's frame rate instead of 30.)
  *
  * With --check it prints only the problems and exits with 1 if there were any.
  *
@@ -28,6 +36,9 @@
  *   ? Ilse near You [0.6]          hips within 0.6 m (default 0.9) of each other, seen from above
  *   ? Brisa not near You 2         ...or not
  *   ? You upright                  head over hips (within 40 degrees): not bent over or toppled
+ *   ? Nyra mouth near Mira groin [0.3]   a part of one within that far of a part of another, in
+ *                                  3-D (head, hips, chest, hand, foot: the nearer hand or foot;
+ *                                  mouth, groin: the points on the body a contact is aimed at)
  *   ? + Mira sit t=crate           a command of this message has all these words (whole words;
  *                                  "t=You" also matches "t=You.shoulder")
  *   ? - Hale place t=You           no command of this message has them all
@@ -209,6 +220,7 @@ static char *read_file(const char *path)
 /* the people of "#   Name (...)" lines, for messages they write ("MIRA:", their name in capitals) */
 static char g_people[EMOTE_MAX_ACTORS][64];
 static int g_npeople;
+static char g_player[64];   /* the player's name, if the log gives one ("# The player: Ada (he/him)") */
 
 static const char *person_line(const char *l)
 {
@@ -233,6 +245,7 @@ static bool message_start(const char *l)
 static int read_log(char *data, char *spec, int specSize, Msg *msgs)
 {
     g_npeople = 0;
+    g_player[0] = 0;
     snprintf(spec, (size_t)specSize, "You player they aliases=adventurer|the_adventurer");
     int nm = 0;
     char *lines[8192];
@@ -244,7 +257,18 @@ static int read_log(char *data, char *spec, int specSize, Msg *msgs)
     }
     for (int i = 0; i < nl; i++) {
         char *l = lines[i];
-        if (!strncmp(l, "# The adventurer", 16)) {
+        if (!strncmp(l, "# The player: ", 14) && strchr(l, '(')) {
+            /* "# The player: Ada (he/him)": the player has a name (a chat's persona), and writes
+             * under it ("ADA:"), as a plug-in sets the room up; "YOU:" is still them */
+            const char *open = strchr(l, '(');
+            char name[64];
+            snprintf(name, sizeof name, "%.*s", (int)(open - l - 15), l + 14);
+            for (char *p = name; *p; p++) if (*p == ' ') *p = '_';
+            const char *pr = strstr(open, "she/her") ? "she" : strstr(open, "he/him") ? "he" : "they";
+            snprintf(g_player, sizeof g_player, "%s", name);
+            if (g_npeople < EMOTE_MAX_ACTORS) snprintf(g_people[g_npeople++], sizeof g_people[0], "%s", name);
+            snprintf(spec, (size_t)specSize, "%s player %s", name, pr);
+        } else if (!strncmp(l, "# The adventurer", 16)) {
             const char *pr = strstr(l, "she/her") ? "she" : strstr(l, "he/him") ? "he" : "they";
             char rest[2048];
             snprintf(rest, sizeof rest, "%s", spec + strlen("You player they"));
@@ -265,7 +289,7 @@ static int read_log(char *data, char *spec, int specSize, Msg *msgs)
                      role[0] ? "|the_" : "", role);
         } else if (message_start(l) && nm < MAX_MSGS) {
             Msg *m = &msgs[nm];
-            m->speaker = !strcmp(l, "NARRATOR:") ? "narrator" : !strcmp(l, "YOU:") ? "You" : person_line(l);
+            m->speaker = !strcmp(l, "NARRATOR:") ? "narrator" : !strcmp(l, "YOU:") ? (g_player[0] ? g_player : "You") : person_line(l);
             size_t cap = 16384, len = 0;
             m->text = calloc(cap, 1);
             for (i++; i < nl; i++) {
@@ -304,7 +328,7 @@ static bool inside(const EmoteStageProp *p, Vector3 pos)
     return fabsf(lx) < p->half.x - 0.08f && fabsf(lz) < p->half.z - 0.08f;
 }
 
-static int g_problems = 0;
+static int g_problems = 0, g_into = 0, g_jerks = 0;
 
 static int strncasecmp_(const char *a, const char *b, int n)
 {
@@ -548,7 +572,37 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
     bool neg = !strncmp(rest, "not ", 4);
     if (neg) rest += 4;
     bool ok;
-    if (!strncmp(rest, "near ", 5)) {
+    /* "head near Wren hips 0.35": one part of one to a part of another (the nearer of two hands
+     * or feet) */
+    static const char *const PN[] = { "head", "hips", "chest", "hand", "foot", "mouth", "groin", NULL };
+    static const int PB[][2] = { { BONE_HEAD, BONE_HEAD }, { BONE_PELVIS, BONE_PELVIS }, { BONE_CHEST, BONE_CHEST },
+                                 { BONE_HAND_L, BONE_HAND_R }, { BONE_FOOT_L, BONE_FOOT_R }, { BONE_HEAD, BONE_HEAD }, { BONE_PELVIS, BONE_PELVIS } };
+    int pa = -1, pb = -1, m0, m1, m2, m3;
+    const char *w0 = word(rest, &m0), *w1 = word(w0 + m0, &m1), *w2 = word(w1 + m1, &m2), *w3 = word(w2 + m2, &m3);
+    for (int k = 0; PN[k]; k++) {
+        if ((int)strlen(PN[k]) == m0 && !strncmp(w0, PN[k], (size_t)m0)) pa = k;
+        if ((int)strlen(PN[k]) == m3 && !strncmp(w3, PN[k], (size_t)m3)) pb = k;
+    }
+    if (pa >= 0 && pb >= 0 && m1 == 4 && !strncmp(w1, "near", 4)) {
+        int bi = actor_named(st, w2, m2);
+        if (bi < 0) {
+            snprintf(why, (size_t)whySize, "nobody called %.*s", m2, w2);
+            return false;
+        }
+        float lim = 0.3f;
+        if (w3[m3]) lim = (float)atof(w3 + m3);
+        float d = 1e9f;
+        /* (the mouth and the groin: the points on the body the stage aims a contact at) */
+        static const EmotePart SURF[] = { EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_MOUTH, EP_GROIN };
+        for (int i = 0; i < 2; i++)
+            for (int j = 0; j < 2; j++) {
+                Vector3 u = SURF[pa] ? emote_stage_part_point(st, ai, SURF[pa], i) : joint(a, PB[pa][i]);
+                Vector3 v = SURF[pb] ? emote_stage_part_point(st, bi, SURF[pb], j) : joint(&st->actors[bi], PB[pb][j]);
+                d = fminf(d, Vector3Distance(u, v));
+            }
+        ok = d <= lim;
+        snprintf(why, (size_t)whySize, "%.2f m apart", d);
+    } else if (!strncmp(rest, "near ", 5)) {
         int m;
         const char *o = word(rest + 5, &m);
         int bi = actor_named(st, o, m);
@@ -659,6 +713,7 @@ int main(int argc, char **argv)
     }
     if (np > 1 || score) printf("\n");
     printf("%d problem%s\n", g_problems, g_problems == 1 ? "" : "s");
+    printf("bodies into each other in %d message%s, heads jerking in %d\n", g_into, g_into == 1 ? "" : "s", g_jerks);
     if (g_expect)
         printf("expectations: %d of %d hold (%.0f%%); messages with every expectation holding: %d of %d (%.0f%%)\n",
                g_expectOk, g_expect, 100.0 * g_expectOk / g_expect, g_msgsOk, g_msgs, 100.0 * g_msgsOk / g_msgs);
@@ -782,14 +837,70 @@ static int run_log(const char *path, bool check, bool score)
             }
         }
         emote_stage_play(st, &sc);
-        const float dt = 1.0f / 30.0f;
-        float t = 0;
+        const float dt = getenv("BONNETEER_FPS") ? 1.0f / (float)atof(getenv("BONNETEER_FPS")) : 1.0f / 30.0f;
+        /* the deepest two bodies go into each other while it plays, and heads snapping to and fro */
+        float into[8][8] = { { 0 } }, intoT[8][8] = { { 0 } };
+        const char *intoA[8][8] = { { 0 } }, *intoB[8][8] = { { 0 } };
+        Vector3 lastHead[8], lastStep[8];
+        int jerks[8] = { 0 };
+        for (int i = 0; i < st->actorCount && i < 8; i++) {
+            lastHead[i] = joint(&st->actors[i], BONE_HEAD);
+            lastStep[i] = (Vector3){ 0 };
+        }
+        float t = 0, lingerUntil = -1.0f;
+        /* BONNETEER_TRACE=NAME: where that person's head is, every frame (to see a pose
+         * that flickers, which the state after each message doesn't show) */
+        const char *trace = getenv("BONNETEER_TRACE");
+        int ti = -1;
+        for (int i = 0; trace && i < st->actorCount; i++)
+            if (!strcmp(cast.actors[st->actors[i].cast].name, trace)) ti = i;
         for (; t < 45.0f; t += dt) {
             emote_stage_update(st, dt);
-            if (t > 1.0f && !emote_stage_busy(st)) break;
+            for (int i = 0; i < st->actorCount && i < 8; i++) {
+                for (int j = i; j < st->actorCount && j < 8; j++) {
+                    const char *pa, *pb;
+                    float d = emote_stage_body_overlap(st, i, j, &pa, &pb);
+                    if (d > into[i][j]) into[i][j] = d, intoT[i][j] = t, intoA[i][j] = pa, intoB[i][j] = pb;
+                }
+                Vector3 h = joint(&st->actors[i], BONE_HEAD), step = Vector3Subtract(h, lastHead[i]);
+                /* (per 1/30 s, whatever the frame rate) */
+                float k = (1.0f / 30.0f) / dt, now = Vector3Length(step) * k, before = Vector3Length(lastStep[i]) * k;
+                if (now > 0.02f && before > 0.02f && Vector3DotProduct(step, lastStep[i]) < -0.5f * Vector3Length(step) * Vector3Length(lastStep[i]))
+                    jerks[i]++;
+                lastHead[i] = h;
+                lastStep[i] = step;
+            }
+            if (ti >= 0) {
+                const StageActor *a = &st->actors[ti];
+                Vector3 hd = joint(a, BONE_HEAD), pv = joint(a, BONE_PELVIS);
+                /* (and how far their mouth is from the other one's groin) */
+                float mg = 9.0f;
+                for (int j = 0; j < st->actorCount; j++)
+                    if (j != ti) mg = fminf(mg, Vector3Distance(emote_stage_part_point(st, ti, EP_MOUTH, 1), emote_stage_part_point(st, j, EP_GROIN, 1)));
+                printf("      t=%5.2f head (%5.2f %5.2f %5.2f) lean %5.1f mouth-groin %.2f\n", t, hd.x, hd.y, hd.z,
+                       atan2f(sqrtf((hd.x - pv.x) * (hd.x - pv.x) + (hd.z - pv.z) * (hd.z - pv.z)), hd.y - pv.y) * 57.3f, mg);
+            }
+            if (t > 1.0f && !emote_stage_busy(st)) {
+                /* (BONNETEER_LINGER=S: then S seconds more, as a viewer reading the message would) */
+                if (lingerUntil < 0.0f) lingerUntil = t + (getenv("BONNETEER_LINGER") ? (float)atof(getenv("BONNETEER_LINGER")) : 0.0f);
+                if (t >= lingerUntil) break;
+            }
         }
         for (int k = 0; k < 45; k++) emote_stage_update(st, dt);   /* a moment for the limbs */
         report(st, &cx, m + 1, check);
+        for (int i = 0; i < st->actorCount && i < 8; i++) {
+            const char *ni = cast.actors[st->actors[i].cast].name;
+            for (int j = i; j < st->actorCount && j < 8; j++) {
+                if (into[i][j] <= 0.05f) continue;
+                printf("  #%d INTO: %s's %s %.2f m into %s's %s (at %.1f s)\n", m + 1, ni, intoA[i][j], into[i][j],
+                       cast.actors[st->actors[j].cast].name, intoB[i][j], intoT[i][j]);
+                g_into++;
+            }
+            if (jerks[i] >= 2) {
+                printf("  #%d JERKS: %s's head snaps back and forth %d times\n", m + 1, ni, jerks[i]);
+                g_jerks++;
+            }
+        }
         check_expect(st, &sc, &cast, &msgs[m], m + 1, file);
     }
     for (int m = 0; m < nm; m++) free(msgs[m].text);
