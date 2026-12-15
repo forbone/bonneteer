@@ -2807,3 +2807,49 @@ Dorran catches Sela's grin with a cool glance. Then he returns Sela's smile.
 [1] Mira place eff=hand t=William.back hold
 @end
 
+
+# ---- a group's turns: each character writes "She ..." of herself, whoever spoke before
+
+@case group-turns-1
+@cast You player he; Mira she; Wren she
+@speaker Mira
+@conv group-turns
+@text
+*She sits down on the bench and smiles at Wren.*
+@expect
+[1] Mira sit t=bench hold
+[1] Mira express smile t=Wren once
+[1] Mira look t=Wren hold +
+@end
+
+@case group-turns-2
+@cast You player he; Mira she; Wren she
+@speaker Wren
+@conv group-turns
+@text
+*She crosses her arms and frowns.*
+@expect
+[1] Wren arms crossed t=Mira hold
+[1] Wren express frown once
+@end
+
+@case group-turns-3
+@cast You player he; Mira she; Wren she
+@speaker Mira
+@conv group-turns
+@text
+*She stands up and walks to the door.*
+@expect
+[1] Mira stand hold
+[1] Mira move t=door rel=to hold
+@end
+
+@case own-she-with-a-she-player
+@cast You player she; Mira she
+@speaker Mira
+@text
+*She waves.*
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+@end

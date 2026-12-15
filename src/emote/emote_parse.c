@@ -1527,6 +1527,12 @@ static int resolve_pron(Ctx *x, int pg, int pc, int subj, bool selfLikely)
     if (pc == PC_SUBJ) {
         int run = x->nsubj ? x->subj[0] : -1;
         if (run >= 0 && (pron_fits(x, run, pg) || !exists)) return run;
+        /* a character's message that opens on "She ..." before naming anyone: the one writing it,
+         * who writes of themselves in the third person ("*She crosses her arms*" from Wren, in a
+         * group where Mira had just spoken), not whoever the last message was about */
+        if (run < 0 && x->me >= 0 && !x->firstPerson && x->nsubjHist == 0 &&
+            x->nrecent <= (x->you >= 0 ? 1 : 0) && pron_fits(x, x->me, pg))
+            return x->me;
         /* the narrator's next message: "He lines himself up" goes on with whoever the last one
          * was about (not the player it addresses) */
         if (run < 0 && x->lastSubj >= 0 && x->lastSubj < x->cast->actorCount && pron_fits(x, x->lastSubj, pg))
