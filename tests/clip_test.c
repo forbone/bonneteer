@@ -3,7 +3,7 @@
  * For many random characters, in the bind pose and at several points of the idle animation (or,
  * with --sit, seated: see check_seated),
  * every torso / leg vertex (MB_TAG_BODY, which includes clothing painted onto the body) is
- * tested against each garment shell (skirts, coat tails, robes, capes, capelets). A horizontal ray is
+ * tested against each garment shell (skirts, coat tails, robes, capes, capelets, hoods). A horizontal ray is
  * cast from the body's vertical axis (through the pelvis) through the vertex; if the shell is
  * hit along that ray, the vertex must lie inside the shell's outermost hit. Anything further
  * out is the body showing through the garment.
@@ -196,7 +196,7 @@ static void skin_positions(const MeshBuilder *mb, const Matrix *skinMat, Vector3
 static const char *shell_name(const CharacterDesc *d, int s)
 {
     if (s + MB_TAG_SHELL0 == MB_TAG_CAPE) return "cape";
-    if (s + MB_TAG_SHELL0 == MB_TAG_CAPELET) return "capelet";
+    if (s + MB_TAG_SHELL0 == MB_TAG_CAPELET) return d->outfit.hood ? "hood" : "capelet";
     if (s < d->outfit.hemCount) {
         const Hem *h = &d->outfit.hems[s];
         if (h->fromWaist) return h->pleats ? "pleated skirt" : "skirt";
@@ -232,7 +232,7 @@ int main(int argc, char **argv)
         unsigned seed = start + (unsigned)k;
         CharacterDesc d;
         chargen_random_outfit(seed, -1, outfit, &d);
-        if (d.outfit.hemCount == 0 && !d.outfit.cape && !d.outfit.capelet) continue;   /* nothing to clip through */
+        if (d.outfit.hemCount == 0 && !d.outfit.cape && !d.outfit.capelet && !d.outfit.hood) continue;   /* nothing to clip through */
         Skeleton sk;
         MeshBuilder mb;
         mb_init(&mb);
