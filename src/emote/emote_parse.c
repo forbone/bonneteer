@@ -5045,10 +5045,15 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
 
     /* the actions: between asterisks, or if there are none, everything outside quotes. A
      * narrator's prose outside the asterisks counts too ("Mira rolls her eyes."): it speaks only
-     * in quotes. */
+     * in quotes. So does a character's who puts what they say in quotes ("She sits down."
+     * between "*she says*" and "Come here."): only one who quotes nothing speaks outside the
+     * asterisks ("*waves* Hello there"). */
     int len = (int)strlen(text);
-    bool stars = false;
-    for (int i = 0; i < len; i++) stars |= text[i] == '*';
+    bool stars = false, quotes = false;
+    for (int i = 0; i < len; i++) {
+        stars |= text[i] == '*';
+        quotes |= quote_mark(text, i, len);
+    }
     int i = 0;
     if (stars) {
         bool inside = false;
@@ -5058,8 +5063,9 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
             if (atStar || i == len) {
                 if (inside) process_action(x, segStart, i);
                 else if (i > segStart) {
-                    /* outside the asterisks: speech, quoted or not (narrators: only quoted) */
-                    if (cast->speaker < 0) split_quotes(x, segStart, i);
+                    /* outside the asterisks: speech, quoted or not (narrators, and anyone who
+                     * quotes: only quoted) */
+                    if (cast->speaker < 0 || quotes) split_quotes(x, segStart, i);
                     else speech(x, segStart, i, true);
                 }
                 if (i == len) break;

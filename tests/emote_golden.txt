@@ -79,9 +79,11 @@ William puffs out his chest, striding to the table. "Watch this, Mira." He snatc
 @text
 William glances up from examining the skull on the floor. "Take care out there." *He straightens, giving a slight nod.*
 @expect
-[1] William stand hold
-[1] William nod t=You i=0.5 once
-[1] William look t=You hold +
+[1] William look t=dir:up hold
+[1] William look t=skull hold
+[2] William stand hold
+[2] William nod t=You i=0.5 once
+[2] William look t=You hold +
 @end
 
 @case harvest-1795205349-7
