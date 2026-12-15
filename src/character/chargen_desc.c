@@ -17,7 +17,8 @@ typedef enum FieldType { FT_FLOAT, FT_BOOL, FT_COLOR, FT_ENUM, FT_INT } FieldTyp
 
 /* F_NEW: a part added after descriptions were first saved. A description that names every older
  * field (one chargen_desc_write wrote before the part existed) reads without it, instead of taking
- * it from the seed, so a saved look stays the look it was. */
+ * it from the seed, so a saved look stays the look it was: a new part is off, and a new number is
+ * at the low end of its range, which is how things were before it. */
 enum { F_ADV = 1, F_CLOTHES = 2, F_NEW = 4 };
 
 typedef struct Field {
@@ -34,9 +35,9 @@ typedef struct Field {
 static const char *const RACE_K[] = { "human", "elf", "orc", "demon", "catfolk", NULL };
 static const char *const RACE_L[] = { "Human", "Elf", "Orc", "Succubus / incubus", "Catfolk" };
 static const char *const HAIR_K[] = { "buzz", "spiky", "messy", "bob", "hime", "long", "ponytail", "twintails", "buns", "wild",
-                                      "twin_ponytails", NULL };
+                                      "twin_ponytails", "half_up", NULL };
 static const char *const HAIR_L[] = { "Buzz cut", "Spiky", "Messy", "Bob", "Hime cut", "Long", "Ponytail", "Twin tails", "Buns", "Wild mane",
-                                      "Twin ponytails (long, low)" };
+                                      "Twin ponytails (long, low)", "Half-up (very long, gathered at the back)" };
 static const char *const FACIAL_K[] = { "none", "mustache", "goatee", "full_beard", "long_beard", NULL };
 static const char *const FACIAL_L[] = { "None", "Mustache", "Goatee", "Full beard", "Long beard" };
 static const char *const EXPR_K[] = { "neutral", "smile", "surprised", NULL };
@@ -139,6 +140,10 @@ static const Field FIELDS[] = {
     NCO("undershirtCol", "Shirt underneath: colour", "Top", undershirtCol, "cloth"),
     NBO("stripes", "Shirt underneath: striped", "Top", stripes),
     NCO("stripeCol", "Stripe colour", "Top", stripeCol, "cloth"),
+    NFL("frontGap", "Shirt underneath: how far the top is open over it", "Top", frontGap, 0.0f, 1.0f),
+    NBO("pintucks", "Shirt underneath: pintucked", "Top", pintucks),
+    NBO("buttons", "Buttons down the front", "Top", buttons),
+    NCO("buttonCol", "Button colour", "Top", buttonCol, "trim"),
 
     OBO("vest", "Vest or chest armour", "Vest", vest),
     OCO("vestCol", "Colour", "Vest", vestCol, "leather"),
@@ -170,6 +175,7 @@ static const Field FIELDS[] = {
     OBO("belt", "Belt", "Accessories", belt),
     OCO("beltCol", "Belt colour", "Accessories", beltCol, "leather"),
     OCO("buckleCol", "Buckle colour", "Accessories", buckleCol, "trim"),
+    NBO("beltUnder", "Belt on the shirt underneath (shows where the top is open)", "Accessories", beltUnder),
     OBO("sash", "Sash", "Accessories", sash),
     OCO("sashCol", "Sash colour", "Accessories", sashCol, "cloth"),
     OBO("gloves", "Gloves", "Accessories", gloves),
@@ -191,12 +197,17 @@ static const Field FIELDS[] = {
     OBO("choker", "Choker", "Accessories", choker),
     OCO("jewelCol", "Jewellery colour", "Accessories", jewelCol, "trim"),
     NBO("earrings", "Earrings", "Accessories", earrings),
+    NBO("hairClip", "Hair ornament", "Accessories", hairClip),
+    NCO("hairClipCol", "Hair ornament colour", "Accessories", hairClipCol, "trim"),
 
     NBO("capelet", "Capelet", "Capelet and collar", capelet),
     NCO("capeletCol", "Capelet colour", "Capelet and collar", capeletCol, "cloth"),
     NFL("capeletLen", "Capelet length", "Capelet and collar", capeletLen, 0.1f, 0.32f),
     NBO("collar", "High collar", "Capelet and collar", collar),
     NCO("collarCol", "Collar colour", "Capelet and collar", collarCol, "cloth"),
+    NBO("collarFrill", "Frill round the top of the collar", "Capelet and collar", collarFrill),
+    NBO("hood", "Hood (down, over the shoulders; not with a capelet)", "Capelet and collar", hood),
+    NCO("hoodCol", "Hood colour", "Capelet and collar", hoodCol, "cloth"),
     NCO("trimCol", "Trim colour (collar, capelet, cuffs)", "Capelet and collar", trimCol, "trim"),
 };
 #define FIELD_COUNT ((int)(sizeof FIELDS / sizeof FIELDS[0]))
@@ -423,7 +434,10 @@ bool chargen_desc_read(const char *text, CharacterDesc *out)
     chargen_random_outfit(seed, pre.race, pre.outfit, out);
     if (pre.older >= older)   /* written in full: the parts it doesn't name weren't there */
         for (int i = 0; i < FIELD_COUNT; i++)
-            if ((FIELDS[i].flags & F_NEW) && FIELDS[i].type == FT_BOOL) *b_ptr(&FIELDS[i], out) = false;
+            if (FIELDS[i].flags & F_NEW) {
+                if (FIELDS[i].type == FT_BOOL) *b_ptr(&FIELDS[i], out) = false;
+                else if (FIELDS[i].type == FT_FLOAT) *f_ptr(&FIELDS[i], out) = FIELDS[i].min;   /* the low end is how it was */
+            }
     each_pair(text, apply_pair, out);
     chargen_name_colours(out);
     return pre.keys > 0;
@@ -569,6 +583,7 @@ static const char *hair_words(HairStyle h)
     case HAIR_BUNS:      return "double-bun";
     case HAIR_WILD:      return "long, wild spiky";
     case HAIR_TWIN_PONYTAILS: return "long";
+    case HAIR_HALF_UP:   return "very long, straight";
     default:             return "";
     }
 }
@@ -632,7 +647,8 @@ int chargen_describe(const CharacterDesc *d, const char *who, const char *pronou
     lower_into(skinCol, sizeof skinCol, d->skinColorName ? d->skinColorName : skin_word(d->skin));
     put(&o, "%s %s a %s, %s%s %s with %s %s hair%s%s, %s eyes and %s skin.", named ? who : SUBJ[p], named ? "is" : IS[p], tall,
         build, muscle, what, hair_words(d->hairStyle), hairCol,
-        d->hairStyle == HAIR_TWIN_PONYTAILS ? " worn in two long ponytails" : "",
+        d->hairStyle == HAIR_TWIN_PONYTAILS ? " worn in two long ponytails"
+        : d->hairStyle == HAIR_HALF_UP ? " with a blunt fringe, half of it gathered up at the back" : "",
         d->ahoge ? " (one stubborn strand sticking up)" : "", eyeCol, skinCol);
 
     /* what the race adds */

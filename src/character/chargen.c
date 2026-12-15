@@ -92,6 +92,7 @@ static const NamedColor HAIR_COLORS[] = {
     { "Teal",       {  44, 168, 168, 255 }, 0.04f },
     { "Green",      {  92, 170,  84, 255 }, 0.04f },
     { "White",      { 246, 246, 250, 255 }, 0.03f },
+    { "Purple",     { 122,  62, 160, 255 }, 0.0f },   /* added later: some lavender rolls come out purple (roll_extras) */
 };
 
 static const NamedColor EYE_COLORS[] = {
@@ -132,12 +133,12 @@ static const Color FOREST[]       = { {  52, 120,  64, 255 }, {  96, 140,  60, 2
 
 /* Twin ponytails weigh nothing here: they come from roll_extras(), so adding them changed no other
  * seed's hair.                               buzz  spiky messy  bob   hime  long  pony  twin  buns  wild  2pony */
-static const float HAIR_W_MASC[HAIR_COUNT] = { 0.08f, 0.24f, 0.24f, 0.03f, 0.01f, 0.08f, 0.12f, 0.00f, 0.01f, 0.14f, 0.0f };
-static const float HAIR_W_FEM[HAIR_COUNT]  = { 0.01f, 0.04f, 0.12f, 0.12f, 0.10f, 0.20f, 0.16f, 0.10f, 0.07f, 0.04f, 0.0f };
+static const float HAIR_W_MASC[HAIR_COUNT] = { 0.08f, 0.24f, 0.24f, 0.03f, 0.01f, 0.08f, 0.12f, 0.00f, 0.01f, 0.14f, 0.0f, 0.0f };
+static const float HAIR_W_FEM[HAIR_COUNT]  = { 0.01f, 0.04f, 0.12f, 0.12f, 0.10f, 0.20f, 0.16f, 0.10f, 0.07f, 0.04f, 0.0f, 0.0f };
 static const float FACIAL_W[FACIAL_COUNT]  = { 0.0f, 0.15f, 0.35f, 0.35f, 0.15f };
 
 static const char *HAIR_NAMES[HAIR_COUNT] = {
-    "Buzz cut", "Spiky", "Messy", "Bob", "Hime cut", "Long", "Ponytail", "Twin tails", "Buns", "Wild mane", "Twin ponytails"
+    "Buzz cut", "Spiky", "Messy", "Bob", "Hime cut", "Long", "Ponytail", "Twin tails", "Buns", "Wild mane", "Twin ponytails", "Half-up"
 };
 static const char *FACIAL_NAMES[FACIAL_COUNT] = {
     "None", "Mustache", "Goatee", "Full beard", "Long beard"
@@ -1011,6 +1012,34 @@ static void roll_extras(CharacterDesc *d)
     o->earrings = uEar < (girly ? 0.3f : 0.08f);
 
     if ((d->hairStyle == HAIR_TWINTAILS || d->hairStyle == HAIR_LONG) && uHair < 0.3f) d->hairStyle = HAIR_TWIN_PONYTAILS;
+
+    /* The second lot, drawn after all of the first so none of those moved. */
+    o->hoodCol = rng_chance(r, 0.75f) ? o->top : outer;
+    o->buttonCol = rng_chance(r, 0.5f) ? PICK(r, TRIM) : col_scale(o->undershirt ? o->undershirtCol : o->top, 0.7f);
+    o->hairClipCol = rng_chance(r, 0.4f) ? (Color){ 226, 222, 214, 255 } : PICK(r, ACCENT);
+    const float gap = rng_range(r, 0.4f, 1.0f);
+    const float uHood = rng_float(r), uGap = rng_float(r), uBeltUnder = rng_float(r), uFrill = rng_float(r);
+    const float uButtons = rng_float(r), uTucks = rng_float(r), uClip = rng_float(r), uHair2 = rng_float(r);
+    const float uPurple = rng_float(r);
+    const Color purple = col_vary(r, HAIR_COLORS[COUNT_OF(HAIR_COLORS) - 1].c, 0.05f);
+
+    /*                       blade  mage  knight rogue  adv   vill  barb  dancer glad  ranger corsair */
+    static const float HOOD[]   = { 0.15f, 0.5f, 0.0f, 0.5f, 0.25f, 0.15f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f };
+    o->hood = o->topStyle == TOP_LONG && !o->capelet && !o->cape && !o->pauldrons && !o->scarf && uHood < HOOD[k];
+    o->frontGap = o->undershirt && o->topStyle == TOP_LONG && uGap < 0.45f ? gap : 0.0f;
+    o->beltUnder = o->belt && !o->sash && !o->lowRise && o->frontGap > 0.0f && uBeltUnder < 0.6f;
+    o->collarFrill = o->collar && uFrill < (girly ? 0.35f : 0.1f);
+    const bool closedTop = (o->topStyle == TOP_SHIRT || o->topStyle == TOP_LONG) && o->neckline < 0.05f && !o->vest;
+    o->buttons = (o->undershirt || closedTop) && uButtons < 0.2f;
+    o->pintucks = o->undershirt && !o->stripes && uTucks < 0.35f;
+    o->hairClip = d->hairStyle != HAIR_BUZZ && uClip < (girly ? 0.12f : 0.02f);
+
+    if ((d->hairStyle == HAIR_HIME && uHair2 < 0.35f) || (d->hairStyle == HAIR_LONG && uHair2 < 0.1f)) d->hairStyle = HAIR_HALF_UP;
+    if (d->hairColorName && !strcmp(d->hairColorName, "Lavender") && uPurple < 0.4f) {
+        d->hair = purple;
+        d->hairColorName = HAIR_COLORS[COUNT_OF(HAIR_COLORS) - 1].name;
+        d->brows = col_scale(d->hair, 0.7f);
+    }
 }
 
 /* everything but the race */
@@ -1182,7 +1211,7 @@ static void apply_race(CharacterDesc *d, Race race)
         d->tailCol = rng_chance(r, 0.5f) ? col_scale(d->skin, 0.85f) : d->wingCol;
         EYES_FROM(r, d, "Red", "Violet", "Gold", "Pink", "Amber");
         HAIR_FROM(r, d, "Black", "White", "Red", "Pink", "Lavender", "Silver", "Platinum");
-        if (d->wings) o->cape = o->capelet = false;   /* the wings come out where a cape would hang */
+        if (d->wings) o->cape = o->capelet = o->hood = false;   /* the wings come out where a cape would hang */
         break;
 
     case RACE_CATFOLK:
@@ -1258,6 +1287,10 @@ typedef struct Body {
     /* the capelet (capN rows, top down): each row's radius at CAP_ANGLES angles round (from +X) */
     int capN;
     float capY[CAP_ROWS], capR[CAP_ROWS][CAP_ANGLES];
+    /* a hood lying down is drawn on the same shape: down to capSideY at the front and the sides,
+     * all the way (the last row) at the back, where it bulges out */
+    bool capHood;
+    float capSideY;
     float clothMul;      /* how much the torso is inflated by clothing */
     float beltMul;       /* ... and a belt, which has to stay clear of the top of a skirt */
     int hemCount;
@@ -1412,11 +1445,11 @@ static float arms_exit(const Body *b, float y, float dx, float dz, float r)
  * it has to clear (the clothed torso, bust included, and the upper arms): the convex outline of all
  * of it, so it bridges from the chest to the arms instead of dipping between them. It flares a
  * little towards the hem and is never narrower than the row above (cloth hangs). */
-static void capelet_shape(Body *b, const Outfit *o)
+static void capelet_shape(Body *b, const Outfit *o, float len, bool hood)
 {
     const float s = b->s;
     static const float T[CAP_ROWS] = { 0.0f, 0.04f, 0.09f, 0.15f, 0.22f, 0.3f, 0.38f, 0.47f, 0.57f, 0.68f, 0.82f, 1.0f };
-    const float yTop = b->neckBaseY + 0.006f * s, yBot = b->shoulderY - fmaxf(o->capeletLen, 0.06f) * s;
+    const float yTop = b->neckBaseY + 0.006f * s, yBot = b->shoulderY - fmaxf(len, 0.06f) * s;
     const float sleeve = o->sleeve > 0.02f && o->sleeveStart <= 0.0f ? o->sleeveMul : 1.0f;
     const float armR = b->uR * 1.15f * sleeve + 0.008f * s, pad = 0.01f * s;
     enum { A = CAP_ANGLES };
@@ -1428,7 +1461,8 @@ static void capelet_shape(Body *b, const Outfit *o)
         for (int a = 0; a < A; a++) {
             const float th = TAU_F * (float)a / (float)A;
             float need = y < b->tk[TORSO_KEYS - 1].y ? torso_polar_radius(b, &tk, th, b->clothMul + 0.05f) + pad : 0.0f;
-            need = fmaxf(need, arms_exit(b, y, cosf(th), sinf(th), armR) + pad);
+            /* a hood lying down covers the shoulders, and lower down only the back */
+            if (!hood || y > b->shoulderY - 0.07f * s) need = fmaxf(need, arms_exit(b, y, cosf(th), sinf(th), armR) + pad);
             need = fmaxf(need, b->neckR * 1.45f);
             px[a] = need * cosf(th);
             pz[a] = need * sinf(th);
@@ -1451,7 +1485,7 @@ static void capelet_shape(Body *b, const Outfit *o)
         }
 #undef CROSS
         h--;   /* the last point is the first again */
-        const float fl = 1.0f + 0.1f * smooth01((T[r] - 0.25f) / 0.75f);
+        const float fl = hood ? 1.0f : 1.0f + 0.1f * smooth01((T[r] - 0.25f) / 0.75f);
         for (int a = 0; a < A; a++) {
             /* where the ray at this angle leaves the hull */
             const float th = TAU_F * (float)a / (float)A, dx = cosf(th), dz = sinf(th);
@@ -1464,17 +1498,29 @@ static void capelet_shape(Body *b, const Outfit *o)
                 if (t > 0.0f && u >= -1e-4f && u <= 1.0f + 1e-4f) best = fmaxf(best, t);
             }
             float rr = fmaxf(best, sqrtf(px[a] * px[a] + pz[a] * pz[a])) * fl;
-            if (r > 0) rr = fmaxf(rr, b->capR[r - 1][a]);
+            if (r > 0 && !hood) rr = fmaxf(rr, b->capR[r - 1][a]);   /* cloth hangs; a hood lies on the back */
             b->capR[r][a] = rr;
         }
         b->capY[r] = y;
     }
 }
 
-/* the capelet's radius at height y in direction th, or 0 above or below it */
-static float capelet_radius(const Body *b, float y, float th)
+/* how far the side of a hood (lying down) is at the back: 0 at the front and sides, 1 at the back */
+static float hood_back(float th) { return smooth01((-sinf(th) - 0.15f) / 0.75f); }
+
+/* where the hood ends at angle th: a rounded U down the back, over the shoulders at the sides,
+ * rising a little at the front ends */
+static float hood_bottom(const Body *b, float th)
 {
-    if (b->capN < 2 || y > b->capY[0] || y < b->capY[b->capN - 1]) return 0.0f;
+    const float u = sinf(PI_F * 0.5f * fminf(1.0f, hood_back(th) * 1.5f));
+    const float front = smooth01((sinf(th) - 0.3f) / 0.7f);
+    return lerpf(b->capSideY, b->capY[b->capN - 1], sqrtf(u)) + 0.03f * b->s * front;
+}
+
+/* the shape's radius at height y (within its rows) in direction th */
+static float cap_shape_radius(const Body *b, float y, float th)
+{
+    y = clampf(y, b->capY[b->capN - 1], b->capY[0]);
     int i = 0;
     while (i < b->capN - 2 && y < b->capY[i + 1]) i++;
     const float t = (b->capY[i] - y) / fmaxf(b->capY[i] - b->capY[i + 1], 1e-5f);
@@ -1483,6 +1529,21 @@ static float capelet_radius(const Body *b, float y, float th)
     const int a0 = (int)u % CAP_ANGLES, a1 = (a0 + 1) % CAP_ANGLES;
     const float f = u - floorf(u);
     return lerpf(lerpf(b->capR[i][a0], b->capR[i][a1], f), lerpf(b->capR[i + 1][a0], b->capR[i + 1][a1], f), t);
+}
+
+/* the capelet's (or the hood's) radius at height y in direction th, or 0 above or below it */
+static float capelet_radius(const Body *b, float y, float th)
+{
+    if (b->capN < 2 || y > b->capY[0] || y < b->capY[b->capN - 1]) return 0.0f;
+    float r = cap_shape_radius(b, y, th);
+    if (b->capHood) {
+        const float bot = hood_bottom(b, th);
+        if (y < bot - 1e-5f) return 0.0f;
+        const float v = clampf((b->capY[0] - y) / fmaxf(b->capY[0] - bot, 1e-4f), 0.0f, 1.0f);
+        /* folded thick round the neck; at the back, the hood itself bulging out */
+        r += 0.012f * b->s * (1.0f - v) + 0.06f * b->s * hood_back(th) * powf(sinf(PI_F * fminf(v * 1.1f, 1.0f)), 0.7f);
+    }
+    return r;
 }
 
 static void compute_body(const CharacterDesc *d, Body *b)
@@ -1642,7 +1703,13 @@ static void compute_body(const CharacterDesc *d, Body *b)
         b->kneeJ[side] = v3(sg * b->legX, b->kneeY, 0.0f);
         b->ankleJ[side] = v3(sg * b->legX, b->ankleY, 0.0f);
     }
-    if (o->capelet) capelet_shape(b, o);
+    if (o->capelet) {
+        capelet_shape(b, o, o->capeletLen, false);
+    } else if (o->hood) {
+        capelet_shape(b, o, 0.27f, true);
+        b->capHood = true;
+        b->capSideY = b->shoulderY - 0.05f * s;
+    }
 }
 
 static void build_skeleton(const Body *b, Skeleton *sk)
@@ -1672,14 +1739,14 @@ static void build_skeleton(const Body *b, Skeleton *sk)
 /* A layer can be open at the front of the torso: a V (a neckline, an open vest) with its point at
  * notchY, widening to notchW either side of the centre line at notchTop (see build_torso); or, with
  * notchBase 1, a straight band that wide all the way down (a top open over a shirt). */
-typedef struct Layer { float t0, t1, mul, flare; Color col; float notchY, notchTop, notchW, notchBase; } Layer;
+typedef struct Layer { float t0, t1, mul, flare; Color col; float notchY, notchTop, notchW, notchBase; int partOf; } Layer;
 typedef struct Cover { Color base; int n; Layer l[MAX_LAYERS]; } Cover;
 /* side: which side of t the ring belongs to when a layer boundary doubles it into a step (-1: below, 1: above) */
 typedef struct Sample { float t, mul; Color col; int side; } Sample;
 
 static void cover_add(Cover *c, float t0, float t1, Color col, float mul, float flare)
 {
-    if (c->n < MAX_LAYERS) c->l[c->n++] = (Layer){ t0, t1, mul, flare, col };
+    if (c->n < MAX_LAYERS) c->l[c->n++] = (Layer){ t0, t1, mul, flare, col, .partOf = -1 };
 }
 
 /* the last layer added is open at the front: a V (base 0) or a straight band (base 1) */
@@ -1800,6 +1867,8 @@ static void build_torso(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
     if (o->pants) cover_add(&cv, yMin - 1.0f, beltY + 0.02f * s, o->pantsCol, 1.03f, 0.0f);
     const bool fullTop = o->topStyle == TOP_SHIRT || o->topStyle == TOP_LONG || o->topStyle == TOP_MIDRIFF;
     if (o->undershirt) cover_add(&cv, fullTop ? b->waistY - 0.03f * s : crop0, yMax + 1.0f, o->undershirtCol, fmaxf(1.01f, o->topMul - 0.01f), 0.0f);
+    const bool beltUnder = o->belt && !o->sash && o->beltUnder && o->undershirt;
+    if (beltUnder) cover_add(&cv, beltY - 0.022f * s, beltY + 0.022f * s, o->beltCol, fmaxf(1.01f, o->topMul - 0.005f), 0.0f);
     switch (o->topStyle) {
     case TOP_SHIRT:   cover_add(&cv, b->waistY - 0.03f * s, yMax + 1.0f, o->top, o->topMul, 0.0f); break;
     case TOP_LONG:    cover_add(&cv, yMin - 1.0f, yMax + 1.0f, o->top, o->topMul, 0.0f); break;
@@ -1810,9 +1879,10 @@ static void build_torso(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
     }
     if (o->neckline > 0.01f && fullTop) {
         cover_notch(&cv, topY - o->neckline * (topY - b->waistY), topY, 0.065f * s, 0.0f);
-    } else if (o->undershirt && fullTop && !o->vest) {   /* open down the front over the shirt, to the belt */
-        const float y0 = o->topStyle == TOP_MIDRIFF ? crop0 + 0.01f * s : beltY + (o->sash || o->belt ? 0.02f : 0.0f) * s;
-        cover_notch(&cv, y0, topY, 0.034f * s, 1.0f);
+    } else if (o->undershirt && fullTop && !o->vest) {   /* open down the front over the shirt, to the belt (or past one under it) */
+        const float y0 = o->topStyle == TOP_MIDRIFF ? crop0 + 0.01f * s
+                       : beltUnder ? beltY - 0.03f * s : beltY + (o->sash || o->belt ? 0.02f : 0.0f) * s;
+        cover_notch(&cv, y0, topY, lerpf(0.034f, 0.11f, o->frontGap) * s, 1.0f);
     }
     if (o->vest) {
         const float v0 = o->vestShort ? crop0 : beltY - 0.045f * s, v1 = b->shoulderY + 0.012f * s;
@@ -1822,7 +1892,13 @@ static void build_torso(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
         }
     }
     if (o->sash) cover_add(&cv, beltY - 0.03f * s, beltY + 0.028f * s, o->sashCol, belt_mul(b) + 0.01f, 0.0f);
-    else if (o->belt) cover_add(&cv, beltY - 0.022f * s, beltY + 0.022f * s, o->beltCol, belt_mul(b), 0.0f);
+    else if (o->belt && !beltUnder) cover_add(&cv, beltY - 0.022f * s, beltY + 0.022f * s, o->beltCol, belt_mul(b), 0.0f);
+    if (beltUnder) {   /* the top itself thick at the waist, over the skirts' waistbands where a belt would be */
+        int top = -1;
+        for (int i = 0; i < cv.n; i++) if (col_eq(cv.l[i].col, o->top) && cv.l[i].notchW > 0.0f) top = i;
+        cover_add(&cv, beltY - 0.022f * s, beltY + 0.022f * s, o->top, belt_mul(b), 0.0f);
+        cv.l[cv.n - 1].partOf = top;
+    }
 
     /* shape keys plus dense rows through the bust and glutes so they stay round */
     float keyY[TORSO_KEYS + 124];
@@ -1857,7 +1933,7 @@ static void build_torso(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
     const int first = mb->count;
     mb_grid(mb, g_pts, g_skins, N, ns, true, g_cols, d->skin);
     /* belts and sashes are meant to sit on top of skirts' waistbands: not "body" for clip tests */
-    if (o->sash || o->belt) {
+    if (o->sash || (o->belt && !beltUnder)) {
         float lo = beltY - (o->sash ? 0.03f : 0.022f) * s - 1e-4f, hi = beltY + (o->sash ? 0.028f : 0.022f) * s + 1e-4f;
         for (int i = first; i < mb->count; i++) if (mb->pos[i].y >= lo && mb->pos[i].y <= hi) mb->tag[i] = MB_TAG_OTHER;
     }
@@ -1881,21 +1957,56 @@ static void build_torso(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
     for (int li = 0; li < cv.n; li++) {
         const Layer *L = &cv.l[li];
         if (L->notchW <= 0.0f) continue;
-        enum { PTS = 5 };
-        /* a row wherever the garment has a ring, so the patch follows the same chords */
+        /* a row wherever the garment has a ring, so the patch follows the same chords; colours
+         * row by row, from what's under this layer (a shirt, a belt on it, skin) */
         Color col;
         float um;
         Cover under = cv;
-        under.l[li].t0 = 1e9f;   /* this layer taken away */
-        cover_eval(&under, 0.5f * (L->notchY + L->notchTop), &col, &um);
+        for (int i = 0; i < under.n; i++) if (i == li || under.l[i].partOf == li) under.l[i].t0 = 1e9f;   /* this layer taken away */
+        cover_eval(&under, L->notchTop - 0.03f * s, &col, &um);
         /* a striped shirt underneath: a row at every stripe's edge, counted down from the neck */
-        const bool striped = o->undershirt && o->stripes && col_eq(col, o->undershirtCol);
+        const bool shirt = o->undershirt && col_eq(col, o->undershirtCol);
+        const bool striped = shirt && o->stripes;
         const float stripeH = 0.016f * s;
         float ys[240];
         int ROWS = 0;
         ys[ROWS++] = L->notchY;
         for (int i = 0; i < ns && ROWS < 168; i++)
             if (smp[i].t > ys[ROWS - 1] + 2e-4f && smp[i].t < L->notchTop - 2e-4f) ys[ROWS++] = smp[i].t;
+        for (int i = 0; i < under.n && ROWS < 176; i++)
+            for (int e = 0; e < 2; e++) {
+                const float t = e ? under.l[i].t1 : under.l[i].t0;
+                if (t > L->notchY + 2e-4f && t < L->notchTop - 2e-4f) ys[ROWS++] = t;
+            }
+        /* columns across: fractions of the half-width, from +1 to -1; pintucks add a thin line
+         * either side of each pleat */
+        float xs[32];
+        bool line[32];
+        int PTS = 0;
+        const int TUCKS = shirt && o->pintucks ? 6 : 0;
+        /* a wide band reaches round the chest: its columns are spread evenly in angle, not across,
+         * so they stay close together where it curves away at the edges */
+        const int across = L->notchW > 0.05f * s ? 13 : 5;
+        const float A = L->notchW > 0.05f * s ? 1.15f : 0.6f;
+        for (int c = 0; c < across; c++) xs[PTS++] = sinf(A * (1.0f - 2.0f * (float)c / (float)(across - 1))) / sinf(A);
+        for (int t = 0; t < TUCKS; t++) {
+            const float x = 0.75f - 1.5f * (float)t / (float)(TUCKS - 1), hw = 0.0016f * s / fmaxf(L->notchW, 1e-4f);
+            xs[PTS++] = x + hw;
+            xs[PTS++] = x - hw;
+        }
+        for (int i = 1; i < PTS; i++)
+            for (int j = i; j > 0 && xs[j] > xs[j - 1]; j--) { float t = xs[j]; xs[j] = xs[j - 1]; xs[j - 1] = t; }
+        for (int c = 0; c < PTS - 1; c++) {
+            const float mid = 0.5f * (xs[c] + xs[c + 1]);
+            line[c] = false;
+            for (int t = 0; t < TUCKS; t++)
+                if (fabsf(mid - (0.75f - 1.5f * (float)t / (float)(TUCKS - 1))) < 0.0016f * s / fmaxf(L->notchW, 1e-4f)) line[c] = true;
+        }
+        /* a wide band narrows to the neck at its top, as an open coat closes round it */
+        const bool taper = L->notchBase > 0.5f && L->notchW > 0.04f * s;
+        const float taperY = L->notchTop - 0.07f * s;
+        if (taper)
+            for (int i = 1; i < 8 && ROWS < 184; i++) ys[ROWS++] = lerpf(taperY, L->notchTop, (float)i / 8.0f);
         if (striped)
             for (float y = L->notchTop - stripeH; y > L->notchY + 2e-4f && ROWS < 236; y -= stripeH) ys[ROWS++] = y;
         ys[ROWS++] = L->notchTop;
@@ -1913,22 +2024,55 @@ static void build_torso(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
             const float f = (y - L->notchY) / fmaxf(L->notchTop - L->notchY, 1e-4f);
             const TorsoKey p = torso_eval(k, y);
             Color cc;
-            float m;
+            float m, m2;
             cover_eval(&cv, y + 1e-4f, &cc, &m);
-            const float hw = fminf(L->notchW * lerpf(f, 1.0f, L->notchBase), p.w * 0.95f);
+            cover_eval(&cv, y - 1e-4f, &cc, &m2);   /* at a step, the thicker side */
+            m = fmaxf(m, m2);
+            float hw = fminf(L->notchW * lerpf(f, 1.0f, L->notchBase), p.w * 0.95f);
+            if (taper) hw = lerpf(hw, fminf(0.034f * s, hw), smoothstepf(taperY, L->notchTop, y));
             for (int c = 0; c < PTS; c++) {
-                const float x = hw * (1.0f - 2.0f * (float)c / (float)(PTS - 1));
-                const Vector3 v = torso_point_angle(b, &p, acosf(clampf(x / p.w, -1.0f, 1.0f)), m + 0.015f);
+                const float x = hw * xs[c];
+                const Vector3 v = torso_point_angle(b, &p, acosf(clampf(x / p.w, -1.0f, 1.0f)), m + 0.02f);
                 g_pts[r * PTS + c] = v;
                 g_skins[r * PTS + c] = torso_skin(b, v);
             }
         }
         for (int r = 0; r < ROWS - 1; r++) {
-            const int band = (int)floorf((L->notchTop - 0.5f * (ys[r] + ys[r + 1])) / stripeH);
-            for (int c = 0; c < PTS - 1; c++) g_cols[r * (PTS - 1) + c] = striped && (band & 1) ? o->stripeCol : col;
+            const float ym = 0.5f * (ys[r] + ys[r + 1]);
+            const int band = (int)floorf((L->notchTop - ym) / stripeH);
+            Color rc;
+            cover_eval(&under, ym, &rc, &um);
+            const bool onShirt = o->undershirt && col_eq(rc, o->undershirtCol);
+            for (int c = 0; c < PTS - 1; c++)
+                g_cols[r * (PTS - 1) + c] = onShirt && striped && (band & 1) ? o->stripeCol
+                                          : onShirt && line[c] ? col_scale(rc, 0.84f) : rc;
         }
         mb_grid(mb, g_pts, g_skins, PTS, ROWS, false, g_cols, col);
         mb->curTag = tag;
+    }
+
+    /* Buttons down the front: on the shirt where the top is open over it, else on the top. */
+    if (o->buttons && fullTop) {
+        const bool band = o->undershirt && o->neckline <= 0.01f && !o->vest;
+        if (band || (o->neckline < 0.05f && !o->vest)) {
+            float y1 = topY - (o->collar ? 0.035f : 0.03f) * s;
+            float y0 = o->topStyle == TOP_MIDRIFF ? crop0 + 0.015f * s : beltY + 0.035f * s;
+            if (o->belt || o->sash) y0 = fmaxf(y0, beltY + 0.04f * s);
+            const int n = (int)floorf((y1 - y0) / (0.042f * s)) + 1;
+            unsigned char tag = mb->curTag;
+            mb->curTag = MB_TAG_OTHER;
+            for (int i = 0; i < n; i++) {
+                const float y = y1 - (y1 - y0) * (float)i / (float)(n > 1 ? n - 1 : 1);
+                const TorsoKey p = torso_eval(k, y);
+                Color cc;
+                float m;
+                cover_eval(&cv, y, &cc, &m);
+                const Vector3 v = torso_point_angle(b, &p, PI_F * 0.5f, m + (band ? 0.022f : 0.004f));
+                mb_ellipsoid(mb, vadd(v, v3(0.0f, 0.0f, 0.0015f * s)), v3(0.0055f * s, 0.0055f * s, 0.0028f * s), 6, 4, -PI_F * 0.5f,
+                             o->buttonCol, torso_skin(b, v));
+            }
+            mb->curTag = tag;
+        }
     }
 }
 
@@ -2336,7 +2480,7 @@ static void ff_box(MeshBuilder *mb, const FaceFrame *f, float dx, float dy, floa
 
 static bool hair_covers_ears(HairStyle h)
 {
-    return h == HAIR_BOB || h == HAIR_LONG || h == HAIR_HIME || h == HAIR_WILD || h == HAIR_TWIN_PONYTAILS;
+    return h == HAIR_BOB || h == HAIR_LONG || h == HAIR_HIME || h == HAIR_WILD || h == HAIR_TWIN_PONYTAILS || h == HAIR_HALF_UP;
 }
 
 /* ======================================================================= the animated face
@@ -2917,6 +3061,25 @@ static void build_hair(MeshBuilder *mb, Rng *rng, const Body *b, const Character
         }
         break;
     }
+    case HAIR_HALF_UP: {
+        hair_cap(mb, h, d->hair, (CapParams){ 1.08f, 0.45f, -0.3f, -0.55f, 0.75f }, sheen);
+        hair_bangs(&hc, 6, 1.0f, 0.115f, true);
+        for (int side = 0; side < 2; side++) {   /* long side locks, falling in front of the shoulders */
+            const float sg = side_sign(side);
+            lock_at(&hc, 0.42f, sg * 1.18f, v3(sg * 0.02f, -1.0f, 0.42f), 0.34f * s, 0.06f * s, 1.3f);
+        }
+        /* the rest hangs straight down the back, from low on the head */
+        for (int i = 0; i < 10; i++) {
+            const float f = (float)i / 9.0f, lon = PI_F + lerpf(-1.15f, 1.15f, f) + rng_range(rng, -0.04f, 0.04f);
+            lock_at(&hc, rng_range(rng, -0.05f, 0.12f), lon, v3(sinf(lon) * 0.08f, -1.0f, -0.3f), rng_range(rng, 0.8f, 0.88f) * s,
+                    0.08f * s * rng_range(rng, 0.92f, 1.08f), 1.1f);
+        }
+        /* the top gathered at the back of the head: a twist of hair lying over the rest, its ends
+         * falling with it */
+        Vector3 tie = head_point(h, hc.hat ? 0.25f : 0.42f, PI_F, 1.15f);
+        mb_ellipsoid(mb, tie, v3(0.05f * s, 0.022f * s, 0.02f * s), 10, 6, -PI_F * 0.5f, col_scale(d->hair, 0.93f), skin_one(BONE_HEAD));
+        break;
+    }
     case HAIR_WILD:
         hair_cap(mb, h, d->hair, (CapParams){ 1.1f, 0.5f, -0.2f, -0.4f, 0.75f }, sheen);
         hair_spikes(&hc, 10, 0.13f, 0.19f, 0.3f, 0.06f);
@@ -2926,6 +3089,26 @@ static void build_hair(MeshBuilder *mb, Rng *rng, const Body *b, const Character
         break;
     default:
         break;
+    }
+
+    /* an ornament: where the hair is gathered at the back, else above an ear. A flower:
+     * petals round a middle. */
+    if (d->outfit.hairClip && d->hairStyle != HAIR_BUZZ) {
+        const bool back = d->hairStyle == HAIR_HALF_UP || d->hairStyle == HAIR_PONYTAIL;
+        const float lat = d->hairStyle == HAIR_HALF_UP ? 0.42f : d->hairStyle == HAIR_PONYTAIL ? 0.55f : 0.75f;
+        const float lon = back ? PI_F : 1.45f;
+        const Vector3 c = head_point(h, hc.hat && back ? 0.25f : lat, lon, back ? 1.29f : 1.11f);
+        const Vector3 n = Vector3Normalize(vsub(c, h->c));
+        const Vector3 ax = Vector3Normalize(Vector3CrossProduct(v3(0, 1, 0), n)), ay = Vector3CrossProduct(n, ax);
+        const Color pc = d->outfit.hairClipCol;
+        for (int i = 0; i < 5; i++) {
+            const float a = TAU_F * (float)i / 5.0f + 0.3f;
+            const Vector3 dir = vadd(vmul(ax, cosf(a)), vmul(ay, sinf(a)));
+            mb_ellipsoid(mb, vadd(c, vmul(dir, 0.016f * s)), v3(0.013f * s, 0.013f * s, 0.009f * s), 6, 4, -PI_F * 0.5f,
+                         i & 1 ? col_scale(pc, 0.92f) : pc, skin_one(BONE_HEAD));
+        }
+        mb_ellipsoid(mb, vadd(c, vmul(n, 0.006f * s)), v3(0.007f * s, 0.007f * s, 0.007f * s), 6, 4, -PI_F * 0.5f,
+                     col_scale(pc, 0.75f), skin_one(BONE_HEAD));
     }
 
     if (d->ahoge) {
@@ -3201,7 +3384,8 @@ static void build_hem(MeshBuilder *mb, const Body *b, const Hem *hm, const HemGe
 
 static bool long_back_hair(HairStyle h)
 {
-    return h == HAIR_LONG || h == HAIR_HIME || h == HAIR_WILD || h == HAIR_PONYTAIL || h == HAIR_TWINTAILS || h == HAIR_TWIN_PONYTAILS;
+    return h == HAIR_LONG || h == HAIR_HIME || h == HAIR_WILD || h == HAIR_PONYTAIL || h == HAIR_TWINTAILS || h == HAIR_TWIN_PONYTAILS ||
+           h == HAIR_HALF_UP;
 }
 
 static void build_cape(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
@@ -3505,7 +3689,7 @@ static void build_collar(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
     for (int r = 0; r < R; r++) {
         for (int i = 0; i < N; i++) {
             const float th = TAU_F * (float)i / (float)N;
-            const float rad = b->neckR * (rk[r].r + (o->capelet ? 0.1f : 0.0f));   /* outside a capelet's neck */
+            const float rad = b->neckR * (rk[r].r + (o->capelet ? 0.1f : o->hood ? 0.22f : 0.0f));   /* outside a capelet's or hood's neck */
             g_pts[r * N + i] = v3(rad * cosf(th), rk[r].y, 0.006f * s + rad * 1.05f * sinf(th));
             g_skins[r * N + i] = rk[r].y < b->neckBaseY ? skin_two(BONE_CHEST, BONE_NECK, 0.45f) : skin_one(BONE_NECK);
         }
@@ -3515,6 +3699,29 @@ static void build_collar(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
     for (int r = 0; r < R - 1; r++)
         for (int i = 0; i < N; i++) g_cols[r * N + i] = strip[r];
     mb_grid(mb, g_pts, g_skins, N, R, true, g_cols, o->collarCol);
+
+    /* a ruffle round the top: a scalloped band flaring up and out, a shade lighter, with its
+     * underside turned back in */
+    if (o->collarFrill) {
+        enum { F = 40, FR = 3 };
+        const float base = b->neckR * (1.5f + (o->capelet ? 0.1f : o->hood ? 0.22f : 0.0f));
+        const Color fc = col_mix(o->collarCol, WHITE, 0.25f);
+        for (int r = 0; r < FR; r++) {
+            for (int i = 0; i < F; i++) {
+                const float th = TAU_F * (float)i / (float)F;
+                const float wave = (i & 1) ? 1.0f : 0.9f;
+                float rad, y;
+                if (r == 0)      { rad = base * 0.97f; y = y1 - 0.003f * s; }
+                else if (r == 1) { rad = base * lerpf(1.0f, 1.12f, wave); y = y1 + 0.015f * s * wave; }
+                else             { rad = base * 0.95f; y = y1 + 0.004f * s; }
+                g_pts[r * F + i] = v3(rad * cosf(th), y, 0.006f * s + rad * 1.05f * sinf(th));
+                g_skins[r * F + i] = skin_one(BONE_NECK);
+            }
+        }
+        for (int r = 0; r < FR - 1; r++)
+            for (int i = 0; i < F; i++) g_cols[r * F + i] = r == 0 ? fc : col_scale(fc, 0.85f);
+        mb_grid(mb, g_pts, g_skins, F, FR, true, g_cols, fc);
+    }
 }
 
 /* A short cape round the shoulders and upper arms, open down the front, with trim along its hem and
@@ -3585,6 +3792,56 @@ static void build_capelet(MeshBuilder *mb, const Body *b, const CharacterDesc *d
     mb->curTag = tag;
 }
 
+/* The skin of a point on a shoulder cover (capelet or hood) at height y, angle th, radius rr: the
+ * body's right under it, so it moves as the shoulders do, and a little of the upper arms at its sides. */
+static Skin shoulder_cover_skin(const Body *b, float y, float th, float rr)
+{
+    const float s = b->s;
+    const TorsoKey tk = torso_eval(b->tk, fminf(y, b->tk[TORSO_KEYS - 1].y));
+    const float under = fminf(torso_polar_radius(b, &tk, th, 1.0f), rr) / fmaxf(rr, 1e-4f);
+    Skin sk = torso_skin(b, v3(rr * cosf(th) * under, y, rr * sinf(th) * under));
+    const float side = fabsf(cosf(th));
+    const float arm = 0.3f * smoothstepf(0.55f, 0.95f, side) * smoothstepf(b->shoulderY + 0.01f * s, b->shoulderY - 0.08f * s, y);
+    if (arm > 0.0f) sk = skin_mix(sk, skin_one(cosf(th) > 0.0f ? BONE_UPPERARM_L : BONE_UPPERARM_R), arm);
+    return sk;
+}
+
+/* A hood lying down: folded round the neck and over the shoulders like a wide collar, open at the
+ * front, and at the back the hood itself, hanging down between the shoulder blades. Columns run
+ * round from the left front edge to the right; each runs from the neck down to the hood's edge at
+ * that angle, then turns in under itself for some thickness. */
+static void build_hood(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
+{
+    const Outfit *o = &d->outfit;
+    if (!o->hood || !b->capHood || b->capN < 2) return;
+    const float s = b->s;
+    enum { COLS = 33, ROWS = 12 };
+    const int rows = ROWS + 1;
+    for (int r = 0; r < rows; r++) {
+        const bool lip = r == rows - 1;
+        const float v = lip ? 1.0f : (float)r / (float)(ROWS - 1);
+        const float open = lerpf(0.32f, 0.85f, smooth01(v));   /* half the gap at the front, in radians */
+        for (int c = 0; c < COLS; c++) {
+            const float th = PI_F * 0.5f + open + (TAU_F - 2.0f * open) * (float)c / (float)(COLS - 1);
+            const float bot = hood_bottom(b, th);
+            float y = lerpf(b->capY[0], bot, v);
+            float rr = capelet_radius(b, fmaxf(y, bot), th);
+            if (lip) { rr *= 0.94f; y += 0.012f * s; }
+            g_pts[r * COLS + c] = v3(rr * cosf(th), y, rr * sinf(th));
+            g_skins[r * COLS + c] = shoulder_cover_skin(b, y, th, rr);
+        }
+    }
+    /* the hood's opening at the back, along the top, in shadow */
+    for (int r = 0; r < rows - 1; r++)
+        for (int c = 0; c < COLS - 1; c++) {
+            const Vector3 m = vadd(g_pts[r * COLS + c], g_pts[r * COLS + c + 1]);
+            const float th = atan2f(m.z, m.x);
+            const bool shade = r == 0 && hood_back(th) > 0.5f;
+            g_cols[r * (COLS - 1) + c] = shade ? col_scale(o->hoodCol, 0.55f) : r == rows - 2 ? col_scale(o->hoodCol, 0.8f) : o->hoodCol;
+        }
+    mb_grid(mb, g_pts, g_skins, COLS, rows, false, g_cols, o->hoodCol);
+}
+
 /* A drop hanging from each ear: a small ring at the lobe and a long bead under it. */
 static void build_earrings(MeshBuilder *mb, const Body *b, const CharacterDesc *d)
 {
@@ -3640,6 +3897,7 @@ void chargen_build(const CharacterDesc *d, Skeleton *sk, MeshBuilder *mb)
     build_cape(mb, &b, d);
     mb->curTag = MB_TAG_CAPELET;
     build_capelet(mb, &b, d);
+    build_hood(mb, &b, d);
     mb->curTag = MB_TAG_OTHER;
     build_collar(mb, &b, d);
     build_scarf(mb, &b, d);
@@ -3653,6 +3911,12 @@ void chargen_build(const CharacterDesc *d, Skeleton *sk, MeshBuilder *mb)
     mb->curTag = MB_TAG_OTHER;
 }
 
+/* a skirt that's the rest of a long top: the same colour, open down the front */
+static bool coat_skirt(const Outfit *o, const Hem *h)
+{
+    return o->topStyle == TOP_LONG && h->fromWaist && h->openFront > 0.01f && h->panel <= 0.0f && col_eq(h->col, o->top);
+}
+
 void chargen_outfit_summary(const Outfit *o, char *buf, int n)
 {
     buf[0] = '\0';
@@ -3661,7 +3925,7 @@ void chargen_outfit_summary(const Outfit *o, char *buf, int n)
 #define ADDF(...) do { char t_[64]; snprintf(t_, sizeof t_, __VA_ARGS__); ADD(t_); } while (0)
     bool longCoat = false, robe = false;
     for (int i = 0; i < o->hemCount; i++) {
-        if (o->hems[i].fromWaist) continue;
+        if (o->hems[i].fromWaist && !coat_skirt(o, &o->hems[i])) continue;
         if (o->hems[i].len > 0.8f) robe = true;
         else if (o->hems[i].openFront > 0.01f && o->hems[i].len > 0.4f) longCoat = true;
     }
@@ -3681,9 +3945,11 @@ void chargen_outfit_summary(const Outfit *o, char *buf, int n)
     }
     if (o->sleeveStart > 0.0f && !sleeveless) ADD("detached sleeves");
     if (o->cuffs && !sleeveless) ADD("banded cuffs");
-    if (o->undershirt) ADD(o->stripes ? "striped shirt underneath" : "shirt underneath");
-    if (o->collar) ADD("high collar");
+    if (o->undershirt) ADD(o->stripes ? "striped shirt underneath" : o->pintucks ? "pintucked shirt underneath" : "shirt underneath");
+    if (o->buttons) ADD("row of buttons down the front");
+    if (o->collar) ADD(o->collarFrill ? "frilled high collar" : "high collar");
     if (o->capelet) ADD("capelet");
+    if (o->hood) ADD("hood");
     if (o->vest) {
         const char *v = o->vestMul >= 1.1f ? "breastplate" : "vest";
         if (o->vestOpen > 0.3f) ADDF("open %s", v);
@@ -3692,7 +3958,7 @@ void chargen_outfit_summary(const Outfit *o, char *buf, int n)
     }
     for (int i = 0; i < o->hemCount; i++) {
         const Hem *h = &o->hems[i];
-        if (!h->fromWaist) continue;
+        if (!h->fromWaist || coat_skirt(o, h)) continue;
         const char *low = o->lowRise ? "low-slung " : "";
         if (h->panel > 0.0f) ADDF("%sloincloth", low);
         else if (o->kind == OUTFIT_BARBARIAN) ADDF("%skilt", low);
@@ -3712,7 +3978,7 @@ void chargen_outfit_summary(const Outfit *o, char *buf, int n)
     else if (o->bootCuffs && o->bootHeight > 0.2f) ADD(o->bootHeight > 0.5f ? "cuffed thigh boots" : "cuffed boots");
     else ADD(o->bootHeight > 0.5f ? "thigh boots" : (o->bootHeight > 0.2f ? "boots" : "shoes"));
     if (o->sash) ADD("sash");
-    else if (o->belt) ADD(o->lowRise ? "low-slung belt" : "belt");
+    else if (o->belt) ADD(o->lowRise ? "low-slung belt" : (o->beltUnder && o->undershirt) ? "belt under the top" : "belt");
     if (o->gloves) ADD("gloves");
     if (o->bracers) ADD("bracers");
     if (o->pauldrons) ADD("pauldrons");
@@ -3721,6 +3987,7 @@ void chargen_outfit_summary(const Outfit *o, char *buf, int n)
     if (o->anklets) ADD("anklets");
     if (o->choker) ADD("choker");
     if (o->earrings) ADD("earrings");
+    if (o->hairClip) ADD("hair ornament");
     if (o->scarf) ADD("scarf");
     if (o->cape) ADD("cape");
     if (o->hat == HAT_WITCH) ADD("witch hat");
