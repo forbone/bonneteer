@@ -2853,3 +2853,32 @@ Dorran catches Sela's grin with a cool glance. Then he returns Sela's smile.
 [1] Mira wave t=You once
 [1] Mira look t=You hold +
 @end
+
+# ---- a character who quotes what they say: their prose outside the asterisks is acted too
+
+@case mixed-quotes-stars-prose
+@cast You player he; Mira she; Wren she
+@speaker Mira
+@text
+Mira nods at Wren, then sits down on the bench.
+
+“Stay a while,” *she says.* “The rain won’t stop tonight.”
+
+She leans back against the wall and crosses her arms.
+@expect
+[1] Mira nod t=Wren once
+[1] Mira look t=Wren hold +
+[2] Mira sit t=bench hold
+[3] Mira lean t=wall rel=against hold
+[3] Mira arms crossed t=Wren hold
+@end
+
+@case stars-unquoted-speech
+@cast You player he; Mira she; Wren she
+@speaker Mira
+@text
+*waves at Wren* Hello there, it's been a while.
+@expect
+[1] Mira wave t=Wren once
+[1] Mira look t=Wren hold +
+@end
