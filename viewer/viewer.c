@@ -1597,7 +1597,8 @@ int main(int argc, char **argv)
 #ifdef __EMSCRIPTEN__
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);   /* the page sizes it: viewer_resize() */
 #else
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
+    /* --screenshot: the picture is all it's for, so no window is shown */
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | (shot ? FLAG_WINDOW_HIDDEN : 0));
 #endif
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(1280, 720, "bonneteer");
