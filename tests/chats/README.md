@@ -1,0 +1,56 @@
+# Chats
+
+Whole chats played with the [SillyTavern plug-in](https://github.com/forbone/bonneteer-sillytavern), turned into stage tests. Where `tests/scenes/` holds short conversations written to probe one weakness each, these are real play: long, written by a model, with everything a story throws at the stage. They are the closest measure of how bonneteer does for someone actually using it.
+
+## Your own chats
+
+Your chats stay yours. Import one, and the case goes into `tests/chats/local/`, which git ignores:
+
+```sh
+python tools/st_chat.py import "<SillyTavern>/data/default-user/chats/<card>/<chat>.jsonl"
+```
+
+It reads the rest of what the plug-in plays the chat with from SillyTavern's own files: who's in the room (the persona, the card or the group, and the plug-in's *other people in the story*), their pronouns and looks, the scene, and the fixes made with the Fix bar and the flags raised. Speech in quotes becomes `"-"`. What's left is the actions and descriptions, which are what the stage acts out. The case is played where the chat was (`# Scene: bedroom`), with everyone built from their looks (`# Look of Wren: ...`), so the bodies that bump into things are the ones you saw.
+
+Then say what should be true after each message, under it, the way `tests/scenes/` does (the forms are at the top of `tests/stage_test.c`):
+
+```
+-- #12 Wren
+WREN:
+Wren sinks onto the bench and pulls her cloak around her.
+# put right by hand after it: "Wren sits on the bench"
+? Wren sitting (bench)
+? Dorian near Wren 1.2
+? - Wren lie
+```
+
+A fix after a message is a good place to start: it says what the stage should have done. The plug-in's flags are marked too (`# flagged in SillyTavern`).
+
+Import the same chat again once it has gone on, and the new messages are added; the expectations already written are kept.
+
+## Scoring them
+
+```sh
+python tools/st_chat.py run             # every case: the shared ones and yours
+python tools/st_chat.py run --fails     # ...listing the expectations that fail
+python tools/st_chat.py history         # how each case scored, run by run
+```
+
+`run` prints, for each case, the expectations that hold, the messages whose expectations all hold, the problems `stage_test` finds without being told (someone inside a crate, two bodies merged, a body through a wall) and the messages where bodies went into each other on the way, each with the change since the last run. Every run is added to `tests/chats/local/history.tsv`, with the bonneteer commit it ran on (`+` when `src/`, `data/`, `mods/` or `viewer/` had changes not yet committed), so you can see what a change did to your chats, and how they do over time.
+
+`ctest` plays them too: `stage_chats` scores the shared cases against a floor, and `stage_chats_local` scores yours (it only reports; it can't fail on a score, as nobody else has your chats). Run CMake again after adding a case, so `ctest` sees it.
+
+To watch a chat play instead, message by message as the plug-in plays it:
+
+```sh
+python tools/st_chat.py view "<SillyTavern>/data/default-user/chats/<card>/<chat>.jsonl" --from 20
+```
+
+## Sharing a case
+
+A case in `tests/chats/` itself (not in `local/`) is in the repository: everyone's changes are scored on it. To share one of yours:
+
+1. Give everyone invented names: `python tools/st_chat.py import CHAT.jsonl --name "Selene=Wren" --name "Tobias=Dorian" --out tests/chats/<something>.txt`. The names change everywhere, in the cast, the messages, the fixes and the expectations.
+2. Read the whole case through. The speech is gone but the actions and descriptions are word for word: take out anything that says who you are or where you are, and anything you'd rather not publish. Explicit chats stay in `local/`.
+3. Write the expectations, and check they're right: a shared case is a promise that this is what should happen.
+4. Run `python tools/st_chat.py run tests/chats/<something>.txt`, and raise the floor of `stage_chats` in `CMakeLists.txt` if the share of checks that hold went up.

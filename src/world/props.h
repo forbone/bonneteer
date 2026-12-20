@@ -1,7 +1,8 @@
 /* props.h - furniture and small things lying around: crates, barrels, benches, stools, tables,
  * chests, mugs, bottles and skulls, and the things that give a room its use: shelves of books,
  * sacks, beds, weapon racks, braziers, statues, candles, books, rugs, rubble, cauldrons and coffins,
- * and a town's shop counters, market stalls, fountain and anvil.
+ * a town's shop counters, market stalls, fountain and anvil, and outdoors trees, fallen logs and
+ * rocks.
  *
  * Every prop kind has a footprint, the height of its top, whether you can sit on it, lean on it,
  * pick it up and so on (PropInfo), and a low-poly mesh built around its base: the origin is in the
@@ -43,6 +44,9 @@ typedef enum PropKind {
     PROP_STALL,     /* a market stall with an awning: the trader stands behind it (-Z) */
     PROP_FOUNTAIN,  /* a town square's fountain, a round stone basin */
     PROP_ANVIL,
+    PROP_TREE,      /* a broad leafy tree: its footprint is the trunk (you lean against it) */
+    PROP_LOG,       /* a fallen log, lying along X: a seat outdoors */
+    PROP_ROCK,      /* a boulder, low enough to sit on */
     PROP_KIND_COUNT
 } PropKind;
 

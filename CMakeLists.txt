@@ -225,7 +225,7 @@ if(BONNETEER_STAGE)
         target_link_options(bonneteer_viewer PRIVATE
             -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1 -sALLOW_MEMORY_GROWTH=1
             -sSTACK_SIZE=4MB -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createViewer
-            "-sEXPORTED_FUNCTIONS=['_main','_viewer_setup','_viewer_play','_viewer_play_as','_viewer_option','_viewer_reset','_viewer_reset_poses','_viewer_direct','_viewer_status','_viewer_resize','_viewer_busy','_viewer_pause','_viewer_hurry','_viewer_setup_looks','_viewer_preview','_viewer_chargen_schema','_viewer_chargen_read','_viewer_chargen_restyle','_viewer_chargen_summary','_viewer_chargen_describe']"
+            "-sEXPORTED_FUNCTIONS=['_main','_viewer_setup','_viewer_play','_viewer_play_as','_viewer_option','_viewer_reset','_viewer_reset_poses','_viewer_direct','_viewer_status','_viewer_resize','_viewer_busy','_viewer_pause','_viewer_hurry','_viewer_setup_looks','_viewer_scene','_viewer_preview','_viewer_chargen_schema','_viewer_chargen_read','_viewer_chargen_restyle','_viewer_chargen_summary','_viewer_chargen_describe']"
             "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString']"
             "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/data@/data"
             "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/mods@/mods")
@@ -233,6 +233,10 @@ if(BONNETEER_STAGE)
         # Plays a chat log in a furnished room, headless, and reports bodies inside furniture,
         # inside each other or through walls. Opens a hidden window (characters build meshes).
         bonneteer_stage_tool(stage_test tests/stage_test.c)
+        if(BONNETEER_CHARGEN)   # people built from their looks ("# Look of Mira: ...")
+            target_link_libraries(stage_test PRIVATE bonneteer_chargen)
+            target_compile_definitions(stage_test PRIVATE STAGE_TEST_CHARGEN)
+        endif()
         add_test(NAME stage_test COMMAND stage_test tests/stage_bed.txt --check WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
         set_tests_properties(stage_test PROPERTIES LABELS stage)
         # tests/scenes: what should be true after each message, scored; the floor keeps the score
@@ -240,6 +244,20 @@ if(BONNETEER_STAGE)
         file(GLOB BONNETEER_SCENES ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenes/*.txt)
         add_test(NAME stage_scenes COMMAND stage_test ${BONNETEER_SCENES} --score --floor 85 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
         set_tests_properties(stage_scenes PROPERTIES LABELS stage)
+        # tests/chats: whole chats played with the SillyTavern plug-in (tools/st_chat.py imports them).
+        # The shared ones are scored against a floor, as the scenes are: raise it when they do better.
+        # tests/chats/local holds your own (git ignores it): scored and reported, never failed on a
+        # score, as nobody else has them. Rerun CMake after adding a case.
+        file(GLOB BONNETEER_CHATS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/chats/*.txt)
+        if(BONNETEER_CHATS)
+            add_test(NAME stage_chats COMMAND stage_test ${BONNETEER_CHATS} --score --floor 0 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+            set_tests_properties(stage_chats PROPERTIES LABELS stage)
+        endif()
+        file(GLOB BONNETEER_LOCAL_CHATS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/chats/local/*.txt)
+        if(BONNETEER_LOCAL_CHATS)
+            add_test(NAME stage_chats_local COMMAND stage_test ${BONNETEER_LOCAL_CHATS} --score WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+            set_tests_properties(stage_chats_local PROPERTIES LABELS "stage;local")
+        endif()
 
         if(BONNETEER_CHARGEN)
             # Generates many characters and checks the body never pokes through skirts, coat tails

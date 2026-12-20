@@ -13,6 +13,7 @@ What's measured, how, and how to reproduce it. Every number in the README comes 
 | `tests/emote_mod_cases.txt` | The example mod on top of the base vocabulary. | 10 |
 | `tests/scenes/*.txt` | Conversations in a furnished room, with what should be true on the stage after each message: postures, distances, readings. Written for this repository to catch the failures seen in real play. | 10 scenes, 59 messages, 138 checks |
 | `tests/scenes/realplay.txt` | Counts from a hand grading of real play (the conversations themselves are private). | 40 messages |
+| `tests/chats/*.txt` | Whole chats played with the SillyTavern plug-in, imported with `tools/st_chat.py`, with checks written after the messages. Your own go in `tests/chats/local/`, which git ignores, and are scored the same way. See [tests/chats](../tests/chats/README.md). | none shared yet |
 
 ## On the stage: what you see
 
@@ -42,6 +43,15 @@ After those fixes, confident wrong readings (1) are most of what's left, each it
 ```
 
 Currently 126 of 138 checks hold (91%), and 51 of 59 messages have all their checks holding (86%), up from 92 (67%) and 25 (42%) before the fixes. The ctest `stage_scenes` fails below a floor of 85%.
+
+**Chats.** A chat played with the SillyTavern plug-in is real play too, and a long run of it: the cast, the furniture and everyone's posture carry through dozens of messages, and the plug-in's Fix bar and flags mark where the stage got it wrong. `tools/st_chat.py import` turns one into a `stage_test` case (speech left out), and checks are written under the messages, as in the scenes. Chats are personal, so they're kept in `tests/chats/local/`, out of the repository, and scored there; one shared with invented names goes in `tests/chats/` and counts for everyone. `run` keeps a history of the scores, run by run, with the commit each ran on:
+
+```sh
+python tools/st_chat.py run
+python tools/st_chat.py history
+```
+
+The ctest `stage_chats` scores the shared chats against a floor; `stage_chats_local` scores your own and only reports.
 
 ## Correctness
 

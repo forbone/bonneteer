@@ -36,6 +36,9 @@ openrouter_key.txt
 # explicit test scenes, kept locally (emote_test scores them when they're there)
 tests/emote_key_cases_nsfw.txt
 
+# your own chats imported as stage tests (tools/st_chat.py), and their score history
+tests/chats/local/
+
 # notes for whoever is publishing this, not for the repository
 PUBLISHING.md
 REDDIT.md

@@ -51,7 +51,12 @@
  *
  * "# In the room: the demo room" plays it in the viewer's room instead (viewer/demo_room.h: its
  * walls, its furniture with the mug and the bottle on the table, everyone where the web demo starts
- * them), to check the demo's examples.
+ * them), to check the demo's examples. "# Scene: bedroom" or "# Scene: outside" plays it in one of
+ * the viewer's other places (as the SillyTavern plug-in can), "# Scene: room" in the same room.
+ *
+ * "# Look of Mira: seed=7;race=elf;..." (a description, as the character generator writes it)
+ * builds that person as the viewer would, instead of one of the viewer's three saved people, so
+ * their size and build are the ones that played (a chat imported by tools/st_chat.py has them).
  *
  * Two more kinds of expectation, about things:
  *
@@ -75,6 +80,9 @@
 #include "emote/emote_stage_rig.h"
 #include "world/props.h"
 #include "../viewer/demo_room.h"
+#ifdef STAGE_TEST_CHARGEN
+#include "character/chargen.h"
+#endif
 
 extern bool emote_debug_chunks;
 
@@ -221,6 +229,43 @@ static char *read_file(const char *path)
 static char g_people[EMOTE_MAX_ACTORS][64];
 static int g_npeople;
 static char g_player[64];   /* the player's name, if the log gives one ("# The player: Ada (he/him)") */
+
+/* "# Look of Mira: seed=7;race=elf;...": who's built from a description, and from which */
+static char g_lookName[EMOTE_MAX_ACTORS][64];
+static char g_look[EMOTE_MAX_ACTORS][1024];
+static int g_nlooks;
+
+/* the "# Look of" lines of a log (before read_log takes it apart) */
+static void read_looks(const char *data)
+{
+    g_nlooks = 0;
+    for (const char *l = strstr(data, "# Look of "); l && g_nlooks < EMOTE_MAX_ACTORS; l = strstr(l + 1, "# Look of ")) {
+        if (l != data && l[-1] != '\n') continue;   /* only at the start of a line */
+        const char *n = l + 10, *eol = strchr(n, '\n'), *colon = strstr(n, ": ");
+        if (!eol) eol = n + strlen(n);
+        if (!colon || colon > eol) continue;
+        const char *v = colon + 2;
+        int vl = (int)(eol - v);
+        while (vl > 0 && (v[vl - 1] == '\r' || v[vl - 1] == ' ')) vl--;
+        snprintf(g_lookName[g_nlooks], sizeof g_lookName[0], "%.*s", (int)(colon - n), n);
+        snprintf(g_look[g_nlooks], sizeof g_look[0], "%.*s", vl, v);
+        g_nlooks++;
+    }
+}
+
+/* the look given for someone in the cast ('_' and ' ' alike, any case), or NULL */
+static const char *look_for(const char *name)
+{
+    for (int k = 0; k < g_nlooks; k++) {
+        const char *a = g_lookName[k], *b = name;
+        for (; *a && *b; a++, b++) {
+            char x = *a == '_' ? ' ' : *a, y = *b == '_' ? ' ' : *b;
+            if ((x >= 'A' && x <= 'Z' ? x + 32 : x) != (y >= 'A' && y <= 'Z' ? y + 32 : y)) break;
+        }
+        if (!*a && !*b) return g_look[k];
+    }
+    return NULL;
+}
 
 static const char *person_line(const char *l)
 {
@@ -743,6 +788,22 @@ static int run_log(const char *path, bool check, bool score)
     int nroom = 0;
     const char *roomLine = strstr(data, "# In the room: ");
     bool demo = roomLine && !strncmp(roomLine + 15, "the demo room", 13);
+    /* "# Scene: bedroom": one of the viewer's places (demo_room.h), the plug-in's scenes */
+    int sceneId = demo ? DEMO_SCENE_ROOM : -1;
+    for (const char *l = strstr(data, "# Scene: "); l; l = strstr(l + 1, "# Scene: ")) {
+        if (l != data && l[-1] != '\n') continue;   /* only at the start of a line */
+        char name[32] = "";
+        sscanf(l + 9, "%31[A-Za-z]", name);
+        sceneId = demo_scene_id(name);
+        if (sceneId < 0) {
+            fprintf(stderr, "stage_test: %s: no scene \"%s\" (room, bedroom or outside)\n", path, name);
+            free(data);
+            return 2;
+        }
+        demo = true;
+        break;
+    }
+    const DemoScene *scene = demo ? &DEMO_SCENES[sceneId] : NULL;
     if (roomLine && !demo) {
         char line[1024];
         const char *e = strchr(roomLine, '\n');
@@ -756,6 +817,7 @@ static int run_log(const char *path, bool check, bool score)
         memcpy(room, ROOM, sizeof ROOM);
         nroom = (int)(sizeof ROOM / sizeof ROOM[0]);
     }
+    read_looks(data);
     int nm = read_log(data, spec, sizeof spec, msgs);
     const char *file = base_name(path);
     if (score) check = true;   /* the expectations, and the problems, but not the full report */
@@ -770,8 +832,7 @@ static int run_log(const char *path, bool check, bool score)
 
     EmoteStage *st = calloc(1, sizeof *st);
     emote_stage_init(st, &cast);
-    emote_stage_set_world(st, demo ? (EmoteStageWorld){ NULL, demo_room_wall, demo_room_blocked, demo_room_door }
-                                   : (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
+    emote_stage_set_world(st, demo ? demo_scene_world(scene) : (EmoteStageWorld){ NULL, room_wall, room_blocked, room_door });
     static Character chars[EMOTE_MAX_ACTORS];
     /* the viewer's three people (data/characters), taking turns */
     static const char *const PEOPLE[3] = { "you", "william", "mira" };
@@ -787,8 +848,29 @@ static int run_log(const char *path, bool check, bool score)
     for (int i = 0, spot = 0; i < cast.actorCount; i++) {
         Vector3 pos = { 2.2f + 0.9f * (float)i, 0, 3.2f + (i % 2) * 0.4f };
         float yaw = atan2f(3.0f - pos.x, 2.0f - pos.z);
-        if (demo) demo_start(i == player ? 0 : spot++, i == player, player >= 0, &pos, &yaw);
-        character_init_parts(&chars[i], &parts[i % 3], pos, yaw);
+        if (demo) demo_scene_start(scene, i == player ? 0 : spot++, i == player, player >= 0, &pos, &yaw);
+        /* someone with a look is built from it, as the viewer builds them; the rest take turns */
+        const char *look = look_for(cast.actors[i].name);
+        bool built = false;
+#ifdef STAGE_TEST_CHARGEN
+        CharacterParts made;
+        CharacterDesc d;
+        if (look && chargen_desc_read(look, &d)) {
+            chargen_parts(&d, &made);
+            character_init_parts(&chars[i], &made, pos, yaw);
+            character_parts_free(&made);
+            built = true;
+        }
+#endif
+        if (look && !built)
+            fprintf(stderr, "stage_test: %s: %s's look isn't used (%s)\n", base_name(path), cast.actors[i].name,
+#ifdef STAGE_TEST_CHARGEN
+                    "it can't be read"
+#else
+                    "built without the character generator"
+#endif
+            );
+        if (!built) character_init_parts(&chars[i], &parts[i % 3], pos, yaw);
         chars[i].noSkin = true;
         emote_stage_add_actor(st, i, &chars[i]);
     }
@@ -805,8 +887,8 @@ static int run_log(const char *path, bool check, bool score)
         p.flags = in->flags;
         emote_stage_add_prop(st, &p);
     }
-    for (int i = 0; demo && i < DEMO_PROP_COUNT; i++) {   /* as viewer.c sets them out */
-        const DemoProp *rp = &DEMO_PROPS[i];
+    for (int i = 0; demo && i < scene->propCount; i++) {   /* as viewer.c sets them out */
+        const DemoProp *rp = &scene->props[i];
         const PropInfo *in = prop_info(rp->kind);
         EmoteStageProp p;
         memset(&p, 0, sizeof p);
