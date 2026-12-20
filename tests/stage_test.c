@@ -23,7 +23,9 @@
  *   JERKS    someone's head snapping back and forth, frame to frame (a pose that flickers)
  *
  * (INTO and JERKS are counted apart from the rest: what the animation looks like on the way,
- * not where everyone ends up. BONNETEER_FPS=60 plays at the viewer's frame rate instead of 30.)
+ * not where everyone ends up. BONNETEER_FPS=60 plays at the viewer's frame rate instead of 30;
+ * BONNETEER_TEXT=1 plays each message the way the viewer and the plug-in do, each part when its
+ * words come up, a character's descriptions told, instead of everything as soon as it can.)
  *
  * With --check it prints only the problems and exits with 1 if there were any.
  *
@@ -35,10 +37,12 @@
  *                                  (the start of it is enough: "sitting" is any seat)
  *   ? Ilse near You [0.6]          hips within 0.6 m (default 0.9) of each other, seen from above
  *   ? Brisa not near You 2         ...or not
+ *   ? Brisa near shelf 1.2         ...or a thing: hips within 1.2 m of the middle of it
  *   ? You upright                  head over hips (within 40 degrees): not bent over or toppled
  *   ? Nyra mouth near Mira groin [0.3]   a part of one within that far of a part of another, in
  *                                  3-D (head, hips, chest, hand, foot: the nearer hand or foot;
  *                                  mouth, groin: the points on the body a contact is aimed at)
+ *   ? Mira foot not near chest [0.3]   ...or of a thing: the box it fills (a boot left on its lid)
  *   ? + Mira sit t=crate           a command of this message has all these words (whole words;
  *                                  "t=You" also matches "t=You.shoulder")
  *   ? - Hale place t=You           no command of this message has them all
@@ -624,6 +628,13 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
                                  { BONE_HAND_L, BONE_HAND_R }, { BONE_FOOT_L, BONE_FOOT_R }, { BONE_HEAD, BONE_HEAD }, { BONE_PELVIS, BONE_PELVIS } };
     int pa = -1, pb = -1, m0, m1, m2, m3;
     const char *w0 = word(rest, &m0), *w1 = word(w0 + m0, &m1), *w2 = word(w1 + m1, &m2), *w3 = word(w2 + m2, &m3);
+    if (m1 == 3 && !strncmp(w1, "not", 3)) {
+        /* ("foot not near chest": the part first) */
+        neg = !neg;
+        w1 = w2, m1 = m2;
+        w2 = w3, m2 = m3;
+        w3 = word(w2 + m2, &m3);
+    }
     for (int k = 0; PN[k]; k++) {
         if ((int)strlen(PN[k]) == m0 && !strncmp(w0, PN[k], (size_t)m0)) pa = k;
         if ((int)strlen(PN[k]) == m3 && !strncmp(w3, PN[k], (size_t)m3)) pb = k;
@@ -647,17 +658,35 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
             }
         ok = d <= lim;
         snprintf(why, (size_t)whySize, "%.2f m apart", d);
+    } else if (pa >= 0 && m1 == 4 && !strncmp(w1, "near", 4) && actor_named(st, w2, m2) < 0 && prop_on_stage(st, w2, m2) >= 0) {
+        /* "foot near chest 0.3": a part of one (the nearer hand or foot) within that far of the
+         * box a thing fills (its top, say: a boot resting on it) */
+        const EmoteStageProp *p = &st->props[prop_on_stage(st, w2, m2)];
+        float lim = 0.3f;
+        if (w2[m2]) lim = (float)atof(w2 + m2);
+        float d = 1e9f;
+        Matrix inv = MatrixInvert(p->xf);
+        for (int i = 0; i < 2; i++) {
+            /* (in the thing's own frame: its base in the middle, half extents across, up, deep) */
+            Vector3 l = Vector3Transform(joint(a, PB[pa][i]), inv);
+            float dx = fmaxf(fabsf(l.x) - p->half.x, 0.0f), dz = fmaxf(fabsf(l.z) - p->half.z, 0.0f);
+            float dy = fmaxf(fabsf(l.y - p->half.y) - p->half.y, 0.0f);
+            d = fminf(d, sqrtf(dx * dx + dy * dy + dz * dz));
+        }
+        ok = d <= lim;
+        snprintf(why, (size_t)whySize, "%.2f m from it", d);
     } else if (!strncmp(rest, "near ", 5)) {
         int m;
         const char *o = word(rest + 5, &m);
-        int bi = actor_named(st, o, m);
-        if (bi < 0) {
+        int bi = actor_named(st, o, m), pi = bi < 0 ? prop_on_stage(st, o, m) : -1;
+        if (bi < 0 && pi < 0) {
             snprintf(why, (size_t)whySize, "nobody called %.*s", m, o);
             return false;
         }
         float lim = 0.9f;
         if (o[m]) lim = (float)atof(o + m);
-        Vector3 pa = joint(a, BONE_PELVIS), pb = joint(&st->actors[bi], BONE_PELVIS);
+        /* "near shelf 1.2": hips within that far of the middle of it */
+        Vector3 pa = joint(a, BONE_PELVIS), pb = bi >= 0 ? joint(&st->actors[bi], BONE_PELVIS) : st->props[pi].pos;
         float d = Vector2Distance((Vector2){ pa.x, pa.z }, (Vector2){ pb.x, pb.z });
         ok = d <= lim;
         snprintf(why, (size_t)whySize, "%.2f m apart", d);
@@ -918,7 +947,13 @@ static int run_log(const char *path, bool check, bool score)
                 printf("    [%d] %s\n", sc.cmds[c].group + 1, line);
             }
         }
-        emote_stage_play(st, &sc);
+        /* BONNETEER_TEXT=1: each group when its words are reached, as the viewer and the plug-in
+         * play a message (the speech, here "-", said; a character's descriptions told too), not
+         * all as soon as can be */
+        bool byPlayer = player >= 0 && !strcmp(msgs[m].speaker, cast.actors[player].name);
+        if (!getenv("BONNETEER_TEXT")) emote_stage_play(st, &sc);
+        else if (byPlayer) emote_stage_play_text(st, &sc, msgs[m].text);
+        else emote_stage_play_told(st, &sc, msgs[m].text);
         const float dt = getenv("BONNETEER_FPS") ? 1.0f / (float)atof(getenv("BONNETEER_FPS")) : 1.0f / 30.0f;
         /* the deepest two bodies go into each other while it plays, and heads snapping to and fro */
         float into[8][8] = { { 0 } }, intoT[8][8] = { { 0 } };
@@ -936,7 +971,7 @@ static int run_log(const char *path, bool check, bool score)
         int ti = -1;
         for (int i = 0; trace && i < st->actorCount; i++)
             if (!strcmp(cast.actors[st->actors[i].cast].name, trace)) ti = i;
-        for (; t < 45.0f; t += dt) {
+        for (; t < (getenv("BONNETEER_TEXT") ? 120.0f : 45.0f); t += dt) {
             emote_stage_update(st, dt);
             for (int i = 0; i < st->actorCount && i < 8; i++) {
                 for (int j = i; j < st->actorCount && j < 8; j++) {

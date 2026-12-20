@@ -1,0 +1,24 @@
+# At the bookshelf: "the book" said by someone standing at a bookshelf is one of its books, not the
+# only loose one, on a table across the room. Nobody crosses the room to touch it.
+# Scene: bedroom
+# The player: Dorian (he/him)
+#   Mira (she/her)
+#   Wren (she/her)
+
+WREN:
+Wren drifts over to the bookshelf and runs her eyes along the spines.
+? Wren near shelf 1.3
+
+WREN:
+Her hand stills on the book she had been pretending to read.
+? Wren near shelf 1.3
+? Wren not near table 2
+
+WREN:
+A moment later she closes the book and looks over at Mira.
+? Wren near shelf 1.3
+? Wren not near table 2
+
+MIRA:
+Mira crosses to the little table by the window and rests her hand on the book there.
+? Mira near table 1

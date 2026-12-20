@@ -363,16 +363,21 @@ static void goal(StageLimbGoal *g, Vector3 p, Vector3 pole, Vector3 palm, Vector
 static void set_rot(Pose *t, int bone, float x, float y, float z) { t->local[bone].r = rig_euler(x, y, z); }
 
 /* sitting: on a seat of height h (or the floor, h = 0) with the seat point at seatM */
-static void sit_pose(const Character *c, const Bind *b, Pose *t, float h, Vector3 seatM, float slouch, bool floor,
-                     StageLimbGoal foot[2], StageLimbGoal hand[2])
+static void sit_pose(const Character *c, const Bind *b, Pose *t, float h, Vector3 seatM, float slouch, float lean,
+                     bool floor, StageLimbGoal foot[2], StageLimbGoal hand[2])
 {
     const BodyMeasure *m = &c->measure;
     float hipT = h + m->thighR * 0.85f;
     t->local[BONE_PELVIS].t = v3(seatM.x, hipT - b->Hj, seatM.z + 0.04f * b->s);
-    rig_add(t, BONE_PELVIS, -6.0f - 8.0f * slouch, 0, 0, 1);
-    rig_add(t, BONE_SPINE, 4.0f + 10.0f * slouch, 0, 0, 1);
-    rig_add(t, BONE_CHEST, 3.0f + 9.0f * slouch, 0, 0, 1);
-    rig_add(t, BONE_NECK, 2.0f + 5.0f * slouch, 0, 0, 1);
+    /* slouch rounds the back over the hips; lean tips the body at the hips (the legs stay put:
+     * their feet are goals), forward toward someone in front or back from them, the head
+     * staying up to them */
+    float fwd = lean > 0.0f ? lean : 0.0f, back = lean < 0.0f ? -lean : 0.0f;
+    rig_add(t, BONE_PELVIS, -6.0f - 8.0f * slouch + 22.0f * fwd - 14.0f * back, 0, 0, 1);
+    rig_add(t, BONE_SPINE, 4.0f + 10.0f * slouch + 6.0f * fwd - 3.0f * back, 0, 0, 1);
+    rig_add(t, BONE_CHEST, 3.0f + 9.0f * slouch + 4.0f * fwd, 0, 0, 1);
+    rig_add(t, BONE_NECK, 2.0f + 5.0f * slouch - 8.0f * fwd + 4.0f * back, 0, 0, 1);
+    rig_add(t, BONE_HEAD, -6.0f * fwd + 4.0f * back, 0, 0, 1);
     for (int side = 0; side < 2; side++) {
         float sg = rig_sg(side);
         float z0 = seatM.z + 0.04f * b->s;
@@ -435,7 +440,7 @@ static void posture_full(const Character *c, const StagePostureState *ps, Pose *
     for (int i = 0; i < 2; i++) foot[i].on = hand[i].on = false;
     switch (ps->kind) {
     case SP_SIT:
-        sit_pose(c, &b, t, ps->height, v3(anchorM.x, ps->height, anchorM.z), ps->slouch, false, foot, hand);
+        sit_pose(c, &b, t, ps->height, v3(anchorM.x, ps->height, anchorM.z), ps->slouch, ps->lean, false, foot, hand);
         if (ps->hands) {
             /* up on a table or a barrel: hands gripping its edge either side, fingers over it */
             for (int side = 0; side < 2; side++) {
@@ -447,10 +452,10 @@ static void posture_full(const Character *c, const StagePostureState *ps, Pose *
         }
         break;
     case SP_SIT_FLOOR:
-        sit_pose(c, &b, t, 0.0f, v3(anchorM.x, 0, anchorM.z), ps->slouch, true, foot, hand);
+        sit_pose(c, &b, t, 0.0f, v3(anchorM.x, 0, anchorM.z), ps->slouch, ps->lean, true, foot, hand);
         break;
     case SP_SLUMP_WALL:
-        sit_pose(c, &b, t, 0.0f, v3(anchorM.x, 0, anchorM.z), 1.0f, true, foot, hand);
+        sit_pose(c, &b, t, 0.0f, v3(anchorM.x, 0, anchorM.z), 1.0f, 0.0f, true, foot, hand);
         rig_add(t, BONE_HEAD, 14, 0, 0, 1);
         for (int side = 0; side < 2; side++) {
             float sg = rig_sg(side);
@@ -520,12 +525,12 @@ static void posture_full(const Character *c, const StagePostureState *ps, Pose *
         /* sit first (on the floor or the bench edge), then lie back */
         bool onProp = ps->height > 0.05f;
         if (lieStage <= 0.0f) {
-            sit_pose(c, &b, t, ps->height, v3(anchorM.x, ps->height, anchorM.z), 0.0f, !onProp, foot, hand);
+            sit_pose(c, &b, t, ps->height, v3(anchorM.x, ps->height, anchorM.z), 0.0f, 0.0f, !onProp, foot, hand);
             break;
         }
         Pose sit = *t;
         StageLimbGoal sf[2] = { 0 }, shd[2] = { 0 };
-        sit_pose(c, &b, &sit, ps->height, v3(anchorM.x, ps->height, anchorM.z), 0.0f, !onProp, sf, shd);
+        sit_pose(c, &b, &sit, ps->height, v3(anchorM.x, ps->height, anchorM.z), 0.0f, 0.0f, !onProp, sf, shd);
         Pose lie = *t;
         lie.local[BONE_ROOT].r = QuaternionFromAxisAngle(v3(0, 1, 0), ps->lieYaw);
         lie.local[BONE_ROOT].t = ps->lieShift;
@@ -639,7 +644,7 @@ static void posture_full(const Character *c, const StagePostureState *ps, Pose *
     case SP_STRADDLE: {
         if (ps->perch == 1) {
             /* on someone's knee, as on a seat */
-            sit_pose(c, &b, t, ps->height, v3(anchorM.x, ps->height, anchorM.z), 0.15f, false, foot, hand);
+            sit_pose(c, &b, t, ps->height, v3(anchorM.x, ps->height, anchorM.z), 0.15f, 0.0f, false, foot, hand);
             break;
         }
         if (ps->perch == 2) {

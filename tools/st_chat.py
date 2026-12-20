@@ -146,7 +146,9 @@ def st_setup(chat_path):
     first; 'scene': room, bedroom or outside; 'flags_dir': where the plug-in saves flag reports}"""
     chat_path = os.path.abspath(chat_path)
     folder = os.path.dirname(chat_path)
-    user_dir = os.path.dirname(os.path.dirname(folder))
+    # <user>/chats/<card>/<chat>.jsonl, or <user>/group chats/<chat>.jsonl (one folder less)
+    group_chat = os.path.basename(folder).lower() == 'group chats'
+    user_dir = os.path.dirname(folder) if group_chat else os.path.dirname(os.path.dirname(folder))
     rows = read_rows(chat_path)
     head = rows[0] if rows else {}
     try:
@@ -170,7 +172,7 @@ def st_setup(chat_path):
 
     # the card (or the group's cards), and what the plug-in keeps for it under "This chat"
     cards, key = [], ''
-    if os.path.basename(folder).lower() == 'group chats':
+    if group_chat:
         stem = os.path.splitext(os.path.basename(chat_path))[0]
         for g in glob.glob(os.path.join(user_dir, 'groups', '*.json')):
             try:

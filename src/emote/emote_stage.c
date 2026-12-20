@@ -195,6 +195,33 @@ static int find_prop(const EmoteStage *s, int kind, int ai, bool preferHeld)
     return best;
 }
 
+static float prop_dist(const EmoteStageProp *p, Vector3 at);
+static bool prop_named(const EmoteStage *s, const EmoteStageProp *p, const char *name)
+{
+    return p->castProp >= 0 && p->castProp < s->cast.propCount && !strcmp(s->cast.props[p->castProp].name, name);
+}
+
+/* "her hand stills on the book she'd been pretending to read", "she closes the book": said by
+ * someone standing at the bookshelf, it's one of the books there, not the one on a table across the
+ * room (what can be done to a book where it stands: touching it, looking, opening, closing) */
+static bool act_on_shelf_book(EmoteAction act)
+{
+    return act == EA_PLACE || act == EA_STROKE || act == EA_TOUCH || act == EA_POINT || act == EA_LOOK ||
+           act == EA_GLANCE || act == EA_OPEN || act == EA_CLOSE;
+}
+
+static int shelf_book(const EmoteStage *s, int pi, int ai, bool ok)
+{
+    if (!ok || pi < 0 || !prop_named(s, &s->props[pi], "book") || s->props[pi].holder >= 0) return pi;
+    Vector3 at = s->actors[ai].ch->position;
+    float bd = prop_dist(&s->props[pi], at);
+    for (int i = 0; i < s->propCount; i++) {
+        float d = prop_dist(&s->props[i], at);
+        if (prop_named(s, &s->props[i], "shelf") && d < 2.0f && bd > 2.0f * d + 1.0f) return i;
+    }
+    return pi;
+}
+
 static int nearest_prop_with(const EmoteStage *s, int ai, unsigned flags, float maxDist, bool freeOnly)
 {
     const StageActor *a = &s->actors[ai];
@@ -612,6 +639,8 @@ static void act_kill(EmoteStage *s, StageAct *x)
     x->live = false;
 }
 
+static void set_posture(StageActor *a, StagePostureState ps, float dur);
+
 static void act_end(EmoteStage *s, StageAct *x, float fade)
 {
     if (!x->live || x->ending) return;
@@ -619,6 +648,15 @@ static void act_end(EmoteStage *s, StageAct *x, float fade)
     x->ending = true;
     x->fadeOut = fade > 0.0f ? fade : 0.3f;
     StageActor *a = &s->actors[x->actor];
+    if (x->unlean && (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR) && a->post.lean != x->lean0) {
+        /* a lean in the seat for a moment: back as they sat */
+        StagePostureState ps = a->post;
+        float was = ps.lean;
+        ps.lean = x->lean0;
+        set_posture(a, ps, 0.9f);
+        a->prevPost = a->post;
+        a->prevPost.lean = was;
+    }
     if (a->goalAct == act_idx(s, x) && (x->cmd.action == EA_PACE || x->cmd.action == EA_CIRCLE)) {
         a->hasGoal = false;
         a->goalAct = -1;
@@ -993,6 +1031,37 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         /* (where they're going, if they're on their way: kneeling up in front of them) */
         Vector3 bp = b->hasGoal ? b->goal : actor_joint(b, BONE_PELVIS);
         if (flat_dist(actor_joint(a, BONE_PELVIS), bp) < 1.0f * a->ch->measure.s) samePlace = true;
+    }
+    /* sitting on something, a hand out to someone standing a step or two off ("reaches for your
+     * wrist, drawing you those last inches"): they come the rest of the way, and the one sitting
+     * stays sat (the text didn't say they got up) */
+    if (!foot && d > reach && !samePlace && x->tactor >= 0 && x->tactor != x->actor && c->action != EA_HUG &&
+        c->action != EA_STRIKE && c->action != EA_KICK && !a->hasGoal && posed(a) && a->post.kind == SP_SIT &&
+        a->post.prop >= 0) {
+        StageActor *b = &s->actors[x->tactor];
+        bool standing = !posed(b) || b->post.kind == SP_STAND;
+        Vector3 ap = actor_joint(a, BONE_PELVIS);
+        if (standing && b->hasGoal && b->goalAct >= 0 && flat_dist(ap, b->goal) < 1.0f * a->ch->measure.s) {
+            /* (already coming: "reaches for your wrist, drawing you back to her") */
+            x->dep = b->goalAct;
+            x->wait |= WAIT_WALK;
+            samePlace = true;
+        } else if (standing && !b->hasGoal && flat_dist(ap, b->ch->position) < 2.4f) {
+            EmoteCmd come = plain_cmd(b->cast, EA_APPROACH, EM_ONCE);
+            come.implied = true;
+            come.target.kind = ER_ACTOR;
+            come.target.id = a->cast;
+            come.near = 0.4f;
+            int serial = s->serial;
+            start_cmd(s, &come);
+            for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && s->serial != serial; i++)
+                if (s->acts[i].live && s->acts[i].serial == s->serial && s->acts[i].actor == x->tactor) {
+                    x->dep = i;
+                    x->wait |= WAIT_WALK;
+                    samePlace = true;
+                    break;
+                }
+        }
     }
     if ((d > reach && !samePlace) || (x->tactor >= 0 && c->action == EA_HUG)) {
         float standoff = foot ? 0.42f : x->tactor >= 0 ? 0.40f : x->hasPoint ? 0.42f : 0.36f;
@@ -2007,6 +2076,16 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
                 return true;
             }
         }
+        /* "takes one step nearer" (n=1): a stride that way, from however far off */
+        if (person && c->count == 1 && (c->action == EA_APPROACH || c->action == EA_MOVE)) {
+            float d = flat_dist(me, tp);
+            r = fmaxf(r, d - 0.7f * sc);
+            if (r >= d - 0.05f) {
+                *spot = me;
+                *yaw = yaw_to(me, tp);
+                return true;
+            }
+        }
         *spot = person ? near_spot(s, x->actor, x->tactor, tp, fromMe, r, ignore) : find_spot(s, x->actor, tp, fromMe, r, ignore);
         *yaw = yaw_to(*spot, tp);
         return true;
@@ -2176,8 +2255,11 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     if (cmd->mode == EM_STOP) { stop_cmd(s, ai, cmd); return; }
     /* "shifts closer to you", "giving you room", said of someone sitting: they lean that way, and
      * stay sat (going over to a thing, or "gets up and...", is a real move) */
+    /* (or to the very thing they're sitting on: "shifts forward on the mattress") */
+    bool onIt = cmd->target.kind == ER_PROP && a->post.prop >= 0 && a->post.prop < s->propCount &&
+                s->props[a->post.prop].castProp == cmd->target.id;
     if (cmd->weak && (cmd->action == EA_MOVE || cmd->action == EA_APPROACH || cmd->action == EA_RETREAT) &&
-        cmd->target.kind != ER_PROP && cmd->target.kind != ER_SURFACE && !a->hasGoal &&
+        ((cmd->target.kind != ER_PROP && cmd->target.kind != ER_SURFACE) || onIt) && !a->hasGoal &&
         (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR || a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2 ||
          a->post.kind == SP_LIE)) {
         if (a->post.kind != SP_SIT && a->post.kind != SP_SIT_FLOOR) return;
@@ -2198,9 +2280,9 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     if (cmd->weak && cmd->action == EA_STAND && !a->hasGoal &&
         (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR || a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2 ||
          a->post.kind == SP_LIE || a->post.kind == SP_STRADDLE || a->post.kind == SP_CRAWL)) {
-        if (a->post.slouch != 0.0f) {
+        if (a->post.slouch != 0.0f || a->post.lean != 0.0f) {
             StagePostureState ps = a->post;
-            ps.slouch = 0.0f;
+            ps.slouch = ps.lean = 0.0f;
             set_posture(a, ps, 0.6f);
             a->prevPost = a->post;
         }
@@ -2262,6 +2344,7 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     if (r->kind == ER_PROP) {
         bool preferHeld = cmd->action == EA_DRINK || cmd->action == EA_SHAKE || cmd->action == EA_GIVE || cmd->action == EA_RELEASE;
         x->prop = find_prop(s, r->id, ai, preferHeld);
+        x->prop = shelf_book(s, x->prop, ai, act_on_shelf_book(cmd->action));
     }
     if (x->tactor >= 0 && x->tactor != ai) a->addressee = x->tactor;
     float sp = act_sp(x);
@@ -2872,6 +2955,12 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
             x->live = false;
             return;
         }
+        /* "settling onto the mattress" by someone sat on that bed already: where they are */
+        if (x->prop >= 0 && x->tactor < 0 && cmd->rel == EREL_NONE && cmd->obj.kind == ER_NONE && !a->hasGoal &&
+            a->post.kind == SP_SIT && a->post.prop == x->prop) {
+            x->live = false;
+            return;
+        }
         x->chans = CH_POSTURE;
         setup_sit(s, x);
         if (x->post.prop < 0) after_walk(s, x);
@@ -2929,8 +3018,13 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         } else if ((x->tactor >= 0 || x->prop >= 0) && act != EA_COWER) {
             Vector3 tp = x->tactor >= 0 ? s->actors[x->tactor].ch->position : s->props[x->prop].pos;
             float rad = x->prop >= 0 ? fmaxf(s->props[x->prop].half.x, s->props[x->prop].half.z) : 0.25f;
-            float want = (act == EA_KNEEL ? 0.6f : 0.42f) * a->ch->measure.s + rad;
-            if (flat_dist(tp, a->ch->position) > want + 0.3f) {
+            float want = (act == EA_KNEEL ? 0.6f : 0.42f) * a->ch->measure.s + rad, slack = 0.3f;
+            /* "kneels at her side" while she sits: by her, where her lap is, not a step off */
+            if (x->tactor >= 0 && x->prop < 0 && s->actors[x->tactor].post.kind == SP_SIT) {
+                tp = flatv(actor_joint(&s->actors[x->tactor], BONE_PELVIS));
+                slack = 0.12f;
+            }
+            if (flat_dist(tp, a->ch->position) > want + slack) {
                 Vector3 dir = vnorm(flatv(vsub(a->ch->position, tp)));
                 Vector3 spot = find_spot(s, ai, tp, dir, want, x->prop);
                 go_to(s, x, spot, yaw_to(spot, tp), true);
@@ -2987,12 +3081,25 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
                 ahead |= p->top >= 0.65f ||
                          (!sitting && Vector3DotProduct(flatv(vsub(prop_center(p), hip)), fwd_of(a->ch->yaw)) > 0.0f);
             }
-            if (here && sitting) {
-                sitting->post.slouch = ahead ? 1.0f : -0.7f;
+            /* tipped at the hips, forward over the knees or back ("leans back slightly" less);
+             * with someone's face in the lap, only the back rounds over them (the hips stay
+             * where the face is) */
+            float lean = (ahead ? 1.0f : -0.7f) * fminf(act_I(x), 1.3f);
+            bool lap = false;
+            for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !lap; i++) {
+                const StageAct *o = &s->acts[i];
+                lap = o->live && !o->ending && o->tactor == x->actor && head_contact(o);
+            }
+            /* (a sitting that's done, held on: they're in the seat, so it's now) */
+            bool onWay = sitting && !(sitting->phase == 1 && a->post.kind == sitting->post.kind &&
+                                      a->post.prop == sitting->post.prop && a->postT >= a->postDur);
+            if (here && onWay) {
+                if (lap) sitting->post.slouch = ahead ? 1.0f : -0.7f;
+                else sitting->post.lean = lean;
                 x->live = false;
                 return;
             }
-            if (here) {
+            if (here && lap) {
                 StagePostureState ps = a->post;
                 ps.slouch = ahead ? 1.0f : -0.7f;
                 set_posture(a, ps, 0.8f);
@@ -3000,6 +3107,22 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
                 a->prevPost.slouch = 0.0f;
                 x->chans = CH_POSTURE;
                 x->dur = 0.0f;
+                x->block = 0.6f;
+                x->sub = 2;
+                break;
+            }
+            if (here) {
+                StagePostureState ps = a->post;
+                /* a lean for a moment ("leans closer, her breath on your lips") and back as she
+                 * was; one that's held stays */
+                x->unlean = !hold;
+                x->lean0 = ps.lean;
+                ps.lean = lean;
+                set_posture(a, ps, 0.8f);
+                a->prevPost = a->post;
+                a->prevPost.lean = x->lean0;
+                x->chans = CH_POSTURE;
+                x->dur = hold ? 0.0f : 2.6f / sp;
                 x->block = 0.6f;
                 x->sub = 2;
                 break;
@@ -3132,6 +3255,17 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
             StageAct *o = &s->acts[i];
             if (o->live && !o->ending && o->actor != ai && o->tactor == ai && o->eff == EP_FOOT) act_end(s, o, 0.4f);
+        }
+    /* sitting, kneeling or lying down: one's own foot resting on a thing comes off it (a boot
+     * on the chest, then down onto the bed beside it), unless it came with the sitting ("sits on
+     * the bench, a boot propped on the chest") */
+    if ((x->chans & CH_POSTURE) && !cmd->implied &&
+        (act == EA_SIT || act == EA_KNEEL || act == EA_LIE || act == EA_CROUCH))
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            StageAct *o = &s->acts[i];
+            if (o->live && !o->ending && o->actor == ai && o->eff == EP_FOOT && o->tactor < 0 &&
+                (o->play != x->play || o->cmd.group < x->cmd.group))
+                act_end(s, o, 0.4f);
         }
     /* a mouth going where one's own hand rests ("his hand on her crotch", then his mouth on
      * her): the hand comes off it, or it'd be at his own face */

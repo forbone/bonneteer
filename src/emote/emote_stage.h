@@ -131,6 +131,7 @@ typedef struct StagePostureState {
     Vector3 normal;      /* world: the wall's normal for leans */
     float height;        /* seat or surface height above the floor */
     float slouch;        /* 0..1 extra slump */
+    float lean;          /* sitting: tipped at the hips, forward (to 1.3) or back (to -1) */
     float lieYaw;        /* lying on a bench: the body's turn relative to the stand spot */
     Vector3 lieShift;    /* ... and where the pelvis goes, in the actor's model space */
     int onActor;         /* SP_STRADDLE: the stage actor they're on */
@@ -246,6 +247,8 @@ typedef struct StageAct {
     bool hasPoint;
     bool reacted;
     bool reaction;               /* made by react(): someone else's act happening to this actor */
+    bool unlean;                 /* a lean in a seat for a moment: back to lean0 when it ends */
+    float lean0;
     float seed;
 } StageAct;
 

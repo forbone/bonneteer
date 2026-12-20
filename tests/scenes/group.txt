@@ -1,0 +1,191 @@
+# A group chat: three women and a named player in a bedroom, each woman writing her own messages
+# in the third person, as SillyTavern's group chats have it. In a character's own message "you" is
+# always the player, whoever she touched last.
+# Scene: bedroom
+# The player: Dorian (he/him)
+#   Mira (she/her)
+#   Wren (she/her)
+#   Ysolde (she/her)
+
+MIRA:
+Mira sits down on the edge of the bed.
+? Mira sitting (bed)
+
+DORIAN:
+I walk over and kneel in front of Mira.
+? Dorian kneeling
+? Dorian near Mira 0.9
+
+WREN:
+Wren sits down on the bed beside Mira.
+? Wren sitting (bed)
+? Wren near Mira 1.0
+
+MIRA:
+Mira rests her hand on Wren's knee.
+? + Mira t=Wren.knee
+? Mira sitting (bed)
+
+DORIAN:
+I look up at Mira.
+? Dorian kneeling
+
+MIRA:
+Mira tilts your chin up with one finger and studies your face.
+? + Mira t=Dorian.chin
+? - Mira t=Wren
+? Mira sitting (bed)
+? Dorian kneeling
+
+YSOLDE:
+Ysolde wanders over to the bookshelf and pulls out a thin volume.
+? Ysolde near shelf 1.3
+
+YSOLDE:
+She looks up as you rise. She watches you cross the room toward Mira, her cheeks coloring.
+? - Ysolde move
+? - Ysolde approach
+? Ysolde near shelf 1.3
+
+MIRA:
+Mira glances past you toward Ysolde, catching the color on the other woman's cheeks. She leans back on one hand and reaches for your wrist.
+? - Ysolde lean
+? - Ysolde t=Dorian
+? + Mira t=Dorian
+? Mira sitting (bed)
+
+MIRA:
+Mira lets go of your wrist and waits. She doesn't look away from you as you approach. Only once your shadow falls across her knees does she let her gaze drift past you toward Ysolde, catching the color on her cheeks, before returning to you.
+? + Dorian approach t=Mira
+? - Dorian lean
+? - Mira move
+? - Mira approach
+? Mira sitting (bed)
+? Dorian near Mira 1.0
+
+YSOLDE:
+Ysolde snaps the book shut. She takes a step nearer, close enough that the candlelight catches the flush on her cheeks.
+? - Ysolde hold
+
+WREN:
+Wren watches the two of you, Mira leaning back on her hands, you sinking to your knees. Then she turns away and reaches for the book on the table.
+? + Wren t=book
+? - Mira t=book
+? Mira sitting (bed)
+? Dorian kneeling
+
+YSOLDE:
+Ysolde goes back to the bookshelf and trails a fingertip along the spines.
+? - Ysolde stroke
+? Ysolde near shelf 1.3
+
+DORIAN:
+I get up off my knees.
+? Dorian standing
+
+MIRA:
+Mira leans back on one hand, knees parting to make space between them, though she hasn't yet bid you kneel. Her other hand draws you closer, until your knees brush the wooden frame of the bed.
+? - Mira move
+? - Mira kneel
+? - stroke t=Mira.body
+? + Mira t=Dorian
+? Mira sitting (bed)
+
+MIRA:
+Mira bids you kneel.
+? - Mira kneel
+? Mira sitting (bed)
+
+DORIAN:
+I step back from the bed.
+? Dorian standing
+? Dorian not near Mira 1.0
+
+MIRA:
+Mira stays where she is and reaches for your wrist, drawing you back to her.
+? Mira sitting (bed)
+? Dorian near Mira 0.9
+
+MIRA:
+Mira lets the silence stretch until even the rustle of pages from Ysolde's direction seems far away. Amber eyes trace the line of your throat as you swallow, then lift to meet your eyes again. She shifts forward on the mattress, resting one elbow on her thigh.
+? - Mira approach
+? - Dorian stroke
+? - Dorian approach
+? - Mira slump t=Ysolde
+? + Mira look t=Dorian
+? Mira sitting (bed)
+
+DORIAN:
+I glance over at Wren, who loosens the collar of her robe, pressing her breasts together as she reads.
+? - Dorian stroke
+? - Dorian t=Wren.chest
+? Dorian near Mira 1.0
+
+MIRA:
+Her hand slides from her thigh to the edge of the mattress. Her other hand moves to the laces of her trousers, working them loose.
+? - Mira t=Wren
+? - Mira t=Dorian
+? Mira sitting (bed)
+
+MIRA:
+Mira murmurs something, half to you, half to the woman standing near the bookshelf as if deciding whether to come closer.
+? - Mira move
+? Mira sitting (bed)
+
+YSOLDE:
+Ysolde closes the door behind them without a word.
+? - Ysolde move
+? - Ysolde t=Dorian
+
+WREN:
+Wren closes her book. Her eyes move to you first, lingering a moment too long, then return to Mira. She takes one step nearer.
+? - Wren move t=Mira
+? + Wren look t=Mira
+? Wren not near Mira 1.5
+? Wren not near Dorian 1.2
+
+YSOLDE:
+Ysolde crosses to the bookshelf and kneels on the rug there, settling her pack against the wall.
+? Ysolde kneeling
+? Ysolde near shelf 1.3
+? - Ysolde lean
+
+DORIAN:
+I wander over to the table.
+
+WREN:
+Wren looks at the two of them, Mira settling onto the mattress, you moving to kneel at her side.
+? Mira sitting (bed)
+? Dorian kneeling
+? Dorian near Mira 0.9
+
+MIRA:
+Her hand settles on the back of your neck, thumb pressing lightly against the short hairs above your collar.
+? - Mira t=Mira.hair
+? + Mira t=Dorian.hair
+
+DORIAN:
+I look over at Wren's silver necklace.
+? + Dorian look t=Wren
+
+YSOLDE:
+Ysolde gets up. At the foot of the bed, she pauses beside the small chest sitting there. One boot rests idly on the lid of the chest. She lowers herself onto the edge of the mattress.
+? Ysolde sitting (bed)
+? Ysolde foot not near chest 0.15
+
+WREN:
+Wren wanders over to the chest. One boot nudges it aside, as if making room.
+? - Wren place t=chest
+? + Wren kick t=chest
+? Wren foot not near chest 0.15
+
+MIRA:
+Mira's thumb strokes your jaw. Across the room Wren shifts by the chest, just enough to set down her book. Her fingers tighten briefly in your hair.
+? + Mira t=Dorian.hair
+? - Wren t=Dorian
+? Wren not holding book
+? Wren not near Dorian 1.2
+
+MIRA:
+One long finger tilts your chin up. Her hand moves to the laces of her trousers, working them loose.
+? - Mira stroke t=Dorian.chin

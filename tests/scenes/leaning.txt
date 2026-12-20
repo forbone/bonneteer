@@ -1,0 +1,39 @@
+# Leaning while sitting: forward toward someone in front tips the body at the hips (the head comes
+# well forward), "slightly" less, back away from them; a lean for a moment ("leans closer") goes back
+# to how they sat, one that's held stays. Still sitting throughout.
+# Scene: bedroom
+# The player: Dorian (he/him)
+#   Mira (she/her)
+
+MIRA:
+Mira sits down on the edge of the bed.
+? Mira sitting (bed)
+
+DORIAN:
+I kneel in front of Mira.
+? Dorian kneeling
+? Mira not near Dorian 0.3
+
+MIRA:
+Mira smiles down at you.
+? Mira head not near Dorian head 0.62
+
+MIRA:
+Mira leans forward and stays like that, studying you.
+? Mira sitting (bed)
+? Mira head near Dorian head 0.56
+
+MIRA:
+She sits back.
+? Mira sitting (bed)
+? Mira head not near Dorian head 0.62
+
+MIRA:
+She leans closer, close enough that her breath warms your lips.
+? Mira sitting (bed)
+? + Mira lean once
+
+MIRA:
+Mira waits, saying nothing.
+? Mira sitting (bed)
+? Mira head not near Dorian head 0.62

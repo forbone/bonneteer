@@ -2546,7 +2546,7 @@ Mira leans on him, face buried against his neck.
 [1] Corvin lean t=table rel=against i=0.45 hold
 [2] Corvin think once
 [3] Corvin stand t=table hold
-[3] Corvin approach spd=0.6 once
+[3] Corvin approach spd=0.6 n=1 once
 @end
 
 @case owned-grin-then-you
@@ -2881,4 +2881,65 @@ She leans back against the wall and crosses her arms.
 @expect
 [1] Mira wave t=Wren once
 [1] Mira look t=Wren hold +
+@end
+
+@case group-hand-on-you-is-the-speakers
+@cast Dorian player he; Mira she; Wren she
+@speaker Mira
+@text
+Mira's thumb strokes your jaw. Across the room Wren shifts by the chest, just enough to set down her book. Her fingers tighten briefly in your hair.
+@expect
+[1] Mira stroke eff=finger t=Dorian.chin once
+[1] Mira look t=Dorian hold +
+[2] Wren move t=chest rel=next_to hold
+[2] Wren release obj=book i=0.5 once
+[3] Mira hold eff=finger t=Dorian.hair once
+[3] Mira look t=Dorian hold +
+@end
+
+@case group-hand-of-one-who-came-over
+@cast Dorian player he; Mira she; Wren she
+@speaker Mira
+@text
+Mira's thumb strokes your jaw. Wren crosses to you. Her fingers brush your hair.
+@expect
+[1] Mira stroke eff=finger t=Dorian.chin once
+[1] Mira look t=Dorian hold +
+[2] Wren move t=Dorian rel=to hold
+[2] Wren look t=Dorian hold +
+[3] Wren stroke eff=finger t=Dorian.hair once
+[3] Wren look t=Dorian hold +
+@end
+
+@case laces-worked-loose-not-the-chin
+@cast Dorian player he; Mira she
+@speaker Mira
+@text
+One finger tilts your chin up. Her hand moves to the laces of her trousers, working them loose.
+@expect
+[1] Mira hold t=Dorian.chin rel=up hold
+[1] Mira look t=Dorian hold +
+[2] Mira arms hips side=r hold
+[2] Mira stroke eff=hand t=Mira.hip once
+@end
+
+@case set-down-first
+@cast Dorian player he; Mira she
+@speaker Mira
+@text
+Mira picks up the candle. She sets down the candle, then sets down her things.
+@expect
+[1] Mira hold t=candle hold
+[2] Mira release obj=candle once
+[3] Mira release once
+@end
+
+@case boot-nudges-aside
+@cast Dorian player he; Mira she
+@speaker Mira
+@text
+Mira pauses beside the chest. One boot nudges it aside, as if making room.
+@expect
+[1] Mira move t=chest rel=next_to hold
+[2] Mira kick eff=foot t=chest i=0.4 once
 @end

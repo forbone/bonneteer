@@ -55,7 +55,7 @@ Mira peers over his shoulder. "That's a fine find. Could fetch a good price."
 @expect
 [1] William sigh once
 [1] William arms hips side=r hold
-[2] William release t=You once
+[2] William release t=Mira.hand once
 @end
 
 @case harvest-1795205349-5
@@ -523,7 +523,7 @@ William huddles near the torch, his eyes wide. "Please don't make me go near tha
 [1] William flinch i=0.35 once
 [1] William tilt_head once
 [2] William arms hilt i=1.3 spd=0.6 hold
-[2] William approach t=Mira once
+[2] William approach t=Mira n=1 once
 @end
 
 @case harvest-1795205349-44
