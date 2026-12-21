@@ -68,6 +68,8 @@
  *   ? Mira facing door             turned to face it, within 30 degrees (the door, a thing, or someone)
  *   ? box on table                 a thing resting on another, not held ("not on")
  *
+ * And one about the header: "? cast You, Brann, Wren" (everyone on the stage, and no one else).
+ *
  * Opens a hidden window (characters build their meshes).
  */
 #include <math.h>
@@ -323,7 +325,9 @@ static int read_log(char *data, char *spec, int specSize, Msg *msgs)
             snprintf(rest, sizeof rest, "%s", spec + strlen("You player they"));
             int n = snprintf(spec, (size_t)specSize, "You player %s", pr);
             if (n > 0 && n < specSize) memcpy(spec + n, rest, strnlen(rest, (size_t)(specSize - n - 1)) + 1), spec[specSize - 1] = 0;
-        } else if (!strncmp(l, "#   ", 4) && strchr(l, '(')) {
+        } else if (!strncmp(l, "#   ", 4) && l[4] != ' ' && strchr(l, '(')) {
+            /* (only a person's own line: the game indents their looks, personality, attitude and
+             * weak spot under it further, "#     looks: ... a tall man (he/him) ...") */
             char *open = strchr(l, '('), *close = strchr(open, ')');
             if (!close) continue;
             char name[64], role[96] = "";
@@ -590,6 +594,24 @@ static bool cmd_has(const char *cmd, const char *pat)
 static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCast *cast, const char *e, char *why, int whySize)
 {
     why[0] = 0;
+    if (!strncmp(e, "cast ", 5)) {
+        /* "cast You, Brann, Wren": everyone on the stage, no one else (any order) */
+        int named = 0, n;
+        bool ok = true;
+        for (const char *p = e + 5;; p += n) {
+            while (*p == ' ' || *p == ',') p++;
+            if (!*p) break;
+            for (n = 0; p[n] && p[n] != ','; n++) {}
+            int k = n;
+            while (k > 0 && p[k - 1] == ' ') k--;
+            named++;
+            if (actor_named(st, p, k) < 0) ok = false;
+        }
+        int w = snprintf(why, (size_t)whySize, "on the stage:");
+        for (int i = 0; i < st->actorCount && w < whySize; i++)
+            w += snprintf(why + w, (size_t)(whySize - w), "%s %s", i ? "," : "", st->cast.actors[st->actors[i].cast].name);
+        return ok && named == st->actorCount;
+    }
     if (e[0] == '+' || e[0] == '-') {
         bool want = e[0] == '+';
         const char *pat = e + 1;

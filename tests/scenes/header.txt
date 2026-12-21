@@ -1,0 +1,34 @@
+# A header as the dungeon game writes it: under each person, their looks, personality, attitude
+# and weak spot, some with brackets in them. Only "#   Name (...)" lines are people.
+# Floor 1, room 3
+# In the room: a bench, a stool and a table with a mug on it
+# The adventurer (the player, "You"), male (he/him): The adventurer is a tall, lean man (he/him) with messy, tousled black hair.
+# People:
+#   Brann (male, he/him), smith
+#     looks: Brann is a very tall, heavyset, muscular man (he/him) with buzz-cut black hair (one stubborn strand sticking up), grey eyes and tan skin.
+#     personality: gruff (but fair); underneath, soft-hearted
+#     attitude: wary of strangers (he has been cheated before)
+#     weak spot: a good story
+#   Wren (female, she/her), herbalist
+#     looks: Wren is a short, slender woman (she/her) with long, flowing red hair, green eyes and pale skin.
+#     personality: curious (and quick to laugh)
+#     attitude: friendly
+#     weak spot: flattery (she blushes)
+#
+# Below: every message in order. NARRATOR is the LLM voicing everyone; YOU is the player.
+
+NARRATOR:
+*He sits down heavily on the bench and folds his arms. She hops up onto the stool beside the table.*
+? cast You, Brann, Wren
+? Brann sitting (bench)
+? Wren sitting (stool)
+
+YOU:
+I walk over to the table.
+? You near table 1.2
+
+NARRATOR:
+*He gets up and walks over to you, holding out a hand for the mug.*
+? Brann near You 1.1
+? Brann not sitting
+? Wren sitting (stool)
