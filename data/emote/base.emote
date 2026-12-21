@@ -1149,7 +1149,7 @@ phrase #hand|palm|finger|fingertip|arm on|upon|against|over|around|at|across @T 
 phrase #hand|palm|finger|fingertip|fist ?still rest|settle|linger|stay|remain|lie ?lightly|gently|there in|on|upon|atop|against|on_top_of @P  =>  place others need_target hold
 phrase let|allow it|them|#hand rest|settle|fall|drop|linger|lie ?lightly|gently on|upon|atop|in|against|on_top_of @P  =>  place part=hand others need_target hold
 phrase #hand|palm|finger|fingertip|fist|arm|grip find|land|settle|come_to_rest|come|go|fall|drop|move|slide|drift|reach|rest|stay|linger|remain|close|curl|tighten on|upon|onto|against|over|around|to|at|across @T  =>  place need_target gaze hold
-phrase #hand|finger|fingertip|fist|nail|grip|thumb tighten|dig|curl|clench|tangle|twist|knot|sink|bury|press|clutch|grip|fist|hook|clamp in|into|around|on|against|through|at|over @T  =>  hold need_target gaze hold
+phrase #hand|finger|fingertip|fist|nail|grip|thumb tighten|dig|curl|clench|tangle|twist|knot|sink|bury|press|clutch|grip|fist|hook|clamp in|into|around|on|onto|upon|against|through|at|over @T  =>  hold need_target gaze hold
 phrase #hand|palm|finger|fingertip|fist|thumb find|seek|cover|map|explore|wander_over|roam @T  =>  place need_target gaze hold
 phrase #hand|palm|finger|fingertip|fist|thumb grab|grip|grasp|clutch|cup|squeeze|knead|seize @T  =>  hold need_target gaze hold
 phrase #grip|hold|grasp on @T tighten|harden|firm|strengthen|stiffen  =>  hold i=1.2 need_target hold

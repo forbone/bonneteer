@@ -1,0 +1,34 @@
+# Hands that steady and hold. "Her hand cups his jaw": after a hand, "cups" (with whose jaw
+# next) is what the hand does, not cups on a table. A hand "clamping onto" a shoulder
+# holds it; catching herself "with a hand on" a crate puts that hand on the crate; a chest
+# "rising and falling" is breathing hard, not anyone falling down.
+# In the room: two crates
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Ilse (female, she/her), ferrywoman
+#   Hale (male, he/him), lamplighter
+
+NARRATOR:
+*Hale sits on a crate, legs stretched out. Ilse stands beside him with her arms folded.*
+? Hale sitting (crate)
+? Ilse standing
+
+YOU:
+I walk over and stand in front of Ilse.
+? You near Ilse 1.0
+
+NARRATOR:
+*Ilse smiles. Her hand cups the adventurer's jaw, gently.*
+? + Ilse hold t=You
+? Ilse hand near You head 0.3
+
+NARRATOR:
+*Ilse trips on the step, one hand clamping onto the adventurer's shoulder to keep upright.*
+? + Ilse hold t=You.shoulder
+
+NARRATOR:
+*She wobbles and catches herself with a hand on Hale's crate, her chest rising and falling quickly.*
+? + Ilse t=crate
+? + Ilse heavy_breathing
+? - Ilse sit
+? Ilse standing

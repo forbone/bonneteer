@@ -1473,6 +1473,13 @@ static void build_chunks(Ctx *x)
             const Chunk *s = p >= 0 ? &x->ch[p] : NULL;
             if (s && s->kind == 'n' && s->nk == NK_ACTOR && s->pc != PC_OBJ && s->pc != PC_POSS && !x->tok[i - 1].poss)
                 e = i;
+            /* ("her hand cups the back of his head": after a hand, a "-s" with whose or what next) */
+            const Tok *nx = i + 1 < x->ntok ? &x->tok[i + 1] : NULL;
+            if (s && p == x->nch - 1 && s->kind == 'n' && s->nk == NK_PART && !s->plural &&
+                (s->part == EP_HAND || s->part == EP_FINGER || s->part == EP_FIST) &&
+                ends_with(t->w, "s") && !x->tok[i - 1].poss && nx && !nx->punct &&
+                (is_det(nx->w) || nx->poss || nx->entEnd || pronoun(nx->w)))
+                e = i;
         }
         if (e > i) {
             c->t1 = e;
