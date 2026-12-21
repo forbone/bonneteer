@@ -998,7 +998,9 @@ static void mark_entities(Ctx *x)
 static bool is_det(const char *w) { return in_list(w, DETS); }
 static bool is_func(const char *w) { return in_list(w, FUNC); }
 static bool is_dirword(const char *w) { return word_exact(LEX_DIRS, w) != NULL && !in_list(w, DIR_NOUNS); }
-static bool is_verbish(const Tok *t) { return set_has_lem(&g_verbs, &t->lem); }
+/* (a word a pattern spells out, "one", "two" in "steps back a pace or two", is no verb for it:
+ * "walks to one of the benches" goes on past it) */
+static bool is_verbish(const Tok *t) { return !is_det(t->w) && set_has_lem(&g_verbs, &t->lem); }
 
 static void chunk_clear(Chunk *c)
 {

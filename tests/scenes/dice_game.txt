@@ -1,6 +1,8 @@
 # Three at a game of dice: clapping her hands is a gesture of her own, even with another woman in
-# the room that "her hands" could be; moving to sit on the bench after it sits her there.
-# In the room: two crates, a bench and a barrel
+# the room that "her hands" could be; moving to sit on a crate after it sits her there; moving
+# "to one of the benches" and sitting is on that bench (not the floor), and sitting next to him
+# is beside him on it.
+# In the room: two crates, two benches and a barrel
 # The adventurer (the player, "You"), male (he/him)
 # People:
 #   Ilse (female, she/her), card sharp
@@ -11,8 +13,18 @@ NARRATOR:
 *Mira stands by one of the crates, arms folded.* "Another one."
 
 NARRATOR:
-*Ilse claps her hands softly, her grin quick and sly.* "Oh, Ilse likes this one." *She moves to sit on the bench, crossing her legs and leaning forward.*
+*Ilse claps her hands softly, her grin quick and sly.* "Oh, Ilse likes this one." *She moves to sit on the crate beside Mira, crossing her legs and leaning forward.*
 ? + Ilse clap
 ? - Ilse t=Mira
 ? - Ilse pat
-? Ilse sitting (bench)
+? Ilse sitting (crate)
+
+NARRATOR:
+*Hale moves to one of the benches and sits, stretching a leg out in front of him.* "Sit, then."
+? + Hale move t=bench
+? Hale sitting (bench)
+
+YOU:
+I sit next to him.
+? You sitting (bench)
+? You near Hale 0.9

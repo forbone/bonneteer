@@ -1866,20 +1866,21 @@ static void setup_sit(EmoteStage *s, StageAct *x)
             float d = prop_dist(p, b->ch->position);
             if (d < bd) { bd = d; pi = i; }
         }
-        if (pi < 0) {
-            Vector3 side = left_of(b->ch->yaw);
-            Vector3 spot = find_spot(s, x->actor, b->ch->position, side, 0.7f * sc, -1);
-            x->post.kind = SP_SIT_FLOOR;
-            x->post.prop = -1;
-            go_to(s, x, spot, b->ch->yaw, true);
-            return;
-        }
     }
     Vector3 seat, face;
     if (pi >= 0 && edge_prop(&s->props[pi])) {
         /* on its edge, the legs over the side (no room left on it: the floor) */
         Vector3 want = x->tactor >= 0 ? s->actors[x->tactor].ch->position : a->ch->position;
         if (!edge_seat(s, x->actor, pi, want, beside, &seat, &face)) pi = -1;
+    }
+    if (pi < 0 && x->tactor >= 0 && !floor) {
+        /* no seat by them (or no room left on theirs): the floor next to them */
+        const StageActor *b = &s->actors[x->tactor];
+        Vector3 spot = find_spot(s, x->actor, b->ch->position, left_of(b->ch->yaw), 0.7f * sc, -1);
+        x->post.kind = SP_SIT_FLOOR;
+        x->post.prop = -1;
+        go_to(s, x, spot, b->ch->yaw, true);
+        return;
     }
     if (pi < 0) {
         x->post.kind = SP_SIT_FLOOR;
