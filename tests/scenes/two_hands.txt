@@ -1,0 +1,54 @@
+# Two people and both hands. "On one, Brann lies back" (one of the crates just named) is on a
+# crate; shifting on it sways the body, not the legs (they would swing into the crate). A hand on each
+# of two people: the first stays on when the other goes to someone else, and the player stands
+# where both are in reach; moving both hands works both, faster too; kneeling down where he is
+# keeps them there.
+# In the room: three crates
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Brann (male, he/him), sellsword
+#   Wren (female, she/her), herbalist
+
+NARRATOR:
+*Crates line the cellar wall. On one, Brann lies back, half asleep. Wren waits by the door, arms folded.*
+? Brann sitting (crate)
+? Wren standing
+? + Brann sit t=crate
+
+NARRATOR:
+*Brann shifts a little and laces his hands behind his head. Wren comes over and stands beside him.*
+? Brann sitting (crate)
+? Wren near Brann 1.0
+
+YOU:
+I walk over to Brann and rest my hand on his groin.
+? + You place t=Brann.groin
+? You hand near Brann groin 0.25
+? Brann sitting (crate)
+
+YOU:
+I put my right hand on Wren's groin.
+? + You place eff=hand.r t=Wren.groin
+? You hand near Wren groin 0.2
+? You hand near Brann groin 0.25
+? Brann sitting (crate)
+
+YOU:
+I slide both my hands up and down.
+? + You stroke t=Brann.groin
+? + You stroke t=Wren.groin
+? - You shake
+? You hand near Wren groin 0.2
+? You hand near Brann groin 0.25
+
+YOU:
+I get down on my knees.
+? You kneeling
+? You hand near Wren groin 0.2
+? You hand near Brann groin 0.25
+
+YOU:
+I move my hands faster.
+? + You stroke t=Brann.groin
+? + You stroke t=Wren.groin
+? You kneeling

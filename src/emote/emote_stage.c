@@ -917,6 +917,31 @@ static float floor_low(StagePosture k)
     }
 }
 
+/* a live hand of x's actor on someone other than x's target, on that side (0/1): a hold, a hand
+ * resting there or stroking that goes on */
+static StageAct *other_hand_on(EmoteStage *s, const StageAct *x, int side)
+{
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        StageAct *o = &s->acts[i];
+        if (o == x || !o->live || o->ending || o->actor != x->actor || o->tactor < 0 || o->tactor == x->tactor ||
+            o->tactor == x->actor || o->eff != EP_HAND || o->side != side)
+            continue;
+        if ((o->cmd.action == EA_PLACE || o->cmd.action == EA_HOLD || o->cmd.action == EA_STROKE || o->cmd.action == EA_TOUCH) &&
+            (o->cmd.mode == EM_HOLD || o->cmd.mode == EM_LOOP))
+            return o;
+    }
+    return NULL;
+}
+
+static bool chan_busy_but(const EmoteStage *s, int ai, unsigned chans, const StageAct *but)
+{
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        const StageAct *x = &s->acts[i];
+        if (x != but && x->live && !x->ending && x->actor == ai && (x->chans & chans)) return true;
+    }
+    return false;
+}
+
 /* contacts: the hand (or foot) goes to a point on someone, a prop, a wall or the floor */
 static void setup_contact(EmoteStage *s, StageAct *x)
 {
@@ -960,6 +985,24 @@ static void setup_contact(EmoteStage *s, StageAct *x)
                 (c->action == EA_PUSH && x->prop >= 0) ||
                 ((c->action == EA_OPEN || c->action == EA_CLOSE) && x->prop >= 0 && (s->props[x->prop].flags & EMOTE_PROP_LID));
     x->side = both && !foot ? 2 : pick_hand(s, x->actor, c, tp, true, 1);
+    /* one hand still on someone else (resting there, holding, stroking), the other free: this is
+     * the other one ("my left hand on his knee, my right on her shoulder"); if this one is the hand
+     * the text names, the one already there moves over to the other side */
+    StageAct *keep = NULL;
+    if (x->side != 2 && !foot && x->tactor >= 0 && x->tactor != x->actor) {
+        StageAct *o = other_hand_on(s, x, x->side);
+        if (o && !other_hand_on(s, x, 1 - x->side) && !chan_busy_but(s, x->actor, arm_chan(1 - x->side), o)) {
+            if (c->effSide != ES_LEFT && c->effSide != ES_RIGHT) x->side = 1 - x->side;
+            else if (o->cmd.effSide != ES_LEFT && o->cmd.effSide != ES_RIGHT) {
+                o->side = 1 - x->side;
+                o->chans = (o->chans & ~CH_ARMS) | arm_chan(o->side);
+            } else o = NULL;
+            keep = o;
+        } else if (!o) keep = other_hand_on(s, x, 1 - x->side);
+        /* (it stays on them through the step over: the walk that got it there is over) */
+        if (keep && (keep->phase == 1 || !(keep->wait & WAIT_ARRIVE))) keep->chans &= ~CH_LOCO;
+        else keep = NULL;
+    }
     if (x->tactor >= 0) {
         const StageActor *b = &s->actors[x->tactor];
         if (c->target.side == ES_LEFT || c->target.side == ES_RIGHT) {
@@ -1113,7 +1156,25 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         Vector3 spot = vadd(flatv(tp), vmul(dir, standoff));
         /* line the reaching shoulder up with the point */
         if (x->side != 2) spot = vadd(spot, vmul(left_of(yaw_to(spot, tp)), -rig_sg(x->side) * 0.12f * a->ch->measure.s));
-        if (!spot_ok(s, x->actor, spot, x->prop)) spot = find_spot(s, x->actor, flatv(tp), dir, standoff, x->prop);
+        /* the other hand staying on someone else: somewhere both are in reach, facing between them */
+        Vector3 face = tp, fc = flatv(tp), fdir = dir;
+        float frad = standoff;
+        if (keep && keep->tactor >= 0) {
+            Vector3 op = actor_part(&s->actors[keep->tactor], (EmotePart)keep->tpart, keep->tside[keep->side], NULL);
+            float apart = flat_dist(op, tp);
+            if (apart < 1.6f * reach) {
+                Vector3 mid = vmul(vadd(flatv(op), flatv(tp)), 0.5f);
+                Vector3 across = vnorm(flatv(vsub(tp, op)));
+                Vector3 out = v3(-across.z, 0, across.x);   /* square to the line between them, on our side */
+                if (Vector3DotProduct(out, flatv(vsub(a->ch->position, mid))) < 0) out = vmul(out, -1.0f);
+                float back = sqrtf(fmaxf(0.0f, standoff * standoff + 0.04f - 0.25f * apart * apart));
+                spot = vadd(mid, vmul(out, fmaxf(back, 0.3f * a->ch->measure.s)));
+                face = fc = mid;
+                fdir = out;
+                frad = fmaxf(back, 0.3f * a->ch->measure.s);
+            }
+        }
+        if (!spot_ok(s, x->actor, spot, x->prop)) spot = find_spot(s, x->actor, fc, fdir, frad, x->prop);
         /* already down on the floor: get up, go over, and get down again there */
         StageAct *again = NULL;
         if (!down && !foot && floor_low(now) > 0.0f && a->post.prop < 0 && !a->hasGoal) {
@@ -1128,7 +1189,7 @@ static void setup_contact(EmoteStage *s, StageAct *x)
                 if (s->acts[i].live && s->acts[i].serial == s->serial) again = &s->acts[i];
             if (again) down = again;
         }
-        go_to(s, x, spot, yaw_to(spot, tp), true);
+        go_to(s, x, spot, yaw_to(spot, face), true);
         if (down) {
             /* the walk is this act's now: the kneel waits for it, then happens where it ends */
             down->wait = (down->wait & ~WAIT_ARRIVE) | WAIT_WALK;
@@ -2746,10 +2807,11 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         break;
     case EA_SWAY:
         x->chans = upright(a) ? CH_TORSO : CH_LEGS;
-        /* sitting with the feet on the floor (a bench, a chair): the body sways, the legs stay */
+        /* sitting with the feet on the floor (a bench, a chair, a crate): the body sways, the
+         * legs stay (swinging them back would put them into the crate) */
         if (!upright(a) && (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR || a->post.kind == SP_STRADDLE)) {
             float top = a->post.prop >= 0 ? s->props[a->post.prop].pos.y + s->props[a->post.prop].top : 0.0f;
-            if (a->post.kind != SP_SIT || top < 0.58f * a->ch->measure.s) {
+            if (a->post.kind != SP_SIT || top < 0.66f * a->ch->measure.s) {
                 x->chans = 0;   /* added on top, as an added piece is */
                 x->sub = 1;
             }
