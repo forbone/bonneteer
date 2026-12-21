@@ -1290,8 +1290,22 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             if (both) c->side = ES_BOTH;
             return h + 1;
         }
-        if (!strcmp(u->w, "left")) { c->side = ES_LEFT; mods++; continue; }
-        if (!strcmp(u->w, "right")) { c->side = ES_RIGHT; mods++; continue; }
+        if (!strcmp(u->w, "left") || !strcmp(u->w, "right")) {
+            c->side = !strcmp(u->w, "left") ? ES_LEFT : ES_RIGHT;
+            /* "with my left hand ... with my right": the hand, said once */
+            if (det && mods == 0 && detTok >= 1 && detTok == k - 1 && !strcmp(x->tok[detTok - 1].w, "with") &&
+                (k + 1 >= b || x->tok[k + 1].punct || is_func(x->tok[k + 1].w) || !strcmp(x->tok[k + 1].w, "while"))) {
+                c->kind = 'n';
+                c->noun = true;
+                c->nk = NK_PART;
+                c->part = EP_HAND;
+                c->partFlags |= 1;   /* (an effector) */
+                c->head = k;
+                return k + 1;
+            }
+            mods++;
+            continue;
+        }
         if (!det) {
             /* "iron bars slam down", "cold fingers brush your cheek": a word that's no verb in front
              * of a noun we know is what it's made of or like */
@@ -1786,8 +1800,15 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
         /* "She ... holding her there" with only one woman in the room: a "her" done to isn't who's
          * doing it (that'd be "herself"), so it's the other one, whom the text calls "her" (a slip
          * of the model's; "looks around her" is still her own surroundings) */
+        /* (but "a moan breaks from her", "a laugh escapes him": a sound out of her is hers) */
+        static const char *const OUT_OF[] = { "break", "escape", "spill", "tear", "rip", "burst", "slip", "rumble", "pour",
+                                              "rise", "come", "leave", "wrench", "drag", "punch", NULL };
+        bool outOf = false;
+        for (int q = 0; OUT_OF[q] && c->t0 > 0 && !outOf; q++)
+            outOf = lem_has(&x->tok[c->t0 - 1].lem, OUT_OF[q]) ||
+                    (c->t0 > 1 && !strcmp(x->tok[c->t0 - 1].w, "from") && lem_has(&x->tok[c->t0 - 2].lem, OUT_OF[q]));
         if (c->pg && !asSubject && (c->pc == PC_OBJ || c->pc == PC_SUBJOBJ) && (c->pg == PG_HE || c->pg == PG_SHE) &&
-            subj >= 0 && c->actor == subj && c->t0 > 0 && !in_list(x->tok[c->t0 - 1].w, AROUND_WORDS)) {
+            subj >= 0 && c->actor == subj && c->t0 > 0 && !in_list(x->tok[c->t0 - 1].w, AROUND_WORDS) && !outOf) {
             int alt = -1;
             for (int i = 0; i < x->nrecent && alt < 0; i++)
                 if (x->recent[i] != subj) alt = x->recent[i];
@@ -5692,6 +5713,8 @@ static void tempo(EmoteContext *cx, int k, const EmoteCmd *c, const EmoteCast *c
     EmoteCmd lines[32];
     inv.intensity = c->intensity;
     inv.speed = c->speed;
+    /* ("keeps stroking her with his left hand": that hand) */
+    if (c->actor == inv.actor && (c->effSide == ES_LEFT || c->effSide == ES_RIGHT)) inv.effSide = c->effSide;
     int n = emote_behaviour_lines(&inv, cast, true, lines, 32, NULL);
     for (int l = 0; l < n && l < 32; l++) {
         lines[l].group = c->group;

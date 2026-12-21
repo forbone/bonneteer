@@ -933,6 +933,19 @@ static StageAct *other_hand_on(EmoteStage *s, const StageAct *x, int side)
     return NULL;
 }
 
+/* someone else's hand on ai that stays there (a hold, a hand resting there, stroking that goes on) */
+static bool held_by_other(const EmoteStage *s, int ai)
+{
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        const StageAct *o = &s->acts[i];
+        if (!o->live || o->ending || o->tactor != ai || o->actor == ai || o->eff != EP_HAND) continue;
+        if ((o->cmd.action == EA_PLACE || o->cmd.action == EA_HOLD || o->cmd.action == EA_STROKE || o->cmd.action == EA_TOUCH) &&
+            (o->cmd.mode == EM_HOLD || o->cmd.mode == EM_LOOP))
+            return true;
+    }
+    return false;
+}
+
 static bool chan_busy_but(const EmoteStage *s, int ai, unsigned chans, const StageAct *but)
 {
     for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
@@ -1098,6 +1111,14 @@ static void setup_contact(EmoteStage *s, StageAct *x)
                 x->wait |= WAIT_WALK;
             }
         }
+    }
+    /* someone's hand on them, staying there, and a hand out to a thing a step or more off
+     * ("catches herself with a hand on the crate" while he holds her): the hand isn't worth
+     * walking out of his for; the text didn't say she moved */
+    if (!foot && x->tactor < 0 && x->prop >= 0 && !samePlace && c->action != EA_STRIKE && c->action != EA_KICK &&
+        !a->hasGoal && d > reach + 0.15f * a->ch->measure.s && held_by_other(s, x->actor)) {
+        x->live = false;
+        return;
     }
     /* sitting, a hand out to someone in front ("strokes her" from the bench, she standing at his
      * knees): they lean forward to it (reach_fix) rather than getting up for a few inches */
