@@ -1,0 +1,47 @@
+# Close up, standing and kneeling: walking up close to someone faces them (side by side is "next
+# to"); fingers threaded through someone's hair stay there, and fingers tightening in it "enough to
+# keep him near" is that hand, not a second hold of all of him.
+# In the room: a table with a mug on it, two stools and a crate
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), catfolk sailor
+#   Brann (male, he/him), winged duelist
+
+NARRATOR:
+*Mira leans on the table, watching you. Brann stands by the crate.*
+
+YOU:
+I walk up close to Mira and lay my hand on her shoulder.
+? You near Mira 0.7
+? You facing Mira
+? + You place t=Mira.shoulder
+? + You move t=Mira rel=to
+
+YOU:
+I step back and walk over next to Brann.
+? You near Brann 0.9
+? + You move t=Brann rel=next_to
+
+YOU:
+I kneel in front of Mira.
+? You kneeling
+
+NARRATOR:
+*Mira threads her fingers through the adventurer's hair and lets them rest there.*
+? + Mira hold t=You.hair
+? - Mira stroke
+? Mira standing
+? Mira upright
+? Mira hand near You head 0.3
+
+NARRATOR:
+*Mira's fingers tighten in the adventurer's hair, enough to keep him near.*
+? + Mira hold t=You.hair
+? Mira upright
+? Mira hand near You head 0.3
+? You kneeling
+
+NARRATOR:
+*Brann threads his fingers through his own hair.*
+? + Brann stroke t=Brann.hair
+? - Brann t=You

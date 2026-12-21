@@ -5116,6 +5116,34 @@ static void process_sentence(Ctx *x, int c0, int c1)
         x->out->count--;
         i--;
     }
+    /* "her fingers tight in his hair, enough to keep him near": the hand already holding a part
+     * of him is what keeps him there, not a second hold of all of him (which would pull them
+     * chest to chest) */
+    for (int i = cmd0; i < x->out->count; i++) {
+        const EmoteCmd *c = &x->out->cmds[i];
+        if (c->action != EA_HOLD || c->implied || c->target.kind != ER_ACTOR || c->target.id == c->actor ||
+            (c->target.part != EP_NONE && c->target.part != EP_BODY) || c->eff != EP_NONE)
+            continue;
+        bool part = false;
+        for (int j = cmd0; j < i && !part; j++) {
+            const EmoteCmd *d = &x->out->cmds[j];
+            part = d->actor == c->actor && !d->implied && d->mode != EM_STOP && d->target.kind == ER_ACTOR &&
+                   d->target.id == c->target.id && d->target.part != EP_NONE && d->target.part != EP_BODY &&
+                   (d->action == EA_HOLD || d->action == EA_PLACE);
+        }
+        if (!part) continue;
+        int cl = c->clause, who = c->actor;
+        memmove(&x->out->cmds[i], &x->out->cmds[i + 1], sizeof x->out->cmds[0] * (size_t)(x->out->count - i - 1));
+        x->out->count--;
+        for (int j = i; j < x->out->count; j++)   /* (and the look that went with it) */
+            if (x->out->cmds[j].implied && x->out->cmds[j].actor == who && x->out->cmds[j].clause == cl &&
+                x->out->cmds[j].action == EA_LOOK) {
+                memmove(&x->out->cmds[j], &x->out->cmds[j + 1], sizeof x->out->cmds[0] * (size_t)(x->out->count - j - 1));
+                x->out->count--;
+                break;
+            }
+        i--;
+    }
     record_narration(x, c0, c1, clause0, cmd0);
 }
 

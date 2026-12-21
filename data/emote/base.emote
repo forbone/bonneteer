@@ -657,7 +657,9 @@ phrase hug #{SELFW}  =>  arms hug_self hold
 # "taps one finger to her chin", "rests her knuckles under her jaw": thinking
 phrase tap|touch|press|rest|put|bring|raise|lift ?#finger|fingertip|knuckle|thumb|hand to|against|on|under #chin|jaw|beard  =>  think own once
 phrase rub|stroke|scratch|tap|cup|touch|pinch|tug|pull|run|brush #chin|beard|jaw|stubble|goatee|mustache|moustache|whisker  =>  think own once
-phrase run|rake|push|thread|drag|comb #hand|finger through|over|back_through #hair|lock|curl|mane|braid  =>  stroke part=hair tpart=hair self once
+phrase run|rake|push|drag|comb #hand|finger through|over|back_through #hair|lock|curl|mane|braid  =>  stroke part=hair tpart=hair self once
+# (threaded through someone else's hair, the fingers stay there: a hold, above)
+phrase thread #hand|finger through #hair|lock|curl|mane|braid  =>  stroke part=hair tpart=hair self own once
 phrase tuck|brush|push|sweep|flick|smooth|toss|blow|pull #hair|strand|lock|curl|braid|fringe|bang ?behind|from|out_of|back|aside|away|off  =>  stroke part=hair self once
 phrase twirl|twist|wind|coil|play|toy|fiddle|fidget ?with #hair|lock|strand|curl|braid|ponytail  =>  stroke part=hair self loop
 phrase scratch|rub #head|scalp  =>  scratch_head own once
@@ -1428,6 +1430,8 @@ phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|forward|closer in_front_of|bef
 phrase {MV}|come|swing ?back ?around|round ?into|in_front_of|across #line|sight|view|path  =>  move rel=front gaze hold
 # "steps back around to the front": in front of whoever they were behind (or talking to)
 phrase {MV}|circle|swing|loop|curve|come ?back around|round to #front  =>  move rel=front gaze hold
+# "walks up close to her": up to her, facing her (not side by side, as "next to" is)
+phrase {MV} ?#{SELFW} ?right|over|back|slowly up close_to|closer_to @T  =>  move rel=to near=0.5 need_target gaze hold
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|up next_to|beside|alongside|by|close_to|near|nearer_to|to_stand_beside|to_stand_next_to|to_stand_by|to_stand_near @T  =>  move rel=next_to need_target hold
 phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|forward|closer|up next_to|beside|alongside|by|close_to|near|nearer_to|to_stand_beside|to_stand_next_to|to_stand_by|to_stand_near @T  =>  move rel=next_to need_target hold weak
 phrase {MV} ?#{SELFW} ?over|back|slowly|quickly between @T  =>  move rel=between need_target hold
