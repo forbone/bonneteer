@@ -487,6 +487,10 @@ int emote_behaviour_lines(const EmoteCmd *inv, const EmoteCast *cast, bool loops
         st = join && st >= 0 ? st : st + 1;
         if (loops && c.mode != EM_LOOP) continue;
         c.clause = inv->clause;
+        /* ("with her left hand": the hand in it is that one) */
+        if ((inv->effSide == ES_LEFT || inv->effSide == ES_RIGHT) && c.actor == inv->actor && c.effSide == ES_ANY &&
+            (c.eff == EP_HAND || c.eff == EP_FINGER || c.eff == EP_FIST))
+            c.effSide = inv->effSide;
         c.implied = c.implied || inv->implied;
         c.intensity *= inv->intensity;
         c.speed *= inv->speed;

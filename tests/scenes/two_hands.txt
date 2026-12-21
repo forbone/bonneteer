@@ -2,7 +2,8 @@
 # crate; shifting on it sways the body, not the legs (they would swing into the crate). A hand on each
 # of two people: the first stays on when the other goes to someone else, and the player stands
 # where both are in reach; moving both hands works both, faster too; kneeling down where he is
-# keeps them there.
+# keeps them there. "Wren harder and Brann harder too" is the same stroke for Brann (going on, as
+# Wren's does); hands under "their" clothes gripping "them" are on those two, not on himself.
 # In the room: three crates
 # The adventurer (the player, "You"), male (he/him)
 # People:
@@ -52,3 +53,18 @@ I move my hands faster.
 ? + You stroke t=Brann.groin
 ? + You stroke t=Wren.groin
 ? You kneeling
+
+YOU:
+I stroke Wren harder and Brann harder too.
+? + You stroke t=Wren.groin
+? + You stroke t=Brann.groin loop
+? You hand near Brann groin 0.25
+? You kneeling
+
+YOU:
+I ease my hands beneath their clothes and grip them.
+? + You hold t=Brann.groin
+? + You hold t=Wren.groin
+? - You hold t=You
+? You hand near Wren groin 0.2
+? You hand near Brann groin 0.25

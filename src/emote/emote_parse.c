@@ -3916,11 +3916,54 @@ static int named_actor(const Chunk *d)
     return -1;
 }
 
+/* "I stroke her harder, and him harder too": after "and", someone named and only how (no verb
+ * of their own) is what the clause before did, done to them too, by the same one */
+static bool gapped(Ctx *x, Clause *cls, int ci, int start, int end)
+{
+    static const char *const GAPW[] = { "harder", "too", "also", "as", "well", "again", "faster", "softer", "firmer",
+                                        "more", "gently", "slowly", "both", "then", NULL };
+    const Clause *cl = &cls[ci];
+    if (ci == 0 || cl->sw < 0 || x->ch[cl->sw].kind != 'w' || strcmp(x->tok[x->ch[cl->sw].head].w, "and") ||
+        cl->c1 - cl->c0 < 2 || cls[ci - 1].nsubj != 1)
+        return false;
+    const Chunk *n = &x->ch[cl->c0];
+    if (n->kind != 'n' || n->nk != NK_ACTOR || n->actor < 0 || n->pg || n->plural) return false;
+    for (int k = cl->c0 + 1; k < cl->c1; k++)
+        if (x->ch[k].kind != 'w' || !in_list(x->tok[x->ch[k].head].w, GAPW)) return false;
+    int doer = cls[ci - 1].subj[0];
+    if (doer < 0 || doer == n->actor) return false;
+    const EmoteCmd *pc = NULL;
+    for (int i = x->out->count - 1; i >= 0 && !pc; i--) {
+        const EmoteCmd *q = &x->out->cmds[i];
+        if (q->clause != x->clauseIdx) break;   /* (the clause before's own) */
+        if (q->actor == doer && !q->implied && q->target.kind == ER_ACTOR && q->target.id != doer && q->target.id != n->actor)
+            pc = q;
+    }
+    if (!pc) return false;
+    EmoteCmd c = *pc;
+    Cues cu;
+    scan_cues(x, x->ch[cl->c0].t0, x->ch[cl->c1 - 1].t1, &cu);
+    x->clauseIdx = record_clause(x, start, end, ECS_MATCHED, doer);
+    x->clauseCmd0 = x->out->count;
+    c.target.id = n->actor;
+    c.clause = -1;
+    c.group = 0;
+    finish_cmd(x, &c, &cu, true, false);
+    push_recent(x, n->actor);
+    return true;
+}
+
 static void process_clause(Ctx *x, Clause *cls, int n, int ci)
 {
     Clause *cl = &cls[ci];
     int t0 = x->ch[cl->c0].t0, t1 = x->ch[cl->c1 - 1].t1;
     int start = x->tok[t0].start, end = x->tok[t1 - 1].end;
+    if (cl->how == 'a' && gapped(x, cls, ci, start, end)) {
+        cl->how = 0;
+        cl->nsubj = cls[ci - 1].nsubj;
+        memcpy(cl->subj, cls[ci - 1].subj, sizeof cl->subj);
+        return;
+    }
     hand_subject(x, cl);
     x->handSubj = x->footSubj = x->thingSubj = false;
     if (!cl->how && ci > 0 && cls[ci - 1].how == 'p' && cls[ci - 1].nsk > 0) {
@@ -5793,11 +5836,13 @@ static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
             if (want >= 0 && k >= 0 && cx->pos[k].beh == want) {
                 c.action = EA_TEMPO;
             } else if (want >= 0 && k < 0 && position_with(cx, c.actor) < 0 && position_with(cx, c.target.id) < 0) {
+                /* (the hand it says: "with my left hand", for the stroke in it) */
+                EmoteSide hand = c.action == EA_STROKE && (c.effSide == ES_LEFT || c.effSide == ES_RIGHT) ? c.effSide : ES_ANY;
                 c.action = EA_BEHAVIOUR;
                 c.ext = want;
                 c.mode = EM_ONCE;
                 c.eff = EP_NONE;
-                c.effSide = ES_ANY;
+                c.effSide = hand;
             }
         }
         /* the hips of someone in a position ("her hips sway against his", "rolls his hips
@@ -6180,17 +6225,70 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
                     d->implied = true;
                 }
             }
+            /* "eases her hands under their clothes and grips them", hands on two people: a hold of one's own
+             * hands, fingers or hips that the text calls "them" or "their" is of those two */
+            if ((c->action == EA_HOLD || c->action == EA_PLACE || c->action == EA_STROKE || c->action == EA_TOUCH) &&
+                c->mode != EM_STOP && c->target.kind == ER_ACTOR && c->target.id == c->actor && on[c->actor] >= 0 &&
+                on2[c->actor] >= 0 && on[c->actor] != on2[c->actor] &&
+                (c->target.part == EP_HAND || c->target.part == EP_FINGER || c->target.part == EP_FIST ||
+                 c->target.part == EP_HIP || c->target.part == EP_GROIN || c->target.part == EP_BODY) &&
+                c->clause >= 0 && c->clause < out->clauseCount &&
+                clause_has(text, &out->clauses[c->clause], (const char *const[]){ "them", "their", "theirs", NULL })) {
+                int two[2] = { on[c->actor], on2[c->actor] };
+                EmoteCmd base = *c;
+                base.eff = EP_HAND;
+                base.effSide = ES_ANY;
+                base.target.part = EP_GROIN;
+                base.target.side = ES_ANY;
+                /* (each of the two once: "eases them under" and "grips them" are one hold each) */
+                int put = 0;
+                for (int h = 0; h < 2; h++) {
+                    bool dup = false;
+                    for (int j = 0; j < out->count && !dup; j++)
+                        dup = j != i && out->cmds[j].actor == c->actor && out->cmds[j].target.kind == ER_ACTOR &&
+                              out->cmds[j].target.id == two[h] && out->cmds[j].target.part == EP_GROIN &&
+                              out->cmds[j].action == base.action && out->cmds[j].mode != EM_STOP;
+                    if (dup) continue;
+                    EmoteCmd d = base;
+                    d.target.id = two[h];
+                    if (put == 0) {
+                        *c = d;
+                    } else if (out->count < EMOTE_MAX_CMDS) {
+                        memmove(&out->cmds[i + 2], &out->cmds[i + 1], sizeof out->cmds[0] * (size_t)(out->count - i - 1));
+                        out->count++;
+                        out->cmds[i + 1] = d;
+                        out->cmds[i + 1].implied = true;
+                    }
+                    put++;
+                }
+                if (put == 0) {
+                    memmove(&out->cmds[i], &out->cmds[i + 1], sizeof out->cmds[0] * (size_t)(out->count - i - 1));
+                    out->count--;
+                    i--;
+                } else i += put - 1;
+                continue;
+            }
             if (c->target.kind != ER_ACTOR || c->target.id == c->actor) continue;
             /* ("I stroke her harder": the hand that's on her; not "smooths his hair back", the
              * part it names lost on the way) */
             static const char *const PARTW[] = { "hair", "face", "cheek", "cheeks", "jaw", "neck", "head", "back", "arm", "arms",
                                                  "shoulder", "shoulders", "chest", "thigh", "thighs", "leg", "legs", "hand", "hands",
                                                  "wrist", "lips", "chin", "ear", "ears", "side", "hip", "hips", "tail", "wing", "wings", NULL };
+            /* (and "grips him": a hand's grip, not a hold of all of him) */
+            static const char *const GRIPW[] = { "grip", "grips", "gripping", "grasp", "grasps", "grasping", "squeeze", "squeezes", "squeezing", NULL };
+            bool loose = c->eff == EP_NONE && c->target.part == EP_NONE && c->clause >= 0 && c->clause < out->clauseCount &&
+                         !clause_has(text, &out->clauses[c->clause], PARTW);
             bool hand = c->eff == EP_HAND || c->eff == EP_FINGER || c->eff == EP_FIST ||
-                        (c->eff == EP_NONE && c->action == EA_STROKE && c->target.part == EP_NONE && c->clause >= 0 &&
-                         c->clause < out->clauseCount && !clause_has(text, &out->clauses[c->clause], PARTW));
+                        (loose && c->action == EA_STROKE) ||
+                        (loose && c->action == EA_HOLD && clause_has(text, &out->clauses[c->clause], GRIPW));
             bool touch = c->action == EA_STROKE || c->action == EA_PLACE || c->action == EA_HOLD || c->action == EA_TOUCH;
             if (c->mode == EM_STOP) continue;
+            /* (a hand on each of two, already working there, goes on: "I stroke her harder, and him") */
+            if ((hand || c->eff == EP_NONE) && c->action == EA_STROKE && c->mode == EM_ONCE && c->count != 1 &&
+                (c->target.part == EP_GROIN || ((c->target.part == EP_NONE || c->target.part == EP_BODY) && hand)) &&
+                cx->handOn[c->actor] >= 0 && cx->handOn2[c->actor] >= 0 &&
+                (cx->handOn[c->actor] == c->target.id || cx->handOn2[c->actor] == c->target.id))
+                c->mode = EM_LOOP;
             /* "trailing down to rest over his cock": a hand that rests there, not a body leaning
              * on it */
             if (c->action == EA_LEAN && c->target.part == EP_GROIN && c->eff == EP_NONE) {
