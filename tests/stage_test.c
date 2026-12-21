@@ -8,8 +8,9 @@
  * "YOU:"), in the first person, and narration calls them Ada. Each message is parsed with what the ones before it left
  * and played on the stage in a small furnished room (a bed against the back wall, a table, a
  * stool, a bench, a crate, a shelf; or, if the log has an "# In the room: two benches, a barrel
- * and a table..." line as the game writes it, that furniture, set along the walls); once everyone
- * has settled, each actor's posture, what
+ * and a table with a mug on it..." line as the game writes it, that furniture, set along the walls,
+ * two stools at the table, the small things on the table or the floor: viewer/room_line.h); once
+ * everyone has settled, each actor's posture, what
  * they're on and where they stand is printed, and so is anything plainly wrong:
  *
  *   INSIDE   standing, kneeling or sitting on the floor inside a piece of furniture
