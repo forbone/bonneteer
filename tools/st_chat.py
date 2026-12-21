@@ -68,6 +68,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -890,7 +891,18 @@ def history(paths, last_n):
 
 # ------------------------------------------------------------------ view
 
-def view(chat_path, player, people, start, fixes, mute):
+def run_viewer(args, shot):
+    rc = subprocess.call(args, cwd=ROOT)
+    if shot:
+        # (raylib saves a screenshot under its name alone, in the folder it was started in)
+        made, want = os.path.join(ROOT, os.path.basename(shot[0])), os.path.abspath(shot[0])
+        if os.path.exists(made) and made != want:
+            os.replace(made, want)
+        print(want if os.path.exists(want) else 'no screenshot was made')
+    return rc
+
+
+def view(chat_path, player, people, start, fixes, mute, shot=None):
     setup = st_setup(chat_path)
     cast = setup['cast']
     looks = {name: look for name, _, look in cast}
@@ -908,6 +920,8 @@ def view(chat_path, player, people, start, fixes, mute):
         args.append('--fixes')
     if mute:
         args.append('--mute')
+    if shot:
+        args += ['--screenshot', os.path.basename(shot[0]), '--after', str(shot[1])]
     print('room:', spec, f'({setup["scene"]})')
     print('flags raised in this chat (the window marks those messages "flagged"):')
     n = 0
@@ -917,7 +931,74 @@ def view(chat_path, player, people, start, fixes, mute):
         if flag:
             print(f'  #{n}: {flag_comment(setup["flags_dir"], flag) or flag.get("file", "")}')
     sys.stdout.flush()
-    return subprocess.call(args, cwd=ROOT)
+    return run_viewer(args, shot)
+
+
+def case_setup(text):
+    """who's in the room of a case (or a game's log), as stage_test reads its header: the viewer's
+    --setup, --looks (a line per person, in that order), --room and --scene"""
+    player = 'You player they aliases=adventurer|the_adventurer'
+    people, looks, room, scene = [], {}, None, None
+    for l in text.split('\n'):
+        l = l.rstrip('\r ')
+        if l.startswith(('NARRATOR:', 'YOU:', '-- #')):
+            break
+        p = re.match(r'# The player: (.+?) \((.*)\)', l)
+        a = re.match(r'# The adventurer.*?\b(she|he|they)/', l)
+        n = re.match(r'#   (\S[^(]*?) \(([^)]*)\)(?:, (.*))?$', l)
+        if p:
+            pro = re.search(r'\b(she|he|they)/', p.group(2))
+            player = f'{p.group(1).replace(" ", "_")} player {pro.group(1) if pro else "they"}'
+        elif a:
+            player = f'You player {a.group(1)} aliases=adventurer|the_adventurer'
+        elif n:
+            pro = re.search(r'\b(she|he|they)/', n.group(2))
+            role = (n.group(3) or '').strip().replace(' ', '_')
+            people.append(f'{n.group(1).replace(" ", "_")} {pro.group(1) if pro else "they"}'
+                          + (f' aliases={role}|the_{role}' if role else ''))
+        elif l.startswith('# Look of '):
+            who, look = l[len('# Look of '):].split(': ', 1)
+            looks[who.replace(' ', '_').lower()] = look.replace('|', ' ')
+        elif l.startswith('# In the room: '):
+            room = l[len('# In the room: '):].strip()
+        elif l.startswith('# Scene: '):
+            scene = l[len('# Scene: '):].strip()
+    cast = [player] + people
+    names = [c.split()[0].lower() for c in cast]
+    return '; '.join(cast), [looks.get(n, '') for n in names], room, scene
+
+
+def view_log(path, start, mute, shot=None):
+    """a game's log, or a case (a dungeon game's or any other stage_test case), in the viewer"""
+    text = open(path, encoding='utf-8', errors='replace').read()
+    case = text
+    if '\n-- #' not in text and not text.startswith('-- #'):
+        # a log of the game's: its header as the import reads it (the looks guessed from the prose,
+        # a flag report's header for a log without one), and the flags of the same run
+        tmp = os.path.join(tempfile.mkdtemp(prefix='st_chat_view_'), 'case.txt')
+        import_dungeon(path, tmp, None, [], DUNGEON_FLAGS)
+        case = open(tmp, encoding='utf-8').read()
+    spec, looks, room, scene = case_setup(case)
+    args = [tool('bonneteer_viewer'), '--chat', os.path.abspath(path), '--setup', spec, '--from', str(start)]
+    if scene and scene != 'room':
+        args += ['--scene', scene]
+    elif room != 'the demo room':
+        args += ['--room', room or '']    # (none: stage_test's own room)
+    if any(looks):
+        args += ['--looks', '|'.join(looks)]
+    if mute:
+        args.append('--mute')
+    if shot:
+        args += ['--screenshot', os.path.basename(shot[0]), '--after', str(shot[1])]
+    print('room:', spec, f'({scene or room or "the default room"})')
+    flags = [(int(m.group(1)), m.group(2)) for m in
+             re.finditer(r'^-- #(\d+)[^\n]*\n(?:(?!-- #)[^\n]*\n)*?# flagged in [^:\n]*:? ?([^\n]*)', case, re.M)]
+    if flags:
+        print('flagged (the window marks those messages "flagged"):')
+        for n, c in flags:
+            print(f'  #{n}: {c}')
+    sys.stdout.flush()
+    return run_viewer(args, shot)
 
 
 # ------------------------------------------------------------------ main
@@ -940,14 +1021,17 @@ def main():
     h = sub.add_parser('history', help='how the cases scored, run by run')
     h.add_argument('cases', nargs='*')
     h.add_argument('--last', type=int, default=20, help='this many runs of each (default 20)')
-    v = sub.add_parser('view', help="play a chat through in bonneteer's viewer, to watch")
-    v.add_argument('chat')
+    v = sub.add_parser('view', help="play a chat, a game's log or a case through in bonneteer's viewer, to watch")
+    v.add_argument('chat', help="a SillyTavern chat (.jsonl), a dungeon game's log or flag report, or a case (.txt)")
     v.add_argument('--from', dest='start', type=int, default=1, help='start at this message')
     v.add_argument('--fixes', action='store_true', help='also play what was put right by hand')
     v.add_argument('--mute', action='store_true', help='no voices')
     v.add_argument('--player', help='the player and their pronoun: "Dorian he"')
     v.add_argument('--people', action='append', default=[], help='someone else in the room: "Wren she" (repeat)')
+    v.add_argument('--screenshot', metavar='FILE', help='no window: a picture after --after seconds, then quit')
+    v.add_argument('--after', type=float, default=3.0, help='seconds before the --screenshot (default 3)')
     a = ap.parse_args()
+    shot = (a.screenshot, a.after) if getattr(a, 'screenshot', None) else None
     if a.cmd == 'import' and is_dungeon_log(a.chat):
         pro = (a.player or '').split()[-1:] or [None]
         if pro[0] is not None and pro[0] not in PRONOUN:
@@ -960,9 +1044,11 @@ def main():
         sys.exit(run(a.cases, not a.no_record, a.fails))
     elif a.cmd == 'history':
         sys.exit(history(a.cases, a.last))
+    elif a.cmd == 'view' and not a.chat.lower().endswith('.jsonl'):
+        sys.exit(view_log(a.chat, a.start, a.mute, shot))
     else:
         sys.exit(view(a.chat, person(a.player) if a.player else None, [person(p) for p in a.people], a.start,
-                      a.fixes, a.mute))
+                      a.fixes, a.mute, shot))
 
 
 if __name__ == '__main__':

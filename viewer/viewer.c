@@ -8,13 +8,17 @@
  *     --looks "seed=7;race=elf|seed=12"  a description per person ('|' between them)
  *     --preview "seed=7;outfit=mage"    the character editor's preview of one description
  *     --scene room|bedroom|outside      where it happens (viewer_scene)
+ *     --room "two stools and a table"   a game log's room: the stone room with that furniture, set
+ *                                       out as tests/stage_test.c sets it (viewer_room)
  *     --play TEXT --as NAME             plays a line at the start (repeat for several, in order)
  *     --record SECONDS --fps N          saves every frame as frame_0001.png... in the current
  *                                       folder, at a fixed N per second, then quits (for GIFs)
  *     --mute                           no voices (pictures and recordings have none anyway)
  *     --chat CHAT.jsonl                 plays a SillyTavern chat through, message by message, as
  *                                       the plug-in does (--setup names the persona and the card's
- *                                       people); --from N starts at the Nth (the ones before played
+ *                                       people). A game's log, or a stage_test case (NARRATOR:, YOU:
+ *                                       or a person's name in capitals over each message), plays the
+ *                                       same way, YOU: as the player; --from N starts at the Nth (the ones before played
  *                                       at once, unseen); --fixes plays what was put right by hand
  *                                       after a message (the plug-in's Fix bar) too. Right: the next
  *                                       message now, Left: the one before again, Space: pause (time
@@ -55,6 +59,7 @@
 #include "world/props.h"
 #include "bubbles.h"
 #include "demo_room.h"
+#include "room_line.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -134,6 +139,7 @@ typedef struct Viewer {
     bool sceneBuilt;          /* floorMesh and wallMesh are V.scene's */
     int scene;                /* SceneId */
     char *spec, *looks;       /* who's in the room, as last set up (a new scene sets them up again) */
+    char *roomLine;           /* a game log's room (viewer_room), furnishing the stone room instead, or NULL */
     Shader lit, composite;
     Material litMat, plainMat;
     RenderTargetMRT target;
@@ -742,6 +748,18 @@ static void setup_people(const char *spec, const char *looks)
     /* where people stand at the start: the player by the front, facing the room; the others in a
      * loose group in front of them */
     const DemoScene *sc = &DEMO_SCENES[V.scene];
+    /* a game log's room: its furniture, and everyone where stage_test starts them, the stone room's
+     * back left corner the corner of stage_test's room */
+    bool logRoom = V.roomLine && V.scene == DEMO_SCENE_ROOM;
+    RoomProp logProps[24];
+    int nlog = 0;
+    if (logRoom) {
+        nlog = room_line_props(V.roomLine, logProps, 24);
+        if (!nlog) {
+            memcpy(logProps, ROOM_LINE_DEFAULT, sizeof ROOM_LINE_DEFAULT);
+            nlog = ROOM_LINE_DEFAULT_COUNT;
+        }
+    }
 
     for (int i = 0; i < V.people; i++) character_free(&V.chars[i]);
     V.people = 0;
@@ -784,7 +802,12 @@ static void setup_people(const char *spec, const char *looks)
     for (int i = 0; i < V.cast.actorCount; i++) {
         Vector3 pos;
         float yaw;
-        demo_scene_start(sc, i == player ? 0 : spot++, i == player, player >= 0, &pos, &yaw);
+        if (logRoom) {
+            room_line_start(i, &pos, &yaw);
+            pos.x += WALL_LEFT, pos.z += WALL_BACK;
+        } else {
+            demo_scene_start(sc, i == player ? 0 : spot++, i == player, player >= 0, &pos, &yaw);
+        }
         int b = body[i];
         if (!V.hasBody[b])
             for (int k = 0; k < BODY_COUNT; k++)
@@ -820,7 +843,21 @@ static void setup_people(const char *spec, const char *looks)
     for (int i = 0; i < V.people; i++) emote_stage_add_actor(V.stage, i, &V.chars[i]);
     emote_stage_set_voice(V.stage, bubbles_say, &V.bubbles);
     emote_stage_set_narrator(V.stage, bubbles_tell, &V.bubbles);
-    for (int i = 0; i < sc->propCount; i++) {
+    for (int i = 0; logRoom && i < nlog; i++) {
+        const PropInfo *in = prop_info(logProps[i].kind);
+        EmoteStageProp p;
+        memset(&p, 0, sizeof p);
+        p.castProp = (int)logProps[i].kind;
+        p.user = (int)logProps[i].kind;
+        p.pos = (Vector3){ logProps[i].x + WALL_LEFT, 0, logProps[i].z + WALL_BACK };
+        p.yaw = logProps[i].yawDeg * DEG2RAD;
+        p.half = in->half;
+        p.top = in->top;
+        p.seat = in->seat;
+        p.flags = in->flags;
+        emote_stage_add_prop(V.stage, &p);
+    }
+    for (int i = 0; !logRoom && i < sc->propCount; i++) {
         const DemoProp *rp = &sc->props[i];
         const PropInfo *in = prop_info(rp->kind);
         EmoteStageProp p;
@@ -957,6 +994,19 @@ VIEWER_API int viewer_scene(const char *name)
     }
     setup_people(V.spec, V.looks);
     return id;
+}
+
+/* A game log's room ("two stools, a crate and a table with a mug on it", as the dungeon game's
+ * "# In the room:" line has it): the stone room, furnished with that instead of its own, set out
+ * as tests/stage_test.c sets it, and everyone starting where stage_test starts them. "" is the
+ * room stage_test has when a log names none; NULL the stone room's own furniture again. Everyone
+ * set up starts again (as viewer_setup). */
+VIEWER_API void viewer_room(const char *line)
+{
+    free(V.roomLine);
+    V.roomLine = copy_text(line);
+    if (line && V.scene != DEMO_SCENE_ROOM) viewer_scene("room");
+    else setup_people(V.spec, V.looks);
 }
 
 /* ---------------------------------------------------------------- the character editor */
@@ -1558,6 +1608,83 @@ static void chat_fix(ChatMsg *m, const char *f)
     else if (json_true(json_get(f, "reset"))) m->fix[m->nfix++] = (ChatFix){ 'r', NULL };
 }
 
+static ChatMsg *chat_add(int *cap)
+{
+    if (Chat.n == *cap) {
+        Chat.m = realloc(Chat.m, sizeof *Chat.m * (size_t)(*cap *= 2));
+        memset(Chat.m + Chat.n, 0, sizeof *Chat.m * (size_t)(*cap - Chat.n));
+    }
+    return &Chat.m[Chat.n++];
+}
+
+/* "MIRA:" alone on a line (a person's own message in a log): true, and their name as "Mira" */
+static bool log_speaker(const char *l, char *name, int size)
+{
+    int n = (int)strlen(l);
+    if (n < 2 || l[n - 1] != ':' || n - 1 >= size) return false;
+    for (int i = 0; i < n - 1; i++)
+        if (!((l[i] >= 'A' && l[i] <= 'Z') || l[i] == '_' || l[i] == ' ' || l[i] == '\'' || l[i] == '-')) return false;
+    for (int i = 0; i < n - 1; i++) name[i] = i == 0 || l[i - 1] == '_' || l[i - 1] == ' ' ? l[i] : (char)(l[i] | 32);
+    name[n - 1] = 0;
+    return true;
+}
+
+/* A game's log (the low-poly dungeon game's: a "#" header, then NARRATOR: and YOU: over each
+ * message, the game's events in -- dashes --, a flag report's flagged message between >>> and <<<
+ * lines), or a stage_test case made of one (tools/st_chat.py: "-- #N" before each message, "#"
+ * comments and "?" expectations after it, "# flagged in the game" under a flagged one). YOU: is
+ * the player, NARRATOR: everyone else. */
+static void chat_load_log(char *all, int *cap)
+{
+    const char *player = "You";
+    for (int i = 0; i < V.cast.actorCount; i++)
+        if (V.cast.actors[i].player) player = V.cast.actors[i].name;
+    ChatMsg *m = NULL;          /* the message being read */
+    size_t len = 0, room = 0;
+    bool flagNext = false, grammar = false;
+    for (char *line = all; line && *line;) {
+        char *nl = strchr(line, '\n');
+        if (nl) *nl = 0;
+        size_t k = strlen(line);
+        while (k > 0 && (line[k - 1] == '\r' || line[k - 1] == ' ')) line[--k] = 0;
+        char name[64];
+        if (grammar) {
+            grammar = strncmp(line, "<<<<<<<<<<", 10) != 0;   /* a flag report's reading of it */
+        } else if (!strcmp(line, "NARRATOR:") || !strcmp(line, "YOU:") || log_speaker(line, name, sizeof name)) {
+            m = chat_add(cap);
+            m->user = !strcmp(line, "YOU:");
+            snprintf(m->name, sizeof m->name, "%s", !strcmp(line, "NARRATOR:") ? "narrator" : m->user ? player : name);
+            m->flagged = flagNext;
+            flagNext = false;
+            room = 256, len = 0;
+            m->text = calloc(room, 1);
+        } else if (!strncmp(line, "# flagged in", 12) && Chat.n > 0) {
+            Chat.m[Chat.n - 1].flagged = true;
+            m = NULL;
+        } else if (!strncmp(line, ">>>>>>>>>> FLAGGED", 18)) {
+            flagNext = true;
+            m = NULL;
+        } else if (!strncmp(line, "How the grammar read it", 23)) {
+            grammar = true;
+            m = NULL;
+        } else if (line[0] == '#' || line[0] == '?' || !strncmp(line, "-- ", 3) || !strncmp(line, "<<<<<<<<<<", 10) ||
+                   !strncmp(line, "(the narrator suggested", 23)) {
+            m = NULL;
+        } else if (m && (len || line[0])) {
+            size_t need = len + strlen(line) + 2;
+            if (need > room) m->text = realloc(m->text, room = need * 2);
+            len += (size_t)sprintf(m->text + len, "%s%s", len ? "\n" : "", line);
+        }
+        line = nl ? nl + 1 : NULL;
+    }
+    /* (a message's trailing blank lines) */
+    for (int i = 0; i < Chat.n; i++) {
+        char *t = Chat.m[i].text;
+        size_t n = t ? strlen(t) : 0;
+        while (n > 0 && (t[n - 1] == '\n' || t[n - 1] == ' ')) t[--n] = 0;
+    }
+}
+
 static bool chat_load(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -1571,16 +1698,19 @@ static bool chat_load(const char *path)
     fclose(f);
     int cap = 64;
     Chat.m = calloc((size_t)cap, sizeof *Chat.m);
+    const char *first = json_ws(all);
+    if (*first != '{') {   /* not a SillyTavern chat: a game's log, or a case made of one */
+        chat_load_log(all, &cap);
+        free(all);
+        if (Chat.n == 0) fprintf(stderr, "viewer: no messages in %s\n", path);
+        return Chat.n > 0;
+    }
     for (char *line = all; line && *line;) {
         char *nl = strchr(line, '\n');
         if (nl) *nl = 0;
         const char *mes = json_get(line, "mes");
         if (mes && *mes == '"' && !json_true(json_get(line, "is_system"))) {
-            if (Chat.n == cap) {
-                Chat.m = realloc(Chat.m, sizeof *Chat.m * (size_t)(cap *= 2));
-                memset(Chat.m + Chat.n, 0, sizeof *Chat.m * (size_t)(cap - Chat.n));
-            }
-            ChatMsg *m = &Chat.m[Chat.n++];
+            ChatMsg *m = chat_add(&cap);
             const char *e;
             m->text = json_str(mes, &e);
             chat_clean(m->text);
@@ -1866,7 +1996,7 @@ static void frame(void)
 int main(int argc, char **argv)
 {
     const char *play[8] = { 0 }, *speaker[8] = { 0 }, *shot = NULL, *camArg = NULL, *setup = NULL, *looks = NULL,
-               *preview = NULL, *chat = NULL, *scene = NULL;
+               *preview = NULL, *chat = NULL, *scene = NULL, *room = NULL;
     int nplay = 0, chatFrom = 1;
     bool chatFixes = false;
     float shotAfter = 3.0f, record = 0.0f, fps = 15.0f;
@@ -1880,6 +2010,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--looks") && i + 1 < argc) looks = argv[++i];
         else if (!strcmp(argv[i], "--preview") && i + 1 < argc) preview = argv[++i];
         else if (!strcmp(argv[i], "--scene") && i + 1 < argc) scene = argv[++i];
+        else if (!strcmp(argv[i], "--room") && i + 1 < argc) room = argv[++i];
         else if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) shot = argv[++i];
         else if (!strcmp(argv[i], "--after") && i + 1 < argc) shotAfter = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--camera") && i + 1 < argc) camArg = argv[++i];
@@ -1921,6 +2052,7 @@ int main(int argc, char **argv)
         free(l);
     }
     if (scene) viewer_scene(scene);
+    if (room) viewer_room(room);
     if (preview) viewer_preview(preview);
     /* --camera YAW,PITCH,DIST[,X,Y,Z]: degrees, metres; where it looks from, and at */
     if (camArg) {
@@ -1988,6 +2120,7 @@ int main(int argc, char **argv)
     free(V.stage);
     free(V.spec);
     free(V.looks);
+    free(V.roomLine);
     if (V.voices) {
         bubbles_set_sound(&V.bubbles, NULL, NULL);
         CloseAudioDevice();
