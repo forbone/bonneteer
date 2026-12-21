@@ -1,6 +1,7 @@
 # Close up, standing and kneeling: walking up close to someone faces them (side by side is "next
 # to"); fingers threaded through someone's hair stay there, and fingers tightening in it "enough to
-# keep him near" is that hand, not a second hold of all of him.
+# keep him near" is that hand, not a second hold of all of him. A table set with a mug isn't
+# shoved aside for someone to step in front of you.
 # In the room: a table with a mug on it, two stools and a crate
 # The adventurer (the player, "You"), male (he/him)
 # People:
@@ -45,3 +46,13 @@ NARRATOR:
 *Brann threads his fingers through his own hair.*
 ? + Brann stroke t=Brann.hair
 ? - Brann t=You
+
+YOU:
+I get up and walk over to the table.
+? You standing
+? You near table 1.2
+
+NARRATOR:
+*Brann steps in front of you, between you and the table.*
+? mug on table
+? You near table 1.2

@@ -301,6 +301,13 @@ static bool prop_movable(const EmoteStage *s, int qi)
     if (!(q->flags & EMOTE_PROP_SOLID) || q->holder >= 0 || q->pos.y > 0.05f || q->half.y > 0.6f || q->sliding) return false;
     for (int i = 0; i < s->actorCount; i++)
         if (s->actors[i].post.prop == qi && s->actors[i].post.kind != SP_STAND) return false;
+    /* a table set with a mug and a bottle isn't shoved aside for someone to walk past */
+    for (int i = 0; i < s->propCount; i++) {
+        const EmoteStageProp *o = &s->props[i];
+        if (i == qi || o->holder >= 0 || o->pos.y < 0.05f) continue;
+        Vector3 l = prop_to_local(q, o->pos);
+        if (fabsf(l.x) <= q->half.x && fabsf(l.z) <= q->half.z && fabsf(o->pos.y - (q->pos.y + q->top)) < 0.08f) return false;
+    }
     return true;
 }
 

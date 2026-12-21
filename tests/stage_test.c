@@ -29,6 +29,8 @@
  * BONNETEER_TEXT=1 plays each message the way the viewer and the plug-in do, each part when its
  * words come up, a character's descriptions told, instead of everything as soon as it can.)
  *
+ * (Furniture someone shoved aside or dragged is printed too: "the table moved: (x, z) -> (x, z)".)
+ *
  * With --check it prints only the problems and exits with 1 if there were any.
  *
  * Expectations. After a message, lines starting with "?" say what should be true once it has
@@ -418,6 +420,19 @@ static void report(const EmoteStage *st, const EmoteContext *cx, int msg, bool c
                    st->cast.actors[cx->pos[k].partner].name, d);
             g_problems++;
         }
+    }
+    /* furniture someone shoved aside (or dragged) since the last message: where it is now */
+    static Vector3 was[EMOTE_STAGE_MAX_PROPS];
+    static const EmoteStage *wasStage;
+    if (wasStage != st || msg <= 1) {
+        for (int p = 0; p < st->propCount && p < EMOTE_STAGE_MAX_PROPS; p++) was[p] = st->props[p].pos;
+        wasStage = st;
+    }
+    for (int p = 0; p < st->propCount && p < EMOTE_STAGE_MAX_PROPS; p++) {
+        const EmoteStageProp *q = &st->props[p];
+        if (q->holder >= 0 || q->pos.y > 0.05f || Vector3Distance(q->pos, was[p]) < 0.05f) continue;
+        if (!check) printf("  the %s moved: (%.2f, %.2f) -> (%.2f, %.2f)\n", prop_name(st, p), was[p].x, was[p].z, q->pos.x, q->pos.z);
+        was[p] = q->pos;
     }
 }
 
