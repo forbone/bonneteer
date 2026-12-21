@@ -574,6 +574,8 @@ typedef struct Ctx {
     int plural[MAX_SUBJ], nplural;
     int addressee;
     int lastProp;
+    int lastPropBy, lastPropSaid;   /* whose clause named it, and how many lines had been said then */
+    int nsaid;                      /* lines said so far (blanked ones too) */
     int handOwner;              /* whose hands came up last: "one catches your shoulder, the other..." */
     bool handSubj;              /* this clause's subject is a hand carried over ("...against your shoulder, slide down to grip") */
     bool footSubj;              /* ... or a foot ("his foot slides closer, pressing into her"): not her leaning */
@@ -698,6 +700,7 @@ static void speech(Ctx *x, int s, int e, bool names)
     int letters = 0;
     for (int i = s; i < e; i++) letters += !isspace((unsigned char)x->text[i]);
     if (!letters) return;
+    x->nsaid++;
     /* just the words: no spaces or quote marks round them */
     for (;;) {
         const unsigned char *t = (const unsigned char *)x->text;
@@ -1756,6 +1759,8 @@ static int whose_by_place(Ctx *x, const Chunk *c, int subj)
     return -1;
 }
 
+static bool holdable(const Ctx *x, int prop);
+
 static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
 {
     if (!c->noun) return;
@@ -1920,6 +1925,11 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
         break;
     case NK_IT:
         c->prop = (subj >= 0 && x->held[subj] >= 0) ? x->held[subj] : x->lastProp;
+        /* "He leans back against the crate. '...' She tsks, reaching for it": someone else's
+         * crate, from before a line was said, is not what she reaches for (the line said what) */
+        if ((subj < 0 || x->held[subj] < 0) && c->prop >= 0 && x->lastPropSaid < x->nsaid && x->lastPropBy != subj &&
+            !holdable(x, c->prop))
+            c->prop = -1;
         if ((subj < 0 || x->held[subj] < 0) && x->lastPartActor >= 0) {
             /* "takes your hand and kisses it", "grabs your shoulders and shakes it" */
             c->nk = NK_PART;
@@ -4740,6 +4750,8 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         if (c->nk == NK_ACTOR || c->nk == NK_GROUP) x->thingsClause = -9;
         if ((c->nk == NK_PROP) && c->prop >= 0) {
             x->lastProp = c->prop;
+            x->lastPropBy = s0;
+            x->lastPropSaid = x->nsaid;
             x->lastPartActor = -1;
         }
         if (c->nk == NK_PART && (c->part == EP_HAND || c->part == EP_FIST || c->part == EP_FINGER)) {
@@ -6056,6 +6068,9 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
     x->out = out;
     x->addressee = -1;
     x->lastProp = -1;
+    x->lastPropBy = -1;
+    x->lastPropSaid = 0;
+    x->nsaid = 0;
     x->lastPartActor = -1;
     x->handOwner = -1;
     x->clauseIdx = -1;

@@ -191,6 +191,7 @@ const LexWord LEX_CUES[] = {
     { "toe_to_toe", CUE_NEAR, 50 }, { "inches_from", CUE_NEAR, 40 }, { "inches_away", CUE_NEAR, 40 },
     { "a_breath_away", CUE_NEAR, 38 }, { "a_breath_from", CUE_NEAR, 38 }, { "nose_to_nose", CUE_NEAR, 38 },
     { "flush", CUE_NEAR, 34 }, { "chest_to_chest", CUE_NEAR, 34 }, { "body_to_body", CUE_NEAR, 34 },
+    { "almost_bumping", CUE_NEAR, 45 }, { "shoulder_to_shoulder", CUE_NEAR, 45 },
     { NULL, 0, 0 }
 };
 
@@ -236,7 +237,8 @@ const char *const LEX_JOINS[][2] = {
     { "toss back", "toss_back" }, { "tosses back", "toss_back" }, { "point out", "point_out" }, { "points out", "point_out" },
     { "back off", "back_off" }, { "backs off", "back_off" }, { "close in", "close_in" }, { "closes in", "close_in" },
     { "draw near", "draw_near" }, { "draws near", "draw_near" }, { "come closer", "come_closer" }, { "comes closer", "come_closer" },
-    { "face to face", "face_to_face" }, { "toe to toe", "toe_to_toe" }, { "nose to nose", "nose_to_nose" },
+    { "almost bumping", "almost_bumping" }, { "nearly bumping", "almost_bumping" }, { "all but bumping", "almost_bumping" },
+    { "shoulder to shoulder", "shoulder_to_shoulder" }, { "face to face", "face_to_face" }, { "toe to toe", "toe_to_toe" }, { "nose to nose", "nose_to_nose" },
     { "chest to chest", "chest_to_chest" }, { "body to body", "body_to_body" }, { "inches from", "inches_from" },
     { "inches away", "inches_away" }, { "a breath away", "a_breath_away" }, { "a breath from", "a_breath_from" },
     { "drink it all in", "drink_in" }, { "drinks it all in", "drink_in" }, { "drank it all in", "drink_in" },

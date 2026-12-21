@@ -1,0 +1,33 @@
+# What "it" is after someone has spoken. "Dorian leans back against the barrel. ... 'Your sleeve's
+# torn.' She tsks, reaching for it": someone else's barrel, from before a line was said, isn't
+# what she reaches for (the line said what); a mug he picked up himself still is. "Almost
+# bumping shoulders" is close.
+# In the room: a barrel, a table, a mug
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), tailor
+#   Dorian (male, he/him), carter
+
+NARRATOR:
+*Dorian leans back against the barrel, eyes half shut. Mira stands by the table.*
+? Mira standing
+
+YOU:
+I walk over to Mira.
+? You near Mira 1.2
+
+NARRATOR:
+*Mira looks the adventurer over.* "Your sleeve is torn." *She tsks, reaching for it.*
+? - Mira hold t=barrel
+? - Mira t=barrel
+? Mira standing
+? Mira near You 1.0
+
+NARRATOR:
+*Dorian picks up the mug from the table.* "Here." *He holds it out to the adventurer.*
+? + Dorian hold t=mug
+? + Dorian t=mug
+
+NARRATOR:
+*Mira steps nearer, almost bumping shoulders with the adventurer.*
+? Mira near You 0.6
