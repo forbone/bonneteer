@@ -238,7 +238,7 @@ static char g_player[64];   /* the player's name, if the log gives one ("# The p
 
 /* "# Look of Mira: seed=7;race=elf;...": who's built from a description, and from which */
 static char g_lookName[EMOTE_MAX_ACTORS][64];
-static char g_look[EMOTE_MAX_ACTORS][1024];
+static char g_look[EMOTE_MAX_ACTORS][4096];   /* (a whole description is 1500 characters or more) */
 static int g_nlooks;
 
 /* the "# Look of" lines of a log (before read_log takes it apart) */
@@ -911,6 +911,10 @@ static int run_log(const char *path, bool check, bool score)
             character_init_parts(&chars[i], &made, pos, yaw);
             character_parts_free(&made);
             built = true;
+            if (!check)
+                printf("  %s is built from their look: %s %s, %.2f m tall, build %.2f, muscle %.2f\n", cast.actors[i].name,
+                       chargen_race_title(&d), chargen_outfit_name(d.outfit.kind), (double)d.height, (double)d.build,
+                       (double)d.muscle);
         }
 #endif
         if (look && !built)

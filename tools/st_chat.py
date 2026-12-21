@@ -68,6 +68,7 @@ import re
 import struct
 import subprocess
 import sys
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHATS = os.path.join(ROOT, 'tests', 'chats')
@@ -379,6 +380,110 @@ NOT_NAMES = {'I', 'You', 'Your', 'Yours', 'She', 'He', 'Her', 'His', 'Him', 'The
              'Under', 'Up', 'Down', 'Without', 'Instead', 'Somewhere', 'For', 'If', 'So', 'Too', 'Again', 'Even'}
 
 
+# The game describes each person in prose, from the CharacterDesc it built them with (its
+# persona_describe_looks, the same words as bonneteer's chargen_desc.c): a log before the game
+# wrote "# Look of" lines has only that. look_from_prose turns it back into a description the
+# character generator reads, near enough that the stage builds a body of about that size: the
+# race, the frame, height and build (each word stands for a range: the middle of it), the figure,
+# the hair, horns, tail and wings, the outfit and its colour, the face.
+LOOK_HEIGHT = {'very tall': 1.90, 'tall': 1.79, 'medium-height': 1.67, 'short': 1.54}
+LOOK_BUILD = {'heavyset': 0.80, 'sturdy': 0.52, 'lean': 0.26, 'slender': 0.06}
+LOOK_MUSCLE = {'muscular': 0.75, 'athletic': 0.50, '': 0.20}
+LOOK_HAIR = [('long, wild spiky', 'wild'), ('very long, straight half-up', 'half_up'), ('very long, straight', 'half_up'),
+             ('long twin-ponytailed', 'twin_ponytails'), ('long hime-cut blunt bangs and side locks', 'hime'),
+             ('long hime-cut', 'hime'), ('long, flowing', 'long'), ('messy, tousled', 'messy'), ('buzz-cut', 'buzz'),
+             ('spiky', 'spiky'), ('bobbed', 'bob'), ('ponytailed', 'ponytail'), ('twin-tailed', 'twintails'),
+             ('double-bun', 'buns'), ('long', 'long')]
+LOOK_HAIR_COL = {'black': '#221e28', 'dark brown': '#462e24', 'chestnut': '#80482a', 'blonde': '#f0cc78',
+                 'platinum': '#eeeade', 'silver': '#bcc4d6', 'red': '#c42c30', 'orange': '#ec7a2c', 'pink': '#f290b8',
+                 'lavender': '#ac8ce0', 'blue': '#3e6cde', 'sky blue': '#7cbef2', 'teal': '#2ca8a8',
+                 'green': '#5caa54', 'white': '#f6f6fa', 'purple': '#7a3ea0'}
+LOOK_EYES = {'green': '#38b060', 'emerald': '#188c60', 'blue': '#3a76e2', 'sky': '#6eb8f4', 'red': '#d02834',
+             'amber': '#ec9628', 'gold': '#e2c03c', 'violet': '#9050d6', 'pink': '#e86caa', 'brown': '#804a28',
+             'teal': '#28acac', 'grey': '#848ea2'}
+LOOK_SKIN = {'pale': '#ffeada', 'fair': '#f2c8aa', 'light tan': '#e0b08c', 'tan': '#c6926c', 'brown': '#a06e4e',
+             'dark brown': '#5c3e2e', 'green': '#769254', 'olive-green': '#868c50', 'grey-green': '#76846e',
+             'dark green': '#546e42', 'crimson': '#c6585e', 'lavender': '#b69cda', 'pale blue': '#9eacd6',
+             'ash-grey': '#9e969e', 'deep purple': '#7e5894'}
+# the names the game gives a colour (its color_name), each as one colour of that name
+LOOK_COLOUR = {'black': '#24222c', 'white': '#f0f0f2', 'grey': '#9a9aa4', 'charcoal': '#4a4a54', 'brown': '#6e4a2e',
+               'crimson': '#8c1e2c', 'red': '#c8323a', 'tan': '#c8a078', 'orange': '#d8782c', 'olive': '#6e6a34',
+               'cream': '#e8e0c0', 'gold': '#d8b040', 'dark green': '#2c5c38', 'green': '#4c9c50', 'teal': '#26808a',
+               'navy': '#2a3670', 'blue': '#3a64c0', 'purple': '#6a3c9c', 'plum': '#6c2c58', 'pink': '#e078ac'}
+LOOK_OUTFITS = ('blademaster', 'mage', 'knight', 'rogue', 'adventurer', 'villager', 'barbarian', 'dancer',
+                'gladiator', 'ranger', 'corsair')
+
+
+def look_from_prose(text, seed_from=''):
+    """the game's prose look ("Mira is a tall, lean woman (she/her) with ...") as a description
+    ("seed=...;race=elf;height=1.79;..."), or None if it isn't one"""
+    t = ' '.join(text.replace('(', '').replace(')', '').split())
+    m = re.search(r'\bis an? (very tall|tall|medium-height|short), (heavyset|sturdy|lean|slender)(?:, (muscular|athletic))? '
+                  r'(.+?) (she/her|he/him|they/them|\w+/\w+) with (.+?) hair(?: one stubborn strand sticking up)?, '
+                  r'([a-z ]+?) eyes and ([a-z -]+?) skin\.', t)
+    if not m:
+        return None
+    height, build, muscle, noun, pronouns, hair, eyes, skin = m.groups()
+    fem = pronouns == 'she/her' or noun in ('woman', 'futa', 'maiden', 'girl', 'lady')
+    masc = not fem and (pronouns == 'he/him' or noun in ('man', 'boy'))
+    keys = {'seed': str(zlib.crc32((seed_from or t).encode('utf-8')) % 100000)}
+    rest = t[m.end():]
+    race = ('demon' if re.search(r'\b(succubus|incubus)\b', rest) else 'elf' if re.search(r'^ ?An elf\b', rest)
+            else 'orc' if re.search(r'^ ?An orc\b', rest) else 'catfolk' if 'catfolk' in rest else 'human')
+    keys['race'] = race
+    o = re.search(r'Dressed as an? (\w+):', rest)
+    if o and o.group(1).lower() in LOOK_OUTFITS:
+        keys['outfit'] = o.group(1).lower()
+    if fem or masc:
+        keys['frame'] = 'fem' if fem else 'masc'
+    keys['femininity'] = '0.8' if fem else '0.15' if masc else '0.5'
+    keys['height'] = f'{LOOK_HEIGHT[height]:g}'
+    keys['build'] = f'{LOOK_BUILD[build]:g}'
+    keys['muscle'] = f'{LOOK_MUSCLE[muscle or ""]:g}'
+    fig = re.search(r'Figure: ([^.]*)\.', rest)
+    fig = fig.group(1) if fig else ''
+    keys['bust'] = ('2.2' if 'a very large bust' in fig else '1.4' if 'a large bust' in fig
+                    else '0.8' if 'a modest bust' in fig else '0.35' if fem else '0')
+    keys['hips'] = '1.22' if 'wide hips' in fig else '1.05' if fem else '0.95'
+    keys['glutes'] = '2.3' if 'a very full rear' in fig else '1.65' if 'a full rear' in fig else '1.1'
+    keys['shoulders'] = '1.2' if 'broad shoulders' in fig else '0.92' if fem else '1.02'
+    for words, style in LOOK_HAIR:
+        if hair.startswith(words + ' ') or hair == words:
+            keys['hairStyle'] = style
+            hair = hair[len(words):].strip(' ,')
+            break
+    if hair in LOOK_HAIR_COL:
+        keys['hair'] = keys['brows'] = LOOK_HAIR_COL[hair]
+    keys['ahoge'] = '1' if 'one stubborn strand sticking up' in t[:m.end()] else '0'
+    if eyes in LOOK_EYES:
+        keys['eyes'] = LOOK_EYES[eyes]
+    if skin in LOOK_SKIN:
+        keys['skin'] = LOOK_SKIN[skin]
+    f = re.search(r'\b(?:He|She|They|It) ha(?:s|ve) an? (mustache|goatee|full beard|long beard)\.', rest)
+    keys['facialHair'] = f.group(1).replace(' ', '_') if f else 'none'
+    if race == 'demon':
+        h = re.search(r'([a-z ]+?) horns sweeping', rest)
+        keys['horns'] = keys['tail'] = '1'
+        if h and h.group(1).split(', ')[-1].strip() in LOOK_COLOUR:
+            keys['hornCol'] = keys['tailCol'] = LOOK_COLOUR[h.group(1).split(', ')[-1].strip()]
+        w = re.search(r'a pair of ([a-z ]+?) bat wings', rest)
+        keys['wings'] = '1' if w else '0'
+        if w and w.group(1) in LOOK_COLOUR:
+            keys['wingCol'] = LOOK_COLOUR[w.group(1)]
+    elif race == 'catfolk':
+        keys['catEars'] = keys['tail'] = '1'
+    c = re.search(r'the main colour is ([a-z ]+?)(?:,|\.)', rest)
+    if c and c.group(1) in LOOK_COLOUR:
+        keys['top'] = LOOK_COLOUR[c.group(1)]
+    cape = re.search(r'with an? ([a-z ]+?) cape\b', rest)
+    if cape:
+        keys['cape'] = '1'
+        if cape.group(1) in LOOK_COLOUR:
+            keys['capeCol'] = LOOK_COLOUR[cape.group(1)]
+    keys['expression'] = ('smile' if 'easy smile' in rest else 'surprised' if 'wide-eyed' in rest else 'neutral')
+    return ';'.join(f'{k}={v}' for k, v in keys.items())
+
+
 def is_dungeon_log(path):
     if path.lower().endswith('.jsonl'):
         return False
@@ -539,36 +644,59 @@ def import_dungeon(log_path, out_path, player, names, flags_dir):
 
     rename = renamer(names)
     lines = ['# A dungeon game log, imported by tools/st_chat.py (speech replaced with "-")']
-    keep = ('# In the room:', '# The adventurer', '# People:', '# Floor ')
+    keep = ('# In the room:', '# The adventurer', '# People:', '# Floor ', '# Look of ')
+    # the game writes everyone's description ("# Look of Mira: seed=..."); an older log has only
+    # the prose, and the description is guessed from it
+    exact = {l[len('# Look of '):].split(':', 1)[0] for l in header if l.startswith('# Look of ')}
+    guessed = False
     if header:
+        who = None
         for l in header:
             if l.startswith(keep):
                 lines.append(re.sub(r'\. Narrator model:.*', '', l))
+                a = re.match(r'# The adventurer [^:]*: (.*)', l)
+                look = a and 'You' not in exact and look_from_prose(a.group(1), 'You')
+                if look:
+                    lines.append(f'# Look of You: {look}')
+                    guessed = True
             elif re.match(r'#   \S', l):
                 lines.append(l)                        # "#   Mira (female, she/her), role"
+                who = l[4:].split(' (', 1)[0]
             elif re.match(r'#     looks: ', l):
-                # the look as prose (not a "# Look of" description the stage can build from)
-                lines.append('#     described: ' + l.split('looks: ', 1)[1].replace('(', '').replace(')', ''))
+                # the look as prose, and a description guessed from it
+                prose = l.split('looks: ', 1)[1]
+                lines.append('#     described: ' + prose.replace('(', '').replace(')', ''))
+                look = who and who not in exact and look_from_prose(prose, who)
+                if look:
+                    lines.append(f'# Look of {who}: {look}')
+                    guessed = True
     else:
         room = guess_room(msgs)
+        adventurer = None
         if not player:
             # the game's adventurer, as the latest flag report has them
             for f in sorted(glob.glob(os.path.join(flags_dir or '', '*.txt')), reverse=True):
-                a = re.search(r'^# The adventurer .*?\b(she/her|he/him|they/them)\b', open(f, encoding='utf-8',
+                a = re.search(r'^# The adventurer .*?\b(she/her|he/him|they/them)\b.*?: (.*)$', open(f, encoding='utf-8',
                               errors='replace').read(), re.M)
                 if a:
                     player = a.group(1).split('/')[0]
+                    adventurer = look_from_prose(a.group(2), 'You')
                     break
         lines.append('# (the log had no header: the room and the people are guessed from the narration)')
         if room:
             lines.append(f'# In the room: {room}')
         lines.append('# The adventurer (the player, "You")' + (f', {PRONOUN[player]}' if player else ''))
+        if adventurer:
+            lines.append('# (their look as in the latest flag report, guessed from its description)')
+            lines.append(f'# Look of You: {adventurer}')
         lines.append('# People:')
         for name, pro in guess_people(msgs):
             lines.append(f'#   {name} (person, {PRONOUN[pro]})')
     if player and header:
         lines = [re.sub(r'^(# The adventurer \(the player, "You"\))[^:]*', r'\1, ' + PRONOUN[player], l)
                  for l in lines]
+    if guessed:
+        lines.insert(1, '# (each "# Look of" is guessed from the game\'s description of them: about their size and build)')
     lines.append('')
     kept = kept_expectations(out_path)
     for n, m in enumerate(msgs, 1):
