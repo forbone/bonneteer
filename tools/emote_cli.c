@@ -8,6 +8,7 @@
  *       --no-mods          the base vocabulary only
  *       --json             JSON (emote_json.h) instead of the text form
  *       --clauses          also show how each clause was read
+ *       --chunks           each clause's chunks and the phrases matched in it, to stderr
  *       --conv             stdin is a conversation: messages separated by a line "---", each one
  *                          starting "Name:" (or "narrator:"); each is read with the ones before it
  *
@@ -31,6 +32,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+extern bool emote_debug_chunks;
 
 static char *read_stdin(void)
 {
@@ -189,6 +192,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--no-mods")) mods = false;
         else if (!strcmp(a, "--json")) json = true;
         else if (!strcmp(a, "--clauses")) clauses = true;
+        else if (!strcmp(a, "--chunks")) emote_debug_chunks = true;   /* each clause's chunks and matches, to stderr */
         else if (!strcmp(a, "--conv")) conv = true;
         else if (a[0] == '-' && a[1] == '-') { fprintf(stderr, "unknown option %s\n", a); return 2; }
         else text = a;

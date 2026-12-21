@@ -17,7 +17,7 @@ ctest --test-dir build --output-on-failure
 [1] Mira sit t=crate hold
 ```
 
-Add `--json` for JSON, `--clauses` to see how each clause was read. Run tools from the repository root, or pass `--root DIR` (where `data/` and `mods/` are).
+Add `--json` for JSON, `--clauses` to see how each clause was read, `--chunks` for each clause's chunks and the phrases matched in it. Run tools from the repository root, or pass `--root DIR` (where `data/` and `mods/` are).
 
 The first configure downloads raylib 5.5 for the stage. For just the parser (no download, no graphics), configure with `-DBONNETEER_STAGE=OFF`.
 
