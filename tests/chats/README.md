@@ -38,6 +38,14 @@ python tools/st_chat.py import "<game>/build/logs/conversations/<log>.txt"
 
 The case lands in `tests/chats/local/dungeon-<log>.txt`, with the speech blanked and the messages numbered. The messages flagged in the game are saved, with your comment, in the game's `build/logs/flags/` (`--flags DIR` to look elsewhere): those of the same encounter are written under the message they flagged (`# flagged in the game: ...`), with the commands the game played for it. A flag report can be imported by itself too: it holds the conversation up to the flagged message. If a log has lost its header, a flag report from the same room fills it in; failing that, the furniture and the people are guessed from the narration (the case says so: check them).
 
+The game builds everyone with bonneteer's character generator, and newer logs write each description (`# Look of Mira: seed=...`, the adventurer as `You`): the case keeps them, and `stage_test` builds everyone as they were. An older log describes them only in prose ("a tall, lean, muscular man with spiky chestnut hair ... An elf ... Dressed as an Adventurer ..."), with the generator's own words, so the import turns that back into a `# Look of` near enough to build a body of about that size: the race, the frame, height and build, the figure, the hair, horns, tail and wings, the outfit and its colour (the case says they're guessed). The full report of `stage_test` says who was built from a look.
+
+Import a log again (after the import has changed, say) and the expectations already written are kept. The game's flag reports carry the header the log may have lost, so import a flag report by itself when the encounter has no log:
+
+```sh
+python tools/st_chat.py import "<game>/build/logs/flags/<flag report>.txt"
+```
+
 ## Scoring them
 
 ```sh
@@ -54,7 +62,11 @@ To watch a chat play instead, message by message as the plug-in plays it:
 
 ```sh
 python tools/st_chat.py view "<SillyTavern>/data/default-user/chats/<card>/<chat>.jsonl" --from 20
+python tools/st_chat.py view tests/chats/local/dungeon-<log>.txt --from 48          # a case
+python tools/st_chat.py view "<game>/build/logs/conversations/<log>.txt" --from 48  # a log, speech and all
 ```
+
+A case or a game's log plays with the people and their looks from its header, in the stone room furnished the way `stage_test` furnishes it (the `# In the room:` line), everyone starting where `stage_test` starts them, so what you watch is what the case scores. The flagged messages are listed before it starts. In the window, `Right` plays the next message now, `Left` the one before again, `Space` pauses, `F` plays faster and `Esc` starts over. `--screenshot FILE --after 5` takes a picture five seconds into the message instead, with no window.
 
 ## Sharing a case
 

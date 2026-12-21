@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""st_chat.py - SillyTavern chats as stage tests: import one, score them all, watch one play.
+"""st_chat.py - SillyTavern chats and the dungeon game's logs as stage tests: import one, score them all, watch one play.
 
     python tools/st_chat.py import CHAT.jsonl [--out CASE.txt] [--name OLD=NEW]... [--player "Dorian he"] [--people "Wren she"]...
     python tools/st_chat.py import GAME_LOG.txt [--out CASE.txt] [--name OLD=NEW]... [--player he] [--flags DIR]
     python tools/st_chat.py run [CASE.txt...] [--no-record]
     python tools/st_chat.py history [CASE.txt...] [--last N]
-    python tools/st_chat.py view CHAT.jsonl [--from N] [--fixes] [--mute]
+    python tools/st_chat.py view CHAT.jsonl [--from N] [--fixes] [--mute] [--screenshot FILE [--after S]]
+    python tools/st_chat.py view GAME_LOG.txt|CASE.txt [--from N] [--mute] [--screenshot FILE [--after S]]
 
 The SillyTavern plug-in (bonneteer-sillytavern) acts a chat out on bonneteer's stage. A chat played
 there is the best test there is: real prose, a long run of messages, and the plug-in's Fix bar and
@@ -41,6 +42,15 @@ with the commands the game played for it, and their header fills in a log that h
 If none has, the room and the people are guessed from the narration (check them). Cases go to
 tests/chats/local/dungeon-<log>.txt. A flag report can be imported by itself too.
 
+The game builds everyone with bonneteer's character generator. Its newer logs write each
+description ("# Look of Mira: seed=...", the adventurer as "You"), which the case keeps; an older
+log describes them only in prose ("a tall, lean, muscular man with spiky chestnut hair... An elf...
+Dressed as an Adventurer..."), and the import guesses a "# Look of" from that: the race, the frame,
+height and build (each word the middle of the range it stands for), the figure, the hair, horns,
+tail and wings, the outfit and its colour. stage_test builds them from it, about the size they were
+(its report says who is built from a look). A log with no header takes the adventurer's look from
+the latest flag report.
+
 --name OLD=NEW renames someone everywhere in the case (the cast, the messages, the fixes): to give a
 case invented names before it's shared (see tests/chats/README.md).
 
@@ -54,7 +64,13 @@ view plays the chat itself through in bonneteer's viewer (bonneteer_viewer --cha
 message as the plug-in plays it, speech and all. --from N starts at the Nth message (the ones
 before are played at once, unseen); --fixes also plays what was put right by hand after a message.
 In the window: Right the next message now, Left the one before again, Space pause, F faster (1x,
-2x, 4x, 8x), Esc from the start; or the buttons at the bottom right.
+2x, 4x, 8x), Esc from the start; or the buttons at the bottom right. It plays a dungeon game's log
+or flag report (speech and all), or a case (a dungeon one, or any stage_test case: "-" for the
+speech), the same way: the room, the people and their looks from the header (a log's as import
+makes it), in the stone room furnished as stage_test furnishes it ("# In the room:"), everyone
+starting where stage_test starts them, and the messages numbered as the case numbers them. The
+messages flagged are listed first. --screenshot FILE takes a picture --after S seconds (default 3)
+into the message, with no window, and quits.
 
 Build bonneteer first (build/stage_test and build/bonneteer_viewer).
 """
