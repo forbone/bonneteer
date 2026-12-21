@@ -1,0 +1,18 @@
+# Three at a game of dice: clapping her hands is a gesture of her own, even with another woman in
+# the room that "her hands" could be; moving to sit on the bench after it sits her there.
+# In the room: two crates, a bench and a barrel
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Ilse (female, she/her), card sharp
+#   Mira (female, she/her), sellsword
+#   Hale (male, he/him), dice player
+
+NARRATOR:
+*Mira stands by one of the crates, arms folded.* "Another one."
+
+NARRATOR:
+*Ilse claps her hands softly, her grin quick and sly.* "Oh, Ilse likes this one." *She moves to sit on the bench, crossing her legs and leaning forward.*
+? + Ilse clap
+? - Ilse t=Mira
+? - Ilse pat
+? Ilse sitting (bench)

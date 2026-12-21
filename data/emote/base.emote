@@ -1016,9 +1016,11 @@ phrase bow ?low|deeply|slightly|curtly|stiffly|mockingly|politely ?to|before|at|
 phrase touch|press|raise|tap #finger|fist|knuckle|hand to #brow|forehead|temple|chest|heart ?in ?a ?#salute  =>  salute own once
 phrase salute ?@T  =>  salute gaze once
 phrase clap|slap|thump|whack|smack @A on|upon|across @Q  =>  pat i=1.4 need_target gaze once
+# "claps her hands" (whoever "her" could be): a gesture, before the next line can make it a pat
+phrase clap #hand|palm ?together  =>  clap own once
+phrase clap ?together  =>  clap once
 # "claps her shoulder", "slaps his back": a hand on it, not clapping
 phrase clap|slap|thump|whack|smack @P  =>  pat i=1.4 others need_target gaze once
-phrase clap ?#hand ?together  =>  clap once
 phrase applaud|slow-clap|slow_clap  =>  clap once
 phrase pump #fist|arm  =>  cheer once
 phrase punch #air  =>  cheer once
