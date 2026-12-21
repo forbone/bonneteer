@@ -1,0 +1,64 @@
+# Small things on the table: the mug and the bottle in the room line stand on the table (the
+# stools are at it), a skull lies on the floor. Taking the bottle from the table takes the bottle,
+# not the table; a sip from a stool at the table leans for the mug, a sip from a seat across the
+# room doesn't get up for it; turning a mug in one's fingers holds it, and stepping close after
+# goes to someone, not to the mug; "and drinks" is drinking, "from the neck" is the bottle's;
+# "takes the other stool" sits on it;
+# reaching across the table for the bottle takes the bottle.
+# In the room: two stools, a crate, a skull on the floor and a table with a mug and a bottle on it
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Ilse (female, she/her), ferrywoman
+#   Dorian (male, he/him), card sharp
+
+NARRATOR:
+*Ilse sits on a stool at the table. Dorian turns the mug slowly between his fingers, sets it down, then steps close to you.*
+? Ilse sitting (stool)
+? Ilse near table 1.0
+? + Dorian hold t=mug
+? Dorian not holding mug
+? Dorian near You 0.9
+
+YOU:
+I take the bottle from the table.
+? + You hold t=bottle
+? - You t=table
+? You holding bottle
+? You standing
+
+NARRATOR:
+*Dorian plucks the bottle from your hand and drinks from the neck.*
+? + Dorian drink
+? - Dorian t=You.neck
+? Dorian holding bottle
+? You not holding bottle
+
+NARRATOR:
+*Dorian sets the bottle back on the table and takes the other stool.*
+? Dorian sitting (stool)
+? Dorian not near Ilse 0.4
+? Dorian not holding bottle
+
+NARRATOR:
+*Ilse picks up her mug and takes a sip.*
+? Ilse holding mug
+? Ilse sitting (stool)
+
+NARRATOR:
+*Ilse sets her mug down. Dorian reaches across the table for the bottle and drinks.*
+? + Dorian hold t=bottle
+? - Dorian t=table
+? + Dorian drink
+? Dorian holding bottle
+? Dorian sitting (stool)
+
+YOU:
+I sit down on the crate and take a sip of my drink.
+? You sitting (crate)
+
+YOU:
+I get up and pick the skull up off the floor.
+? + You hold t=skull
+? - You t=floor
+? You holding skull
+? You standing

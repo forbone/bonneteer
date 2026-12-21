@@ -1259,6 +1259,7 @@ phrase hand {HELD} over  =>  give once
 phrase pick|scoop|snatch|lift|grab|take|fetch|hoist|heft|pluck|wrest|prise ?up {HELD} ?up ?from|off ?@O  =>  hold need_target hold
 phrase squeeze|press @T  =>  hold i=0.8 need_target gaze once
 phrase turn|roll|twist|spin|rotate @H over|around|about|in  =>  hold need_target gaze hold
+phrase turn|roll|twist|spin|rotate|twirl {HELD} ?slowly|idly|absently|lazily between|in|through #finger|hand|palm  =>  hold need_target gaze hold
 phrase examine|inspect|study|weigh|toss|juggle|flip|heft|admire|eye @H  =>  hold need_target gaze hold
 phrase link|hook|loop|thread #arm through|with @A  =>  hold tpart=arm need_target hold
 # holding hands with someone: theirs, not "hands" of whoever came up last
@@ -1269,6 +1270,8 @@ phrase grab|seize|grip|grasp|clutch|clasp|take|hold|catch|snatch|cradle|cling|ha
 phrase cling|hang|hold|latch on|onto|to @T  =>  hold need_target gaze hold
 phrase reach out ?to|toward|towards|for @T  =>  touch need_target gaze once
 phrase reach for @T  =>  hold need_target gaze hold
+# reaching across the table for the bottle (or for her hand): that, the table only the way there
+phrase reach|stretch|lean ?out across|over|past @O ?blindly|slowly|lazily for @T  =>  hold need_target gaze hold
 phrase reach|stretch|grope ?out ?eagerly|hungrily|greedily|quickly for|toward|towards  =>  offer_hand once
 phrase reach|stretch|grope back|behind|down|around|over|across|up|between|under|beneath ?blindly|slowly|lazily ?for|to|toward|towards @T  =>  touch need_target gaze once
 # reaching down, behind, over: only on the way to what the hand does next ("reaches down and traces a finger")

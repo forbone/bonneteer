@@ -964,6 +964,14 @@ static void mark_entities(Ctx *x)
                 if (ok) { best = j; bestN = en->n; }
             }
         }
+        /* "picks up the mug and drinks": after "and" or "then", a bare "drinks" (no "the", nothing
+         * after it but how or from what) is what they do, not drinks to be had */
+        if (best >= 0 && bestN == 1 && x->ent[best].kind == 'p' && i > 0 &&
+            (!strcmp(x->tok[i - 1].w, "and") || !strcmp(x->tok[i - 1].w, "then")) && ends_with(x->tok[i].w, "s") &&
+            set_has_lem(&g_verbs, &x->tok[i].lem) &&
+            (i + 1 >= x->ntok || x->tok[i + 1].punct || ends_with(x->tok[i + 1].w, "ly") || !strcmp(x->tok[i + 1].w, "from") ||
+             !strcmp(x->tok[i + 1].w, "again") || !strcmp(x->tok[i + 1].w, "deep")))
+            best = -1;
         if (best >= 0) {
             x->tok[i].entEnd = i + bestN;
             x->tok[i].entKind = x->ent[best].kind;
@@ -3393,7 +3401,7 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
     if (lp->count > 0) c.count = lp->count;
     c.near = lp->near;
     int q = -1, otherHand = -1;
-    bool weapon = false, recip = false, slotted = false;
+    bool weapon = false, recip = false, slotted = false, heldTarget = false;
     for (int e = 0; e < pp->n; e++) slotted |= pp->el[e].kind == 's' && strchr("TAOPHQ", pp->el[e].slot) != NULL;
     x->refOwnEff = posture(lp->action);
     for (int e = 0; e < pp->n; e++) {
@@ -3405,6 +3413,14 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         if (el->kind == 's') {
             switch (el->slot) {
             case 'T': case 'A': case 'O': case 'P':
+                /* "takes the bottle from the table": the bottle is what's taken, the table only
+                 * where it was */
+                if (el->slot == 'O' && heldTarget) break;
+                /* "drinks from the neck": the bottle's, not anyone's (a part nobody's named as
+                 * owning, to drink from) */
+                if (c.action == EA_DRINK && ch->kind == 'n' && ch->nk == NK_PART && ch->owner < 0 && ch->ownerPerson < 0 &&
+                    !ch->ownerPg)
+                    break;
                 if (el->slot == 'O' && c.target.kind == ER_ACTOR && c.target.id != actor) {
                     /* "pushes her against the wall": she's the target, the wall is where */
                     if (c.obj.kind == ER_NONE) c.obj = ref_of(x, ch, actor);
@@ -3420,7 +3436,7 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
                 if (ch->nk == NK_GROUP) recip = true;
                 break;
             case 'H':
-                if (c.action == EA_HOLD) c.target = ref_of(x, ch, actor);
+                if (c.action == EA_HOLD) c.target = ref_of(x, ch, actor), heldTarget = true;
                 else c.obj = ref_of(x, ch, actor);
                 break;
             case 'Q': q = k; break;
@@ -3565,6 +3581,14 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         if (c.effSide == ES_ANY || c.effSide == ES_BOTH) c.effSide = ES_RIGHT;
     }
     if (c.eff == EP_NONE && lp->part && !(lp->flags & LX_SELF)) c.eff = lp->part;
+    /* "takes the other stool": a seat that is only a seat (not a crate someone might carry off,
+     * nor a bench or a table to put things on) is sat on */
+    if (c.action == EA_HOLD && c.target.kind == ER_PROP && c.target.id >= 0 && c.target.id < x->cast->propCount &&
+        !holdable(x, c.target.id) && (x->cast->props[c.target.id].flags & (EMOTE_PROP_SEAT | EMOTE_PROP_SURFACE)) == EMOTE_PROP_SEAT && pp->n > 0 && m->bind[0] >= 0 &&
+        (lem_has(&x->tok[x->ch[m->bind[0]].head].lem, "take") || lem_has(&x->tok[x->ch[m->bind[0]].head].lem, "claim"))) {
+        c.action = EA_SIT;
+        c.mode = EM_HOLD;
+    }
     if (c.target.kind == ER_NONE && (lp->flags & LX_RECIP) && cl->nsubj > 1)   /* "they kiss": each the other */
         for (int i = 0; i < cl->nsubj; i++)
             if (cl->subj[i] == actor) {
@@ -5342,6 +5366,13 @@ static void approach_targets(Ctx *x)
         for (int j = i - 1; j >= 0 && who < 0 && !thing; j--) {
             const EmoteCmd *d = &o->cmds[j];
             if (d->actor != c->actor || d->target.kind == ER_NONE || d->target.kind == ER_DIR) continue;
+            /* (a thing in their hand, turned between the fingers and looked at, isn't where
+             * they're going: "turns the mug in his fingers ... rises and steps too close") */
+            bool inHand = false;
+            for (int k = 0; k <= j && !inHand; k++)
+                inHand = o->cmds[k].actor == c->actor && o->cmds[k].action == EA_HOLD && o->cmds[k].target.kind == ER_PROP &&
+                         d->target.kind == ER_PROP && o->cmds[k].target.id == d->target.id;
+            if (inHand) continue;
             if (d->target.kind != ER_ACTOR) thing = true;
             break;
         }
