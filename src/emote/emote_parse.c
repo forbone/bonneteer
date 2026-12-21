@@ -931,7 +931,7 @@ static void add_ent_list(Ctx *x, char kind, int id, const char *list)
 static bool is_det(const char *w);
 static bool is_func(const char *w);
 
-/* "Dre" for Dreriissa: a capitalised word that starts exactly one name (and isn't a word the
+/* "Dor" for Dorian: a capitalised word that starts exactly one name (and isn't a word the
  * grammar knows) is a short name for them */
 static int nickname(const Ctx *x, const Tok *t)
 {

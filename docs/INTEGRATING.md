@@ -78,7 +78,7 @@ emote_cast_add_actor(&cast, "Mira", "the elf,warden", EMOTE_SHE, false);
 emote_cast_add_prop(&cast, "bench", "pew,seat", EMOTE_PROP_SEAT | EMOTE_PROP_LIE);
 ```
 
-- **Aliases** are the other ways the text may name someone: a role ("the guard"), a description ("the elf"). Short forms of names work without them ("Dre" for Dreriissa).
+- **Aliases** are the other ways the text may name someone: a role ("the guard"), a description ("the elf"). Short forms of names work without them ("Dor" for Dorian).
 - **Gender** decides which pronouns point at whom. `EMOTE_THEY` is followed by "they" and "them".
 - **The player** is "you" when a narrator writes. Mark one actor `player`.
 - **Props** are kinds of thing, not instances: one "crate" entry covers every crate. Which crate "the crate" means is the realizer's choice (the nearest is a good rule). The flags say what a prop is good for: `SEAT`, `SURFACE` (a hand or a thing can go on it), `LEAN` (tall enough to put your back against), `HOLD` (one hand), `CARRY` (two hands), `LIE`. `emote_cast_add_props_text()` reads a list like [examples/props.txt](../examples/props.txt).
