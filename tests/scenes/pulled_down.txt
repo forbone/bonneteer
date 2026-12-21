@@ -1,0 +1,40 @@
+# Who "he" is, and being pulled or pushed onto a seat. When the narrator calls the player "you",
+# "he" in the same message is someone else ("When you're close enough, he sits up straighter" is
+# Hale, still on his crate). Pulled down onto a stool, you sit on it (not on the floor); pushed
+# onto a chest, he lies back on it (sitting, leaning back). Someone who steps out of what he was
+# doing with you isn't the "him" of your next message any more: the one who just put a hand on you is.
+# In the room: a crate, a stool and a treasure chest
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Hale (male, he/him), hedge wizard
+#   Dorian (male, he/him), sellsword
+
+NARRATOR:
+*Hale sits on the crate, watching you.* "Come here."
+? Hale sitting (crate)
+
+YOU:
+I walk towards him
+
+NARRATOR:
+*Hale watches you approach. When you're close enough, he sits up straighter.*
+? Hale sitting (crate)
+? You standing
+? - You sit
+
+NARRATOR:
+*He tugs at your sleeve, pulling you down onto the stool beside him.*
+? You sitting (stool)
+? - You lie
+
+YOU:
+I get up and rub Dorian's crotch through his trousers
+
+NARRATOR:
+*Dorian steps aside, his face unreadable. Hale grins and claps a hand on your shoulder.* "My turn."
+
+YOU:
+I push him onto the chest
+? + Hale sit t=chest
+? Hale sitting (chest)
+? Hale not facing chest

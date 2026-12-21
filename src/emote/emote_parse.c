@@ -580,6 +580,7 @@ typedef struct Ctx {
     bool handSubj;              /* this clause's subject is a hand carried over ("...against your shoulder, slide down to grip") */
     bool footSubj;              /* ... or a foot ("his foot slides closer, pressing into her"): not her leaning */
     bool thingPrev;             /* thingSubj, for the clause before */
+    bool youNamedHere;          /* youNamed, by this message itself */
     bool thingSubj;             /* ... or a thing of theirs ("his tail flicks, then wraps round her ankle"): not him curling up */
     int lastPartActor;          /* the body part last named ("grabs your shoulders and moves it"), */
     EmotePart lastPart;         /* when it came after any prop: "it" is that, not the prop */
@@ -1532,6 +1533,16 @@ static bool gender_is(const Ctx *x, int a, int pg)
     if (a < 0 || a >= x->cast->actorCount) return false;
     EmoteGender g = x->cast->actors[a].gender;
     return (pg == PG_HE && g == EMOTE_HE) || (pg == PG_SHE && g == EMOTE_SHE) || (pg == PG_THEY && g == EMOTE_THEY);
+}
+
+/* the chunk is "you", "your hand", "yourself": the narrator calling the player "you", which isn't
+ * naming them some other way ("When you're close enough, he sits up" is someone else sitting up) */
+static bool says_you(const Ctx *x, const Chunk *c)
+{
+    static const char *const YOU[] = { "you", "your", "yourself", "yours", NULL };
+    for (int t = c->t0; t < c->t1; t++)
+        if (in_list(x->tok[t].w, YOU)) return true;
+    return false;
 }
 
 /* Could "he"/"she"/"they" be `a`? The narrator calls the player "you", so to the narrator a
@@ -3085,6 +3096,15 @@ static bool posture(EmoteAction a)
  * just with you). */
 static void note_partners(Ctx *x, const EmoteCmd *c)
 {
+    /* "Brann steps aside": out of the position he was in, so a hand on the player after it
+     * ("Dorian claps a hand on your shoulder") pairs them for the next "him" */
+    if (!c->implied && c->mode != EM_STOP && c->actor >= 0 && c->actor < EMOTE_MAX_ACTORS && x->inPos[c->actor] &&
+        (c->action == EA_RETREAT || ((c->action == EA_MOVE || c->action == EA_APPROACH) && !c->weak &&
+                                     !(c->target.kind == ER_ACTOR && c->target.id == x->partner[c->actor])))) {
+        int p = x->partner[c->actor];
+        x->inPos[c->actor] = false;
+        if (p >= 0 && p < EMOTE_MAX_ACTORS && x->partner[p] == c->actor) x->inPos[p] = false;
+    }
     if (c->implied || c->mode == EM_STOP || c->target.kind != ER_ACTOR || c->actor < 0) return;
     int t = c->target.id;
     if (t < 0 || t == c->actor || t >= EMOTE_MAX_ACTORS || c->actor >= EMOTE_MAX_ACTORS) return;
@@ -4061,6 +4081,17 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         x->footSubj = hp == EP_FOOT;
         x->thingSubj = x->ch[cls[ci - 1].sk[0]].nk == NK_OTHER;
     }
+    /* "his fingers slide down, trailing along the base of your skull, then withdraw": past the
+     * "-ing" clause, still the fingers (not him backing off) */
+    if (!cl->how && !x->handSubj && !x->footSubj) {
+        int j = ci - 1;
+        while (j > 0 && !cls[j].how && x->ch[cls[j].c0].kind == 'w' && ends_with(x->tok[x->ch[cls[j].c0].t0].w, "ing")) j--;
+        if (j >= 0 && j < ci - 1 && cls[j].how == 'p' && cls[j].nsk > 0 && !after_enough(x, &cls[j])) {
+            EmotePart hp = x->ch[cls[j].sk[0]].part;
+            x->handSubj = hp == EP_HAND || hp == EP_FINGER || hp == EP_FIST || hp == EP_ARM;
+            x->footSubj = hp == EP_FOOT;
+        }
+    }
     /* "his tail slides along her arm, the tip brushing her wrist, then pulls away": "the tip"
      * (no one's named) is the tail's, so what comes after is still the tail's */
     for (int j = ci - 1; !cl->how && !x->thingSubj && j > 0 && (cls[j].how == 'p' || !cls[j].how); j--) {
@@ -4251,9 +4282,9 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         /* "from the adventurer's shoulder to the back of his neck": once named, the player is the
          * "he" just mentioned, for the rest of the clause too */
         const Chunk *c = &x->ch[k];
-        if (x->you >= 0 && c->noun && c->actor == x->you && !c->pg && !c->ownerPg &&
+        if (x->you >= 0 && c->noun && c->actor == x->you && !c->pg && !c->ownerPg && !says_you(x, c) &&
             (c->nk == NK_ACTOR || c->nk == NK_PART || c->nk == NK_OTHER) && c->actor != s0) {
-            x->youNamed = true;
+            x->youNamed = x->youNamedHere = true;
             x->youNamedClause = x->clauseNo;
             push_recent(x, x->you);
         }
@@ -4341,8 +4372,14 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     /* "the adventurer", "the adventurer's hip": from here on "he" may be the player */
     for (int k = cl->c0; k < cl->c1 && x->you >= 0; k++) {
         const Chunk *c = &x->ch[k];
-        if (c->noun && c->actor == x->you && !c->pg && !c->ownerPg && (c->nk == NK_ACTOR || c->nk == NK_PART || c->nk == NK_OTHER))
-            x->youNamed = true;
+        if (c->noun && c->actor == x->you && !c->pg && !c->ownerPg && !says_you(x, c) &&
+            (c->nk == NK_ACTOR || c->nk == NK_PART || c->nk == NK_OTHER))
+            x->youNamed = x->youNamedHere = true;
+        /* ... and once the narrator says "you" again in a later message, "he" is someone else
+         * again (until it next says "the adventurer"; in the message that named them, "your sash"
+         * doesn't undo it: "...behind the adventurer ... your sash ... her focus is all on him") */
+        else if (c->noun && c->actor == x->you && x->cast->speaker < 0 && says_you(x, c) && !x->youNamedHere)
+            x->youNamed = false;
     }
 
     /* "if he moves", "she could hug him", "wants to", a question: told, not acted */
@@ -5845,10 +5882,55 @@ static void sit_back(EmoteScript *out, int i)
     l->implied = true;
 }
 
-static void posture_props(EmoteScript *out, const EmoteCast *cast)
+static void posture_props(EmoteScript *out, const EmoteCast *cast, const char *text)
 {
     for (int i = 0; i < out->count; i++) {
         EmoteCmd *c = &out->cmds[i];
+        /* "pulls you down onto the stool beside him", "shoves him onto the chest", "pushes her down
+         * onto the bed": the one moved ends up on it: sitting (pulled down), lying on something to
+         * lie on (pushed), or else sitting on it, leaning back */
+        /* "pushes her down onto the floor": down is the floor already */
+        if (c->action == EA_PUSH && c->rel == EREL_DOWN && c->obj.kind == ER_SURFACE && c->obj.id == EMS_FLOOR) {
+            c->obj.kind = ER_NONE;
+            c->obj.id = -1;
+        }
+        /* "pulls herself onto the crate": up onto it, sitting */
+        if ((c->action == EA_PUSH || c->action == EA_PULL) && c->mode != EM_STOP && c->target.kind == ER_PROP &&
+            c->target.id >= 0 && c->target.id < cast->propCount && (cast->props[c->target.id].flags & EMOTE_PROP_SEAT) &&
+            c->clause >= 0 && c->clause < out->clauseCount &&
+            clause_has(text, &out->clauses[c->clause], (const char *const[]){ "herself", "himself", "themselves", "themself",
+                                                                               "myself", "yourself", NULL })) {
+            c->action = EA_SIT;
+            c->mode = EM_HOLD;
+            c->rel = EREL_NONE;
+            c->count = 0;
+            c->target.part = EP_NONE;
+            c->target.side = ES_ANY;
+            continue;
+        }
+        if ((c->action == EA_PUSH || c->action == EA_PULL) && c->mode != EM_STOP && c->target.kind == ER_ACTOR &&
+            c->target.id != c->actor && c->obj.kind == ER_PROP && c->obj.id >= 0 && c->obj.id < cast->propCount &&
+            c->mode != EM_HOLD && (cast->props[c->obj.id].flags & EMOTE_PROP_SEAT) &&
+            (c->rel == EREL_DOWN || (c->rel == EREL_AGAINST && c->clause >= 0 && c->clause < out->clauseCount &&
+                                     clause_has(text, &out->clauses[c->clause], (const char *const[]){ "onto", "upon", NULL })))) {
+            static const char *const PULLW[] = { "pull", "pulls", "pulled", "pulling", "draw", "draws", "drew", "drawing", "tug",
+                                                 "tugs", "tugged", "tugging", "ease", "eases", "eased", "easing", "guide", "guides",
+                                                 "guided", "guiding", "lower", "lowers", "lowered", "lowering", NULL };
+            bool pulled = c->clause >= 0 && c->clause < out->clauseCount && clause_has(text, &out->clauses[c->clause], PULLW);
+            bool lie = !pulled && (cast->props[c->obj.id].flags & EMOTE_PROP_LIE);
+            int who = c->target.id;
+            EmoteRef on = c->obj;
+            *c = (EmoteCmd){ .actor = who, .action = lie ? EA_LIE : EA_SIT, .mode = EM_HOLD, .group = c->group, .clause = c->clause,
+                             .intensity = 1.0f, .speed = 1.0f };
+            c->target = on;
+            c->target.part = EP_NONE;
+            c->target.side = ES_ANY;
+            c->obj.kind = ER_NONE;
+            c->obj.id = -1;
+            c->implied = false;
+            if (!pulled && !lie) sit_back(out, i);
+            continue;
+        }
         /* "rolls onto her side", "lies on her back": their own way of lying, not someone to lie
          * on (whoever "her" was read as) */
         if (c->action == EA_LIE && c->target.kind == ER_ACTOR && c->rel == EREL_NONE) {
@@ -6289,7 +6371,7 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
         emote_context_init(&alone);
         cx = &alone;
     }
-    posture_props(out, cast);
+    posture_props(out, cast, text);
     /* a hand that's on someone's groin, on them again with no part named ("palm pressing just
      * enough", "her fingers trace him"): still there */
     {
