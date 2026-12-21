@@ -5,7 +5,7 @@
 # goes to someone, not to the mug; "and drinks" is drinking, "from the neck" is the bottle's;
 # "takes the other stool" sits on it;
 # reaching across the table for the bottle takes the bottle; a boot propped on the table comes
-# down when she walks off.
+# down when she walks off; tapping the bottle against the table knocks it on the table.
 # In the room: two stools, a crate, a skull on the floor and a table with a mug and a bottle on it
 # The adventurer (the player, "You"), male (he/him)
 # People:
@@ -74,3 +74,10 @@ NARRATOR:
 ? Ilse near Dorian 1.2
 ? Ilse foot not near table 0.12
 ? Ilse upright
+
+NARRATOR:
+*Dorian taps the bottle against the table, twice.*
+? + Dorian knock t=table
+? - Dorian touch t=bottle
+? Dorian holding bottle
+? Dorian sitting (stool)

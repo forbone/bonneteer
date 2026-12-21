@@ -1253,6 +1253,8 @@ phrase carry|lug|haul|cart|tote {HELD}  =>  hold carry once
 phrase rummage|dig|search|root|fish|poke|feel|grope ?around|about through|in|inside|into|under|behind @O  =>  touch need_target gaze once
 phrase kick ?at ?@T  =>  kick gaze once
 phrase knock|rap|tap ?#knuckle on|at|against|upon @O  =>  knock need_target once
+# tapping the bottle against the table: the bottle (in hand) knocks on the table
+phrase knock|rap|tap|bang|clink|thump {HELD} ?once|twice|lightly|idly on|against|upon @O  =>  knock need_target once
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip @A {HELD}  =>  give need_target gaze once
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip {HELD} to|toward|towards|across_to|over_to @A  =>  give need_target gaze once
 phrase hand {HELD} over  =>  give once
