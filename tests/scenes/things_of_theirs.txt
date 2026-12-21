@@ -1,0 +1,33 @@
+# A thing of someone's doing something isn't them doing it. "Close enough that his voice drops
+# near your ear" is his voice, not him sitting down by your ear; "Brann's tail sweeps across the
+# floor" while he sits on the table is his tail, not him getting up for a walk.
+# In the room: a bench, a barrel and a table
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Brann (male, he/him), ferryman
+#   Wren (female, she/her), scout
+
+NARRATOR:
+*Brann circles the adventurer slowly, then stops just off to his side, close enough that his voice drops near the adventurer's ear.*
+? - Brann sit
+? Brann standing
+? Brann near You 0.8
+
+NARRATOR:
+*Wren leans on the barrel, watching them both.*
+? Wren leaning on the edge (barrel)
+
+NARRATOR:
+*Brann steps back and sits on the edge of the table.*
+? + Brann sit t=table
+? Brann sitting (table)
+
+NARRATOR:
+*Brann's tail sweeps lazily across the floor as he watches the adventurer.*
+? - Brann move
+? Brann sitting (table)
+
+NARRATOR:
+*His voice drops low, almost a purr.*
+? - Brann sit
+? Brann sitting (table)

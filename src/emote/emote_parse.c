@@ -2496,6 +2496,13 @@ static void clause_part_subject(Ctx *x, const Clause *cl, EmotePart *part, bool 
     *thing = -1;
     int k = cl->c0;
     while (k < cl->c1 && (x->ch[k].kind == 'p' || skip_lead(x, &x->ch[k]))) k++;
+    /* "close enough that his voice drops near your ear": what comes after the "that" */
+    {
+        static const char *const NEAR[] = { "close", "near", "enough", "so", "just", "barely", NULL };
+        int j = k;
+        while (j < cl->c1 && x->ch[j].kind == 'w' && in_list(x->tok[x->ch[j].head].w, NEAR)) j++;
+        if (j > k && j + 1 < cl->c1 && x->ch[j].kind == 'w' && !strcmp(x->tok[x->ch[j].head].w, "that")) k = j + 1;
+    }
     if (k + 1 >= cl->c1) return;
     const Chunk *c = &x->ch[k];
     /* "her shadow falls": "her" read as a person, then the thing as a word of its own */
@@ -2519,7 +2526,10 @@ static void clause_part_subject(Ctx *x, const Clause *cl, EmotePart *part, bool 
         if (n > 3 && w[n - 1] == 's' && w[n - 2] != 's') w[n - 1] = 0;   /* "locks", "sleeves" */
         *garment = in_list(x->tok[c->head].w, GARMENTS) || in_list(w, GARMENTS);
         static const char *const POSS[] = { "his", "her", "their", "its", "my", "your", "our", NULL };
-        if (!*garment && c->nk == NK_OTHER && in_list(x->tok[c->t0].w, POSS)) *thing = k;
+        /* (or a name's: "Brann's tail sweeps across the floor" is no walk of Brann's) */
+        if (!*garment && c->nk == NK_OTHER &&
+            (in_list(x->tok[c->t0].w, POSS) || (c->t1 - c->t0 >= 3 && !strcmp(x->tok[c->t0 + 1].w, "'s"))))
+            *thing = k;
     }
 }
 
