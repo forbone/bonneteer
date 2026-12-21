@@ -657,7 +657,7 @@ phrase hug #{SELFW}  =>  arms hug_self hold
 # "taps one finger to her chin", "rests her knuckles under her jaw": thinking
 phrase tap|touch|press|rest|put|bring|raise|lift ?#finger|fingertip|knuckle|thumb|hand to|against|on|under #chin|jaw|beard  =>  think own once
 phrase rub|stroke|scratch|tap|cup|touch|pinch|tug|pull|run|brush #chin|beard|jaw|stubble|goatee|mustache|moustache|whisker  =>  think own once
-phrase run|rake|push|thread|drag|comb #hand|finger through|over|back_through #hair|lock|curl|mane|braid  =>  stroke part=hair self once
+phrase run|rake|push|thread|drag|comb #hand|finger through|over|back_through #hair|lock|curl|mane|braid  =>  stroke part=hair tpart=hair self once
 phrase tuck|brush|push|sweep|flick|smooth|toss|blow|pull #hair|strand|lock|curl|braid|fringe|bang ?behind|from|out_of|back|aside|away|off  =>  stroke part=hair self once
 phrase twirl|twist|wind|coil|play|toy|fiddle|fidget ?with #hair|lock|strand|curl|braid|ponytail  =>  stroke part=hair self loop
 phrase scratch|rub #head|scalp  =>  scratch_head own once
@@ -786,6 +786,7 @@ phrase {BEV} ?into|to|back_into ?something|someone ?more|less|slightly {M_PAIN} 
 # ---- the face
 phrase narrow|slit #eye ?at @T  =>  express narrow gaze hold
 phrase #eye narrow|slit|harden|sharpen|focus|go_cold|turn_cold|grow_cold|go_flat|flatten|darken|glitter|flash|blaze|burn|smoulder|smolder|spark  =>  express narrow hold
+phrase #eye turn|go|grow ?hot|dark|darker|hard|lazy|heavy|heated|hungry|sharp|cold|soft|warm|molten|predatory  =>  express narrow i=0.5 once
 phrase widen|round #eye  =>  express wide once
 phrase open #eye wide  =>  express wide once
 phrase #eye widen|round|grow|go|snap|fly|bulge|pop ?wide|open|round  =>  express wide once
@@ -1106,6 +1107,8 @@ phrase #foot|boot|heel|toe|sole nudge|push|shove|scoot|slide|knock|kick|prod|edg
 # "his foot slides closer, pressing into her shin", "the heel of his boot rests against her"
 phrase #foot|boot|heel|toe|sole slide|press|push|rest|nudge|settle|move|find|grind ?forward|out|up|lightly|slowly|firmly ?against|on|onto|into|between|to @T  =>  place part=foot need_target foot hold
 phrase #foot|boot|heel|toe|sole slide|move|inch|edge forward|out|closer  =>  nothing
+# "props her jaw in her palm", "rests his chin in both hands": a thinking pose, the hands their own
+phrase rest|lay|lean|prop|press|tuck|put|nestle|drop|cradle|perch|cup #chin|jaw|cheek on|upon|in|into|against #hand|fist|palm|knuckle  =>  think own hold
 phrase rest|lay|lean|press|tuck|put|nestle|bury|drop #head|cheek|forehead|face|chin on|against|upon|onto|into|to @T  =>  place part=head need_target hold
 phrase rest|prop|plant|lean|put|place|set #elbow|forearm on|upon|against|atop @O  =>  lean part=elbow need_target hold
 # arms hanging at their sides: the rest pose, nothing to do
@@ -1345,6 +1348,9 @@ phrase lie|lay|recline|flop|sprawl|stretch ?down|back|out|flat  =>  lie hold
 phrase roll|shift|turn|flop|ease|twist ?over onto|on #side|back|stomach|belly|front  =>  lie hold
 phrase play|feign|pretend ?to ?be #dead|death|sleep  =>  lie hold
 phrase curl up  =>  cower hold
+# "the steady rise and fall of her breath": a thing, not anyone falling (only these two: "strokes
+# the curve of her jaw" is a stroke)
+phrase rise|fall of  =>  nothing
 phrase collapse|crumple|fall|slump|sink|sag ?down ?to|onto ?the ?#floor|ground|knee  =>  sit i=0.5 hold
 # "his knees landing on the flagstones": down on them
 phrase #knee hit|strike|meet|touch|find|smack|thump|land|thud|knock ?on|against|onto #stone|floor|ground|flagstone|flagstones|dirt|rug|boards|floorboards|tile|tiles  =>  kneel hold

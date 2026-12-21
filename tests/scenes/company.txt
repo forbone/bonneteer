@@ -1,0 +1,72 @@
+# Two at a table and the player: a tail that lashes and wraps round a wrist, wings that shiver
+# and fold in, a giggle that leaves her, eyes that go dark are no one curling up, turning round
+# or walking off; sprawling on a stool is sitting on it, the second to sit takes the other stool,
+# and a hand on the table across the room isn't worth getting up for; a jaw propped in one's own
+# palm is one's own; "so you can see ..." is what you'd see, not you doing anything; "forcing
+# you to meet her eyes" is you looking.
+# In the room: a table with a bottle and a mug on it, two stools, a crate and a barrel
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Wren (female, she/her), catfolk smuggler
+#   Brann (male, he/him), winged duelist
+
+NARRATOR:
+*Wren slips off her stool and circles you, her tail lashing once, then wrapping round your wrist.*
+? Wren standing
+? Wren upright
+? - Wren cower
+
+NARRATOR:
+*Brann eyes you. His wings shiver, then fold in.*
+? Brann standing
+? Brann upright
+? - Brann cower
+
+NARRATOR:
+*Brann heads back to his stool and sprawls there, one hand on the table.*
+? Brann sitting (stool)
+? - Brann lie
+
+NARRATOR:
+*Wren settles onto a stool and taps the crate.*
+? Wren sitting (stool)
+? Brann sitting (stool)
+? Wren not near Brann 0.4
+
+NARRATOR:
+*Brann's eyes go dark. He puts the bottle down and props his jaw in his palm.*
+? Brann sitting (stool)
+? - Brann turn
+? - Brann t=You
+? + Brann think
+
+NARRATOR:
+*Brann gets up and comes closer, so you can see the old scar across his ribs, the steady rise and fall of his breath. He presses a palm to his own chest.*
+? You standing
+? - You sit
+? - You arms
+? Brann near You 1.0
+
+NARRATOR:
+*A giggle leaves Wren. She gets up and wanders over to you.*
+? - Wren retreat
+? + Wren laugh
+? Wren near You 1.0
+
+YOU:
+I kneel before Wren.
+? You kneeling
+? You near Wren 0.9
+
+NARRATOR:
+*Wren combs her fingers through your hair, and a low hum escapes her.*
+? + Wren t=You.hair
+? - Wren retreat
+? Wren near You 1.0
+
+NARRATOR:
+*Brann touches your cheek, then takes your chin, forcing you to meet her eyes.*
+? + You look t=Wren
+? - Brann look t=Wren
+? + Brann t=You.chin
+? You kneeling

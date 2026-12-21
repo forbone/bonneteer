@@ -1018,6 +1018,22 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         x->live = false;
         return;
     }
+    /* sitting on something, or sitting down on it in the same breath, a hand on a thing out of
+     * reach of the seat ("heads back to her chair and lounges, an elbow on the table", the table
+     * across the room; "sits on the bench and taps the barrel"): the seat is what the
+     * text is about, the hand isn't worth getting up for. (Taking something is: "picks up the mug".) */
+    if (!foot && x->tactor < 0 && x->prop >= 0 && !samePlace && c->action != EA_HOLD && c->action != EA_STRIKE &&
+        c->action != EA_PUSH && c->action != EA_PULL && c->action != EA_OPEN && c->action != EA_CLOSE) {
+        int seat = upOn && (upOn->post.kind == SP_SIT) ? upOn->post.prop
+                   : (!a->hasGoal && posed(a) && a->post.kind == SP_SIT) ? a->post.prop : -1;
+        if (seat >= 0 && seat != x->prop) {
+            float far = flat_dist(prop_center(&s->props[seat]), tp) - 0.35f * a->ch->measure.s;
+            if (far > reach + 0.2f * a->ch->measure.s) {
+                x->live = false;
+                return;
+            }
+        }
+    }
     /* sitting, a hand out to someone in front ("strokes her" from the bench, she standing at his
      * knees): they lean forward to it (reach_fix) rather than getting up for a few inches */
     if (!foot && (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR) && !a->hasGoal && posed(a))
@@ -1408,6 +1424,19 @@ static bool straddle_geom(const EmoteStage *s, int ai, int bi, StagePostureState
  * than in the middle: the legs go over the side. */
 static bool edge_prop(const EmoteStageProp *p) { return fmaxf(p->half.x, p->half.z) > 0.34f; }
 
+/* is someone else on that seat, or on their way to sit on it? */
+static bool seat_claimed(const EmoteStage *s, int pi, const StageAct *x)
+{
+    if (prop_taken(s, pi, x->actor)) return true;
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        const StageAct *o = &s->acts[i];
+        if (o != x && o->live && !o->ending && o->actor != x->actor && (o->chans & CH_POSTURE) && o->post.prop == pi &&
+            o->post.kind != SP_STAND)
+            return true;
+    }
+    return false;
+}
+
 /* The prop someone is sitting, lying or kneeling on, or on their way to (-1). */
 static int on_prop(const EmoteStage *s, int bi)
 {
@@ -1629,6 +1658,19 @@ static void setup_sit(EmoteStage *s, StageAct *x)
             start_cmd(s, &k);
         }
         return;
+    }
+    /* "takes a stool" with someone already on the nearer stool, or on their way to it:
+     * the free one, if there's one */
+    if (pi >= 0 && !edge_prop(&s->props[pi]) && seat_claimed(s, pi, x)) {
+        int other = -1;
+        float bd = 1e9f;
+        for (int i = 0; i < s->propCount; i++) {
+            const EmoteStageProp *p = &s->props[i];
+            if (i == pi || p->castProp != s->props[pi].castProp || p->holder >= 0 || seat_claimed(s, i, x)) continue;
+            float d = flat_dist(p->pos, a->ch->position);
+            if (d < bd) { bd = d; other = i; }
+        }
+        if (other >= 0) pi = x->prop = other;
     }
     /* "sits next to her on the bed": the bed */
     if (pi < 0 && c->obj.kind == ER_PROP) pi = find_prop(s, c->obj.id, x->actor, false);
