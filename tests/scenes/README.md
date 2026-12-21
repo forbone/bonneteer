@@ -33,6 +33,7 @@ Each scene is written to catch one way things go wrong in real play: the pattern
 | `reaching_for_it.txt` | What "it" is after someone has spoken: someone else's barrel, named before a line was said, isn't what "reaching for it" reaches for; a mug he picked up himself still is. "Almost bumping shoulders" is close. |
 | `things_of_theirs.txt` | A thing of someone's doing something isn't them doing it: "close enough that his voice drops near your ear" doesn't sit him down by your ear, and his tail sweeping across the floor doesn't walk him off the table he sits on. |
 | `dice_game.txt` | Three at a game of dice: clapping her hands is her own gesture, even with another woman in the room that "her hands" could belong to, and moving to sit on a crate after it sits her there; moving "to one of the benches" and sitting is on that bench, not the floor, and sitting next to him is beside him on it. |
+| `thrown_back.txt` | Backs that land on things: a back hitting the lid of a chest is lying back on it (sitting on it, leaning back: not bent over it facing the lid), a back meeting the wall leans on it, a back hitting the floor lies there. |
 | `header.txt` | A header the way the dungeon game writes it, each person's looks, personality, attitude and weak spot indented under them (with brackets in them): only the people's own lines are people. |
 | `demo_*.txt` | The web demo's examples (`web/app.js`) in the demo's own room (`viewer/demo_room.h`): they should play the way they read. Change one with the other. |
 

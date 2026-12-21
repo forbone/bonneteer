@@ -2560,7 +2560,10 @@ static void leaf(Search *s, int score)
         return;
     /* "head dropping back against the stone": a head, a hand or a chest doesn't walk or sit
      * anyone down (legs, knees, hips and the body as a whole do) */
-    if (s->subjPart != EP_NONE && body_moves(lp->action) && !part_carries(s->subjPart)) return;
+    /* (but a back landing on something is the body lying back on it: "his back hits the lid") */
+    if (s->subjPart != EP_NONE && body_moves(lp->action) && !part_carries(s->subjPart) &&
+        !(lp->action == EA_LIE && s->subjPart == EP_BACK))
+        return;
     /* "her fingers ..., slide down to grip your sleeve", "one hand drifts over her ribs, wandering
      * down to settle on ...": the hand rests, not him */
     if (x->handSubj && (body_moves(lp->action) || lp->action == EA_LEAN)) return;
@@ -5853,6 +5856,12 @@ static void posture_props(EmoteScript *out, const EmoteCast *cast)
             c->target.id = -1;
             c->target.part = EP_NONE;
             c->target.side = ES_ANY;
+        }
+        /* "his back slams against the wall": no one lies on a wall; leaning back on it */
+        if (c->action == EA_LIE && c->mode != EM_STOP && c->target.kind == ER_SURFACE && c->target.id != EMS_FLOOR) {
+            c->action = EA_LEAN;
+            c->rel = EREL_AGAINST;
+            continue;
         }
         /* "sprawls on the chair": no one lies on a chair or a stool; they sit, leaning back */
         if (c->action == EA_LIE && c->mode != EM_STOP && c->target.kind == ER_PROP && c->target.id >= 0 &&

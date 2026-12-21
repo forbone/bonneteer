@@ -940,6 +940,9 @@ phrase #pace|stride|cadence grow|quicken|slow|slacken|falter|pick_up|increase|tu
 phrase arch #back|spine|body ?against|into|off|toward|towards|up ?@T  =>  arch_back own once
 phrase arch ?up|off|into|against|toward|towards ?@T  =>  arch_back once
 phrase #back|spine|body|torso arch|curve|bow_back|lift_off  =>  arch_back once
+# "his back hits the lid of the chest", "her back slams onto the bed": thrown back onto it, lying
+# there (sitting on it, leaning back, if it's a seat no one lies on; against a wall, leaning on it)
+phrase #back|spine hit|meet|thud|slam|land|connect ?against|on|onto|upon @O  =>  lie need_target hold
 phrase #back|shoulder|spine thump|hit|bump|knock|meet|thud|slam|connect|press|find ?back ?against|into|on|onto @O  =>  lean need_target hold
 
 # rocking against someone: the hips do it

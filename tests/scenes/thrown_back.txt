@@ -1,0 +1,27 @@
+# Backs that land on things: a back that hits the lid of a chest is lying back on it (sitting on
+# it, leaning back, since nobody lies on a chest: not bent over it, hands on the lid); a back that
+# slams against the wall leans on the wall; a back that hits the floor is lying on it.
+# In the room: a treasure chest, a bench and a barrel
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Dorian (male, he/him), bandit
+#   Wren (female, she/her), bandit
+
+NARRATOR:
+*Dorian strides to the treasure chest and turns to face you, arms spread wide.* "Well?"
+
+NARRATOR:
+*Dorian grunts as his back hits the lid of the chest, the wood creaking under him. He stays there, arms braced behind him, knees apart.* "Ha! Not bad."
+? Dorian sitting (chest)
+? Dorian not facing chest
+? Dorian near chest 0.8
+? + Dorian knees_apart
+
+NARRATOR:
+*Wren laughs and backs away until her back meets the wall.*
+? Wren leaning
+? - Wren lie
+
+NARRATOR:
+*Wren trips over the barrel and her back hits the floor with a thud.*
+? Wren lying down
