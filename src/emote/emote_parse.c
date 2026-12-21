@@ -577,6 +577,7 @@ typedef struct Ctx {
     int handOwner;              /* whose hands came up last: "one catches your shoulder, the other..." */
     bool handSubj;              /* this clause's subject is a hand carried over ("...against your shoulder, slide down to grip") */
     bool footSubj;              /* ... or a foot ("his foot slides closer, pressing into her"): not her leaning */
+    bool thingPrev;             /* thingSubj, for the clause before */
     bool thingSubj;             /* ... or a thing of theirs ("his tail flicks, then wraps round her ankle"): not him curling up */
     int lastPartActor;          /* the body part last named ("grabs your shoulders and moves it"), */
     EmotePart lastPart;         /* when it came after any prop: "it" is that, not the prop */
@@ -3899,6 +3900,18 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         x->footSubj = hp == EP_FOOT;
         x->thingSubj = x->ch[cls[ci - 1].sk[0]].nk == NK_OTHER;
     }
+    /* "his tail slides along her arm, the tip brushing her wrist, then pulls away": "the tip"
+     * (no one's named) is the tail's, so what comes after is still the tail's */
+    for (int j = ci - 1; !cl->how && !x->thingSubj && j > 0 && (cls[j].how == 'p' || !cls[j].how); j--) {
+        const Chunk *c = &x->ch[cls[j].nsk > 0 ? cls[j].sk[0] : cls[j].c0];
+        if (c->kind != 'n' || c->nk != NK_PART || c->owner >= 0 || c->ownerPerson >= 0 || c->ownerPg > 0 || strcmp(x->tok[c->t0].w, "the")) break;
+        x->thingSubj = cls[j - 1].how == 'p' && cls[j - 1].nsk > 0 && x->ch[cls[j - 1].sk[0]].nk == NK_OTHER;
+    }
+    /* (", then pulls away, leaving her wrist bare": still the tail) */
+    if (!cl->how && ci > 0 && x->thingPrev && !cls[ci - 1].how && x->ch[cl->c0].kind == 'w' &&
+        ends_with(x->tok[x->ch[cl->c0].t0].w, "ing"))
+        x->thingSubj = true;
+    x->thingPrev = x->thingSubj;
     /* "her gloved fingers rise to his belt": a hand rising isn't its owner getting up */
     if (cl->how == 'p' && cl->nsk > 0) {
         EmotePart hp = x->ch[cl->sk[0]].part;

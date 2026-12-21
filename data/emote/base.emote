@@ -994,6 +994,8 @@ phrase bow ?low|deeply|slightly|curtly|stiffly|mockingly|politely ?to|before|at|
 phrase touch|press|raise|tap #finger|fist|knuckle|hand to #brow|forehead|temple|chest|heart ?in ?a ?#salute  =>  salute own once
 phrase salute ?@T  =>  salute gaze once
 phrase clap|slap|thump|whack|smack @A on|upon|across @Q  =>  pat i=1.4 need_target gaze once
+# "claps her shoulder", "slaps his back": a hand on it, not clapping
+phrase clap|slap|thump|whack|smack @P  =>  pat i=1.4 others need_target gaze once
 phrase clap ?#hand ?together  =>  clap once
 phrase applaud|slow-clap|slow_clap  =>  clap once
 phrase pump #fist|arm  =>  cheer once
@@ -1254,7 +1256,7 @@ phrase knock|rap|tap ?#knuckle on|at|against|upon @O  =>  knock need_target once
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip @A {HELD}  =>  give need_target gaze once
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip {HELD} to|toward|towards|across_to|over_to @A  =>  give need_target gaze once
 phrase hand {HELD} over  =>  give once
-phrase pick|scoop|snatch|lift|grab|take|fetch|hoist|heft ?up {HELD} ?up ?from|off ?@O  =>  hold need_target hold
+phrase pick|scoop|snatch|lift|grab|take|fetch|hoist|heft|pluck|wrest|prise ?up {HELD} ?up ?from|off ?@O  =>  hold need_target hold
 phrase squeeze|press @T  =>  hold i=0.8 need_target gaze once
 phrase turn|roll|twist|spin|rotate @H over|around|about|in  =>  hold need_target gaze hold
 phrase examine|inspect|study|weigh|toss|juggle|flip|heft|admire|eye @H  =>  hold need_target gaze hold
@@ -1450,6 +1452,9 @@ phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|
 phrase retreat|withdraw|backpedal|back_off  =>  retreat once
 phrase step|pull|slip|ease|twist|wriggle|squirm|tug|break|wrench free|clear|loose|away ?of|from ?@T  =>  retreat once
 phrase step|move|shift|slide|edge aside|sideways|out_of_the_way|to_the_side|left|right  =>  move dir=aside once
+# "steps back a pace", "moves a step back": backing off, not aside
+phrase step|move|shift|edge|ease|shuffle|draw back|backward|backwards ?a|one|two|half_a #step|pace|stride|half-step|foot  =>  retreat once
+phrase step|move|shift|edge|ease|shuffle|draw ?a|one|two|half_a #step|pace|stride|half-step|foot back|backward|backwards  =>  retreat once
 phrase step|move|shift|slide|edge|circle|sidle|drift ?a #step|pace|stride|half-step|foot|bit ?aside|sideways|to_the_side|left|right|away  =>  move dir=aside once
 # "giving him room", "gives her some space": a step back
 phrase give|allow|leave|grant @A ?some ?more #room|space|distance  =>  retreat i=0.5 once weak

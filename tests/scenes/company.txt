@@ -3,7 +3,8 @@
 # or walking off; sprawling on a stool is sitting on it, the second to sit takes the other stool,
 # and a hand on the table across the room isn't worth getting up for; a jaw propped in one's own
 # palm is one's own; "so you can see ..." is what you'd see, not you doing anything; "forcing
-# you to meet her eyes" is you looking.
+# you to meet her eyes" is you looking; the tip of a tail pulling away is the tail; clapping a
+# shoulder is a hand on it, a step back a pace is backing off.
 # In the room: a table with a bottle and a mug on it, two stools, a crate and a barrel
 # The adventurer (the player, "You"), male (he/him)
 # People:
@@ -70,3 +71,19 @@ NARRATOR:
 ? - Brann look t=Wren
 ? + Brann t=You.chin
 ? You kneeling
+
+NARRATOR:
+*Brann's tail slides along your arm, the tip brushing your wrist, then pulls away, leaving your sleeve rumpled.*
+? - Brann retreat
+? Brann near You 1.0
+
+NARRATOR:
+*Wren claps your shoulder once and plucks at your sleeve.*
+? + Wren pat t=You.shoulder
+? - Wren clap
+
+NARRATOR:
+*Brann lets go of your chin, steps back a pace and crosses his arms.*
+? + Brann retreat
+? - Brann move t=dir:aside
+? + Brann arms
