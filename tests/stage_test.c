@@ -15,7 +15,8 @@
  *   INSIDE   standing, kneeling or sitting on the floor inside a piece of furniture
  *   ON TOP   two people's hips in the same spot (and not one on the other's lap, or the two in a position)
  *   AWAY     a two-person position going on between two people far apart
- *   THROUGH  a hip, chest, head, knee or foot sunk into a piece of furniture (a bed, a crate...)
+ *   THROUGH  a hip, chest, head, knee or foot sunk into a piece of furniture (a bed, a crate...;
+ *            under a table, its legs at the corners, is fine)
  *   MERGED   two bodies in each other (a hip or chest within a hand's width of the other's), not in a position
  *   WALL     some of the body more than 10 cm into a wall
  *   INTO     at any moment while the message played, two bodies (or an arm and its own body) more
@@ -325,7 +326,10 @@ static bool sunk(const EmoteStageProp *p, Vector3 w)
     float dx = w.x - p->pos.x, dz = w.z - p->pos.z;
     float lx = dx * c - dz * s, lz = dx * s + dz * c;
     float y = w.y - p->pos.y;
-    return fabsf(lx) < p->half.x - 0.06f && fabsf(lz) < p->half.z - 0.06f && y > 0.03f && y < p->top - 0.08f;
+    /* a table is open underneath (four legs at the corners): feet and knees under it, sitting at
+     * it, are fine; only its top and the rail under it are solid */
+    float low = p->castProp == PROP_TABLE ? p->top - 0.16f : 0.03f;
+    return fabsf(lx) < p->half.x - 0.06f && fabsf(lz) < p->half.z - 0.06f && y > low && y < p->top - 0.08f;
 }
 
 static const int BODY[] = { BONE_PELVIS, BONE_CHEST, BONE_HEAD, BONE_SHIN_L, BONE_SHIN_R, BONE_FOOT_L, BONE_FOOT_R };
@@ -852,7 +856,7 @@ static int run_log(const char *path, bool check, bool score)
         EmoteStageProp p;
         memset(&p, 0, sizeof p);
         p.castProp = (int)room[i].kind;
-        p.pos = (Vector3){ room[i].x, 0, room[i].z };
+        p.pos = (Vector3){ room[i].x, room[i].y, room[i].z };
         p.yaw = room[i].yawDeg * DEG2RAD;
         p.half = in->half;
         p.top = in->top;
@@ -874,6 +878,13 @@ static int run_log(const char *path, bool check, bool score)
         p.seat = in->seat;
         p.flags = in->flags;
         emote_stage_add_prop(st, &p);
+    }
+    if (!check && !demo) {   /* the room as set out: what's where, the small things on what */
+        printf("  the room:");
+        for (int i = 0; i < st->propCount; i++)
+            printf("%s %s (%.2f, %.2f%s)", i ? "," : "", prop_name(st, i), st->props[i].pos.x, st->props[i].pos.z,
+                   st->props[i].pos.y > 0.05f ? ", on top" : "");
+        printf("\n");
     }
 
     static EmoteContext cx;

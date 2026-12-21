@@ -849,7 +849,7 @@ static void setup_people(const char *spec, const char *looks)
         memset(&p, 0, sizeof p);
         p.castProp = (int)logProps[i].kind;
         p.user = (int)logProps[i].kind;
-        p.pos = (Vector3){ logProps[i].x + WALL_LEFT, 0, logProps[i].z + WALL_BACK };
+        p.pos = (Vector3){ logProps[i].x + WALL_LEFT, logProps[i].y, logProps[i].z + WALL_BACK };
         p.yaw = logProps[i].yawDeg * DEG2RAD;
         p.half = in->half;
         p.top = in->top;

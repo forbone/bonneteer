@@ -1032,6 +1032,13 @@ static void setup_contact(EmoteStage *s, StageAct *x)
                 x->live = false;
                 return;
             }
+            /* (in reach of the seat they're sitting down on, a stool at the table: the hand goes
+             * out once they're sat, not on a walk of its own) */
+            if (upOn && upOn->post.prop == seat) {
+                samePlace = true;
+                x->dep = act_idx(s, upOn);
+                x->wait |= WAIT_WALK;
+            }
         }
     }
     /* sitting, a hand out to someone in front ("strokes her" from the bench, she standing at his
@@ -1272,6 +1279,39 @@ static void setup_head_contact(EmoteStage *s, StageAct *x)
 }
 
 /* picking a prop up (HOLD on something small): also the first step of DRINK / GIVE / SHAKE */
+/* The seat this act's actor is on, or sitting down on in the same breath (and not getting up from
+ * in it): -1 for none. */
+static int seat_now_act(const EmoteStage *s, const StageAct *x, int *sitAct)
+{
+    const StageActor *a = &s->actors[x->actor];
+    int seat = (!a->hasGoal && posed(a) && a->post.kind == SP_SIT) ? a->post.prop : -1;
+    if (sitAct) *sitAct = -1;
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        const StageAct *o = &s->acts[i];
+        if (o == x || !o->live || o->ending || o->actor != x->actor || o->play != x->play || o->phase != 0 || !(o->chans & CH_POSTURE))
+            continue;
+        if (o->cmd.action == EA_STAND || o->cmd.action == EA_MOVE || o->cmd.action == EA_APPROACH) return -1;
+        if (o->post.kind == SP_SIT && o->post.prop >= 0) {
+            seat = o->post.prop;
+            if (sitAct) *sitAct = i;
+        }
+    }
+    return seat;
+}
+
+static int seat_now(const EmoteStage *s, const StageAct *x) { return seat_now_act(s, x, NULL); }
+
+/* ...and what they'd reach for is beyond the reach of that seat (leaning out from it, across a
+ * table) */
+static bool seated_far(const EmoteStage *s, const StageAct *x, Vector3 at)
+{
+    int seat = seat_now(s, x);
+    if (seat < 0) return false;
+    const StageActor *a = &s->actors[x->actor];
+    float far = flat_dist(prop_center(&s->props[seat]), at) - 0.35f * a->ch->measure.s;
+    return far > rig_arm_reach(a->ch) * 0.95f + 0.3f * a->ch->measure.s;
+}
+
 static StageAct *start_pickup(EmoteStage *s, int ai, int pi, const EmoteCmd *like)
 {
     StageAct *x = act_new(s);
@@ -1302,7 +1342,16 @@ static StageAct *start_pickup(EmoteStage *s, int ai, int pi, const EmoteCmd *lik
             if (o->held[h] == pi) o->held[h] = -1;
         ((EmoteStageProp *)p)->holder = -1;
     }
-    if (Vector3Distance(sh, c) > reach) {
+    /* sitting (or sitting down) with it in reach of the seat, the mug on the table they sit at:
+     * they lean out for it rather than getting up */
+    int sitAct = -1;
+    bool fromSeat = !carry && p->holder < 0 && seat_now_act(s, x, &sitAct) >= 0 && !seated_far(s, x, c);
+    if (fromSeat && sitAct >= 0) {
+        /* (sitting down in the same breath: the hand goes out once they're sat) */
+        x->dep = sitAct;
+        x->wait |= WAIT_WALK;
+    }
+    if (Vector3Distance(sh, c) > reach && !fromSeat) {
         float standoff = (c.y < 0.5f ? 0.36f : 0.40f) * a->ch->measure.s + (carry ? p->half.z : 0.0f);
         Vector3 dir = vnorm(flatv(vsub(a->ch->position, c)));
         float dd = prop_dist(p, a->ch->position) + 0.0f;
@@ -1330,6 +1379,21 @@ static int pending_pickup(const EmoteStage *s, int ai, int kind, bool drink)
         if (kind >= 0 && p->castProp != kind) continue;
         if (drink && !drinkable(p)) continue;
         return i;
+    }
+    return -1;
+}
+
+/* the surface a small thing stands on (a mug on the table), or -1: the floor */
+static int prop_under(const EmoteStage *s, int pi)
+{
+    const EmoteStageProp *p = &s->props[pi];
+    for (int q = 0; q < s->propCount; q++) {
+        const EmoteStageProp *b = &s->props[q];
+        if (q == pi || !(b->flags & (EMOTE_PROP_SURFACE | EMOTE_PROP_SEAT)) || b->holder >= 0) continue;
+        float c = cosf(b->yaw), sn = sinf(b->yaw);
+        float dx = p->pos.x - b->pos.x, dz = p->pos.z - b->pos.z;
+        float lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        if (fabsf(lx) <= b->half.x && fabsf(lz) <= b->half.z && fabsf(p->pos.y - (b->pos.y + b->top)) < 0.08f) return q;
     }
     return -1;
 }
@@ -2494,6 +2558,8 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     }
     case EA_DRINK: {
         int pi = x->prop >= 0 && drinkable(&s->props[x->prop]) ? x->prop : -1;
+        /* (the cup named, out of reach of the seat they're on: from what's in hand, or none) */
+        if (pi >= 0 && s->props[pi].holder < 0 && seated_far(s, x, prop_center(&s->props[pi]))) pi = -1;
         if (pi < 0)
             for (int h = 0; h < 2 && pi < 0; h++)
                 if (a->held[h] >= 0 && drinkable(&s->props[a->held[h]])) pi = a->held[h];
@@ -2510,10 +2576,14 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
             break;
         }
         if (pi < 0) {
+            /* the nearest cup; from a seat only one in reach ("takes a sip" sitting on the bench
+             * doesn't send her across the room for the mug on the table: she drinks from hers) */
+            bool seated = seat_now(s, x) >= 0;
             for (int i = 0, best = -1; i < s->propCount; i++) {
                 const EmoteStageProp *p = &s->props[i];
                 if (!drinkable(p) || p->holder >= 0) continue;
-                if (flat_dist(p->pos, a->ch->position) < 4.5f && (best < 0 || flat_dist(p->pos, a->ch->position) < flat_dist(s->props[best].pos, a->ch->position))) best = pi = i;
+                if (seated ? seated_far(s, x, prop_center(p)) : flat_dist(p->pos, a->ch->position) >= 4.5f) continue;
+                if (best < 0 || flat_dist(p->pos, a->ch->position) < flat_dist(s->props[best].pos, a->ch->position)) best = pi = i;
             }
         }
         x->prop = pi;
@@ -2733,6 +2803,13 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
                 x->dur = act == EA_SHAKE ? (loop ? loopDur : 1.8f / sp) : 0.5f;
                 x->fadeIn = 0.25f;
                 x->block = fminf(x->dur, 1.2f);
+            } else if (p->holder < 0 && seated_far(s, x, prop_center(p))) {
+                /* sitting, or sitting down in the same breath, and it's out of reach of the seat
+                 * ("sits up and reaches for the mug", "picks up her mug and swirls it", the mug on
+                 * the table across the room): not worth getting up for, and the text didn't say
+                 * they did */
+                x->live = false;
+                return;
             } else if (act == EA_HOLD) {
                 /* a pick-up is an act of its own; asked for ("picks up the box"), not implied by
                  * something else, so what comes next waits for it: "and carries it to the table"
@@ -2940,6 +3017,22 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         for (int h = 0; h < 2; h++)
             if (a->held[h] >= 0 && (kind < 0 || s->props[a->held[h]].castProp == kind)) pi = a->held[h];
         if (pi < 0 && x->prop >= 0 && s->props[x->prop].holder == ai) { pi = x->prop; x->prop = -1; }
+        int pend = pi < 0 ? pending_pickup(s, ai, kind, false) : -1;
+        if (pend >= 0) {
+            /* "turns the mug in his fingers and sets it down": once it's in hand, back where it
+             * stood (on the table it was taken from) */
+            int it = s->acts[pend].prop;
+            int under = prop_under(s, it);
+            wait_for_pickup(s, x, pend);
+            x->obj = it;
+            x->prop = under;
+            x->chans = arm_chan(x->side == 2 ? 1 : x->side);
+            x->fadeIn = 0.45f / sp;
+            x->fadeOut = 0.45f;
+            x->dur = 1.4f / sp;
+            x->block = 1.1f;
+            break;
+        }
         if (pi < 0) {
             /* letting go of someone */
             if (x->tactor >= 0) {
