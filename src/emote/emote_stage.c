@@ -711,6 +711,14 @@ static void go_to(EmoteStage *s, StageAct *x, Vector3 spot, float yaw, bool face
     x->wait |= WAIT_ARRIVE;
     x->phase = 0;
     x->chans |= CH_LOCO;
+    /* a boot propped on the table (or the crate) comes down for the walk: "props one boot on the
+     * table ... then saunters over to you" doesn't drag the table's edge along */
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        StageAct *o = &s->acts[i];
+        if (o != x && o->live && !o->ending && o->actor == x->actor && o->cmd.eff == EP_FOOT && o->prop >= 0 &&
+            (o->chans & CH_LEGS) && !(o->chans & CH_POSTURE))
+            act_end(s, o, 0.3f);
+    }
 }
 
 static void set_posture(StageActor *a, StagePostureState ps, float dur)

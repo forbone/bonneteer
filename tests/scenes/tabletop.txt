@@ -4,7 +4,8 @@
 # room doesn't get up for it; turning a mug in one's fingers holds it, and stepping close after
 # goes to someone, not to the mug; "and drinks" is drinking, "from the neck" is the bottle's;
 # "takes the other stool" sits on it;
-# reaching across the table for the bottle takes the bottle.
+# reaching across the table for the bottle takes the bottle; a boot propped on the table comes
+# down when she walks off.
 # In the room: two stools, a crate, a skull on the floor and a table with a mug and a bottle on it
 # The adventurer (the player, "You"), male (he/him)
 # People:
@@ -62,3 +63,14 @@ I get up and pick the skull up off the floor.
 ? - You t=floor
 ? You holding skull
 ? You standing
+
+NARRATOR:
+*Ilse gets up and props one boot on the table, grinning at you.*
+? Ilse standing
+? Ilse foot near table 0.3
+
+NARRATOR:
+*Then she steps over to Dorian.*
+? Ilse near Dorian 1.2
+? Ilse foot not near table 0.12
+? Ilse upright
