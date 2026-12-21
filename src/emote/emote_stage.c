@@ -707,6 +707,8 @@ static int acts_of(const EmoteStage *s, int ai, StageAct **out)
 static void go_to(EmoteStage *s, StageAct *x, Vector3 spot, float yaw, bool face)
 {
     StageActor *a = &s->actors[x->actor];
+    /* (the same spot asked for again, frame after frame, is still the one they couldn't reach) */
+    bool again = a->hasGoal && a->goalAct == act_idx(s, x) && flat_dist(a->goal, spot) < 0.05f;
     a->hasGoal = true;
     a->goal = flatv(spot);
     a->goalYaw = yaw;
@@ -714,7 +716,7 @@ static void go_to(EmoteStage *s, StageAct *x, Vector3 spot, float yaw, bool face
     a->goalKeepFacing = false;
     a->goalAct = act_idx(s, x);
     a->arrived = -1;
-    a->stuckT = 0.0f;
+    if (!again) a->stuckT = a->bestDist = 0.0f;
     x->wait |= WAIT_ARRIVE;
     x->phase = 0;
     x->chans |= CH_LOCO;
@@ -3452,6 +3454,8 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
             else c = vadd(a->ch->position, vmul(fwd_of(a->ch->yaw), 0.8f));
             x->center = c;
             x->radius = clampf(flat_dist(c, a->ch->position), 0.9f, 1.6f);
+            /* (round someone close: "steps around you, his wing nearly brushing your shoulder") */
+            if (cmd->near > 0.0f && x->tactor >= 0) x->radius = clampf(cmd->near * a->ch->measure.s + 0.25f, 0.5f, 1.6f);
             x->ang = atan2f(a->ch->position.x - c.x, a->ch->position.z - c.z);
         } else {
             x->radius = 1.2f * act_I(x);
@@ -4204,7 +4208,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
             a->goalKeepFacing = false;
             a->goalAct = -1;
             a->arrived = -1;
-            a->stuckT = 0.0f;
+            a->stuckT = a->bestDist = 0.0f;
             break;
         }
     }
@@ -4261,7 +4265,11 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                 }
                 float moved = flat_dist(np, c->position);
                 c->position = np;
-                if (moved < a->speed * dt * 0.3f || (want == 0.0f && fabsf(diff) < 0.05f)) a->stuckT += dt;
+                /* (stepping back and forth, pushed off someone next to the spot, isn't getting
+                 * there either: only coming nearer than before counts) */
+                bool nearer = a->bestDist <= 0.0f || dist < a->bestDist - 0.01f;
+                if (nearer) a->bestDist = dist;
+                if (moved < a->speed * dt * 0.3f || (want == 0.0f && fabsf(diff) < 0.05f) || !nearer) a->stuckT += dt;
                 else a->stuckT = 0.0f;
                 if (a->stuckT > 2.5f) {
                     a->goal = c->position;   /* can't get there: stop here */

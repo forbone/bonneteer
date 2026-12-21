@@ -591,6 +591,7 @@ typedef struct Ctx {
     int clauseNo, partClause, ownPartClause;  /* when the parts below were named */
     int thingsClause;           /* when some things were last named: "the laces..., working them loose" */
     int sentC0;                 /* the sentence being read: its first chunk */
+    int sentCmd0;               /* ... and its first command */
     int ownPartActor;           /* someone's own pair of parts, last named ("closes her eyes"), */
     EmotePart ownPart;          /* for "them" ("...then opens them") */
     EmoteSide ownPartSide;
@@ -2012,6 +2013,21 @@ static bool that_clause(Ctx *x, int k, int c1)
     return k + 1 < c1 && x->ch[k + 1].kind == 'w';
 }
 
+/* "stops at your side, close enough that his voice drops near your ear", "near enough that her
+ * thighs nearly brush your knees": what comes after the "that" is a clause about that thing (k:
+ * the "that"), and the "close enough" stays with the move */
+static bool enough_that(Ctx *x, int k, int c1)
+{
+    const Chunk *c = &x->ch[k];
+    if (c->kind != 'w' || strcmp(x->tok[c->head].w, "that") || k < 1 || k + 2 >= c1) return false;
+    const Chunk *e = &x->ch[k - 1], *o = &x->ch[k + 1];
+    if (e->kind != 'w' || (strcmp(x->tok[e->head].w, "enough") && strcmp(x->tok[e->head].w, "just_enough"))) return false;
+    if (o->kind != 'n' || !o->noun || (o->nk != NK_PART && o->nk != NK_OTHER)) return false;
+    int j = k + 2;
+    while (j < c1 && x->ch[j].kind == 'w' && skip_lead(x, &x->ch[j])) j++;
+    return j < c1 && x->ch[j].kind == 'w' && is_verbish(&x->tok[x->ch[j].head]);
+}
+
 /* "aimed half at you, half at the woman standing near the bookshelf": the one standing there is
  * the woman, so what she's doing is a clause of its own, about her (k: the "standing") */
 static bool described_actor(Ctx *x, int k, int start, int c1)
@@ -2496,13 +2512,6 @@ static void clause_part_subject(Ctx *x, const Clause *cl, EmotePart *part, bool 
     *thing = -1;
     int k = cl->c0;
     while (k < cl->c1 && (x->ch[k].kind == 'p' || skip_lead(x, &x->ch[k]))) k++;
-    /* "close enough that his voice drops near your ear": what comes after the "that" */
-    {
-        static const char *const NEAR[] = { "close", "near", "enough", "so", "just", "barely", NULL };
-        int j = k;
-        while (j < cl->c1 && x->ch[j].kind == 'w' && in_list(x->tok[x->ch[j].head].w, NEAR)) j++;
-        if (j > k && j + 1 < cl->c1 && x->ch[j].kind == 'w' && !strcmp(x->tok[x->ch[j].head].w, "that")) k = j + 1;
-    }
     if (k + 1 >= cl->c1) return;
     const Chunk *c = &x->ch[k];
     /* "her shadow falls": "her" read as a person, then the thing as a word of its own */
@@ -3304,6 +3313,23 @@ static void finish_cmd(Ctx *x, EmoteCmd *c, const Cues *cu, bool gaze, bool weap
     }
 }
 
+/* "her thighs nearly brush your knees", "almost touching him": a touch that doesn't happen
+ * (how near they are is said by the move) */
+static bool nearly_touch(Ctx *x, const Match *m, int fromTok)
+{
+    static const char *const TOUCHW[] = { "brush", "touch", "graze", "bump", "kiss", "press", "rub", "meet", NULL };
+    if (m->pat < 0) return false;
+    EmoteAction a = LEX_PATTERNS[m->pat].action;
+    bool touch = a == EA_STROKE || a == EA_TOUCH || a == EA_PAT || a == EA_PLACE || a == EA_KISS || a == EA_HOLD;
+    for (int i = fromTok; i + 1 < x->ch[m->last].t1; i++) {
+        if (strcmp(x->tok[i].w, "nearly") && strcmp(x->tok[i].w, "almost")) continue;
+        if (touch && is_verbish(&x->tok[i + 1])) return true;
+        for (int q = 0; TOUCHW[q]; q++)
+            if (lem_has(&x->tok[i + 1].lem, TOUCHW[q])) return true;
+    }
+    return false;
+}
+
 static bool contact_action(EmoteAction a)
 {
     switch (a) {
@@ -3925,7 +3951,15 @@ static bool repeat_elliptic(Ctx *x, const Clause *cl, int s0, const Cues *cu, in
 /* "William steps in closer, chest nearly flush with yours", "she moves in, close enough to touch":
  * how close says where the move before it in the sentence ends up, and the person it names is
  * who it was toward, when it didn't say */
-static void near_back(Ctx *x, const Clause *cls, int ci, int s0, float near)
+/* began after the "that" of "close enough that ...": a clause about that thing (enough_that) */
+static bool after_enough(const Ctx *x, const Clause *cl)
+{
+    if (cl->sw < 1 || strcmp(x->tok[x->ch[cl->sw].head].w, "that")) return false;
+    const Chunk *e = &x->ch[cl->sw - 1];
+    return e->kind == 'w' && (!strcmp(x->tok[e->head].w, "enough") || !strcmp(x->tok[e->head].w, "just_enough"));
+}
+
+static void near_back(Ctx *x, const Clause *cls, int n, int ci, int s0, float near)
 {
     EmoteScript *o = x->out;
     int sentStart = x->tok[x->ch[cls[0].c0].t0].start;
@@ -3936,7 +3970,9 @@ static void near_back(Ctx *x, const Clause *cls, int ci, int s0, float near)
         set_near(c, near);
         if (c->target.kind == ER_NONE) {
             const Clause *cl = &cls[ci];
-            for (int k = cl->c0; k < cl->c1 && c->target.kind == ER_NONE; k++) {
+            /* (and the clause after "close enough that": "her warmth presses against Ada's space") */
+            int end = ci + 1 < n && after_enough(x, &cls[ci + 1]) ? cls[ci + 1].c1 : cl->c1;
+            for (int k = cl->c0; k < end && c->target.kind == ER_NONE; k++) {
                 const Chunk *h = &x->ch[k];
                 if (h->noun && (h->nk == NK_ACTOR || h->nk == NK_PART) && h->actor >= 0 && h->actor != s0) {
                     c->target.kind = ER_ACTOR;
@@ -4014,7 +4050,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     }
     hand_subject(x, cl);
     x->handSubj = x->footSubj = x->thingSubj = false;
-    if (!cl->how && ci > 0 && cls[ci - 1].how == 'p' && cls[ci - 1].nsk > 0) {
+    if (!cl->how && ci > 0 && cls[ci - 1].how == 'p' && cls[ci - 1].nsk > 0 && !after_enough(x, &cls[ci - 1])) {
         EmotePart hp = x->ch[cls[ci - 1].sk[0]].part;
         x->handSubj = hp == EP_HAND || hp == EP_FINGER || hp == EP_FIST || hp == EP_ARM;
         x->footSubj = hp == EP_FOOT;
@@ -4124,6 +4160,11 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         /* "eyes trace your throat as you swallow, then lift to meet yours": past the "as" clause,
          * back to what the sentence was about */
         if (cl->seq && ci > 1 && subordinate(x, &cls[ci - 1]) && cls[ci - 2].nsubj > 0) {
+            ns = cls[ci - 2].nsubj;
+            memcpy(subj, cls[ci - 2].subj, sizeof subj);
+        } else if (ci > 1 && after_enough(x, &cls[ci - 1]) && cls[ci - 2].nsubj > 0) {
+            /* "stops close, close enough that her warmth reaches him, and tilts his chin up": past
+             * the "that" clause, back to the one who stopped */
             ns = cls[ci - 2].nsubj;
             memcpy(subj, cls[ci - 2].subj, sizeof subj);
         } else if (ci > 0 && cls[ci - 1].nsubj > 0) {
@@ -4316,7 +4357,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         merge_cues(&cu, &x->pendingCues);
         x->hasPendingCues = false;
     }
-    if (cu.near > 0 && ci > 0) near_back(x, cls, ci, s0 >= 0 ? s0 : cls[ci - 1].nsubj ? cls[ci - 1].subj[0] : -1, cu.near);
+    if (cu.near > 0 && ci > 0) near_back(x, cls, n, ci, s0 >= 0 ? s0 : cls[ci - 1].nsubj ? cls[ci - 1].subj[0] : -1, cu.near);
     if (cu.pause) {
         boundary(x);
         x->pending += cu.pauseLen;
@@ -4518,7 +4559,18 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         const Match *m = &ms[i];
         for (int k = m->first; k <= m->last; k++) usedChunk[k] = true;
         int mt0 = x->ch[m->first].t0;
-        if (negated(&cu, prevEnd, mt0)) {
+        /* (a step that ends there ends close: "steps around you, his wing nearly brushing your
+         * shoulder"; but "leans in until his lips nearly brush her ear" still brings him there) */
+        bool nearly = false;
+        if (ns > 0 && !negated(&cu, prevEnd, mt0) && nearly_touch(x, m, prevEnd))
+            for (int i = x->out->count - 1; i >= x->sentCmd0; i--) {
+                EmoteCmd *q = &x->out->cmds[i];
+                if (q->actor != subj[0] || (q->action != EA_MOVE && q->action != EA_APPROACH && q->action != EA_CIRCLE)) continue;
+                if (q->near <= 0.0f) q->near = 0.45f;
+                nearly = true;
+                break;
+            }
+        if (nearly || negated(&cu, prevEnd, mt0)) {
             negs++;
             prevEnd = x->ch[m->last].t1;
             continue;
@@ -5175,6 +5227,12 @@ static void process_sentence(Ctx *x, int c0, int c1)
             start = k;
             continue;
         }
+        if (!split && k > start && enough_that(x, k, c1)) {
+            ADD_CLAUSE(start, k);
+            sw = k;
+            start = k + 1;
+            continue;
+        }
         if (!split && described_actor(x, k, start, c1)) {
             ADD_CLAUSE(start, k);
             sw = -1;
@@ -5213,6 +5271,7 @@ static void process_sentence(Ctx *x, int c0, int c1)
     boundary(x);
     memset(&x->sentTarget, 0, sizeof x->sentTarget);
     int clause0 = x->out->clauseCount, cmd0 = x->out->count;
+    x->sentCmd0 = cmd0;
     for (int i = 0; i < n; i++) passive_swap(x, &cls[i]);
     for (int i = 0; i < n; i++) detect_subject(x, &cls[i]);
     mark_unreal(x, cls, n, c1, leadIf);

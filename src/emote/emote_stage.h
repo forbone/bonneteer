@@ -170,6 +170,7 @@ typedef struct StageActor {
     float turnTo;                /* in-place turn target (radians), when turning */
     bool turning;
     float stuckT;
+    float bestDist;              /* the nearest they've come to the goal since it was set (0: not yet)  */
     int arrived;                 /* the act whose goal was just reached (-1) */
     float speedMul;              /* "slowly", "quickly" */
     float crawlPhase;

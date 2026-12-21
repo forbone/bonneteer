@@ -1,0 +1,29 @@
+# "Close enough that ...": the move is what happens, and what comes after the "that" is how near it
+# ends (a touch that only nearly happens doesn't happen). The one who stopped is still the one doing
+# what comes after that clause ("..., and tilts his chin up").
+# In the room: a table, two stools and a crate
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Wren (female, she/her), ranger
+#   Dorian (male, he/him), winged scholar
+
+NARRATOR:
+*Wren leans on the crate. Dorian stands by the table, a few steps from you.*
+
+NARRATOR:
+*Dorian walks around you in a slow circle, his wing nearly brushing your shoulder.*
+? - Dorian touch t=You
+? Dorian near You 1.0
+
+NARRATOR:
+*Wren crosses to you and stops close, close enough that her breath warms your cheek, and tilts your chin up with one finger.*
+? + Wren hold t=You.chin
+? Wren near You 0.8
+? Wren facing You
+
+NARRATOR:
+*Wren steps back to the crate. Dorian stops just in front of you, close enough that his legs nearly brush your knees. He folds his arms.*
+? - Dorian stroke
+? - Dorian touch t=You
+? + Dorian arms crossed
+? Dorian near You 0.8
