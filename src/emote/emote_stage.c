@@ -1949,6 +1949,9 @@ static void setup_lean(EmoteStage *s, StageAct *x)
                 if (!clear) continue;
                 Vector3 near = prop_side(p, vadd(a->ch->position, vmul(n2, 0.0f)), top, NULL);
                 float d = Vector3DotProduct(n2, n) > 0.9f ? flat_dist(near, a->ch->position) : flat_dist(e, a->ch->position) + 0.3f;
+                /* (bending right over it: from a long side, across the narrow way, not from an end) */
+                if (c->rel == EREL_FRONT && act_I(x) > 1.2f && (k < 2 ? p->half.z : p->half.x) < (k < 2 ? p->half.x : p->half.z) - 0.05f)
+                    d += 0.4f;
                 if (d < bestD) {
                     bestD = d;
                     if (Vector3DotProduct(n2, n) > 0.9f) pt = prop_side(p, a->ch->position, top, &n);
@@ -1970,6 +1973,9 @@ static void setup_lean(EmoteStage *s, StageAct *x)
             Vector3 mid = vmul(vadd(x->post.handAt[0], x->post.handAt[1]), 0.5f);
             pt = vadd(pt, vmul(left, Vector3DotProduct(vsub(mid, pt), left)));
             Vector3 spot = vadd(flatv(pt), vmul(n, (0.4f - 0.12f * x->post.slouch) * sc));
+            /* (a stool at the table there is pushed aside) */
+            if (!spot_ok(s, x->actor, spot, x->prop) && make_way(s, x->actor, -1, spot, n, x->prop, false))
+                make_way(s, x->actor, -1, spot, n, x->prop, true);
             x->post.anchor = pt;
             x->post.normal = n;
             x->post.prop = x->prop;
@@ -2121,6 +2127,10 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
     Vector3 tf = fwd_of(tyaw);
     bool person = x->tactor >= 0;
     Vector3 aud = audience(s, x->actor);
+    /* "stands at his head", he bent over the table: in front of him, across it */
+    if (rel == EREL_TO && person && s->actors[x->tactor].post.kind == SP_LEAN_HANDS && s->actors[x->tactor].post.prop >= 0 &&
+        (c->target.part == EP_HEAD || c->target.part == EP_FACE || c->target.part == EP_MOUTH || c->target.part == EP_HAIR))
+        rel = EREL_FRONT;
     switch (rel) {
     case EREL_BEHIND:
         if (person) {
@@ -2135,6 +2145,31 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
         }
         return true;
     case EREL_FRONT:
+        if (person && s->actors[x->tactor].post.kind == SP_LEAN_HANDS && s->actors[x->tactor].post.prop >= 0) {
+            /* in front of someone bent over a table: at their head, across it (the nearest
+             * clear spot on the line from their head on, facing them) */
+            const StageActor *b = &s->actors[x->tactor];
+            Vector3 head = flatv(actor_joint(b, BONE_HEAD));
+            Vector3 f = vmul(b->post.normal, -1.0f);
+            if (vlen(flatv(f)) < 0.5f) f = tf;
+            f = vnorm(flatv(f));
+            *spot = vadd(head, vmul(f, 0.5f * sc));
+            int under = b->post.prop;
+            for (float r = 0.2f * sc; r <= 1.6f; r += 0.05f) {
+                Vector3 p = vadd(head, vmul(f, r));
+                if (s->world.blocked && s->world.blocked(s->world.user, p, 0.22f)) break;
+                if (prop_dist(&s->props[under], p) < 0.17f) continue;   /* (still over the table) */
+                /* the first spot clear of it: a stool there is nudged aside */
+                if (spot_ok(s, x->actor, p, -1)) { *spot = p; break; }
+                if (make_way(s, x->actor, x->tactor, p, f, under, false)) {
+                    make_way(s, x->actor, x->tactor, p, f, under, true);
+                    *spot = p;
+                    break;
+                }
+            }
+            *yaw = yaw_to(*spot, head);
+            return true;
+        }
         if (person) {
             *spot = direct_spot(s, x->actor, x->tactor, tp, tf, (c->near > 0.0f ? fminf(0.85f, c->near) : 0.85f) * sc, ignore);
             *yaw = yaw_to(*spot, tp);

@@ -475,6 +475,16 @@ position oral
     & @: hip_roll i=0.5 loop
 end
 
+# the same from someone bent over a table: they stay as they are, and the
+# other comes to stand at their head (the parser picks this one for "oral" then)
+position oral_bent
+    @: move t=@ rel=front hold
+    kiss t=@.groin hold
+    & bobbing loop
+    & @: look t=@ hold
+    & @: hip_roll i=0.5 loop
+end
+
 # close up behind them, the hands on their hips, the hips driving
 position from_behind
     move t=@ rel=behind near=0.26 hold
@@ -534,6 +544,14 @@ phrase push|press|grind|rock|arch ?back against|into|onto #{GROIN}  =>  tempo i=
 phrase take|fuck|mount|pound|have|enter @A from_behind  =>  from_behind need_target
 phrase thrust|push|sink|slide|ease|drive|slip|bury|plunge|pump into|inside @A  =>  sex need_target
 phrase fuck|penetrate|mount @A  =>  sex need_target
+# "savouring the feel of him": what it feels like, no hand on him
+phrase enjoy|love|like|relish|savor|savour feeling|the_feel_of @T  =>  nothing
+# pushing into someone from behind; pressed up against someone's backside (only how they are
+# says which: someone bent over a table is from behind)
+phrase thrust|push|sink|slide|ease|drive|slip|bury|plunge|press|fuck|pound into|inside #ass|arse|rear|entrance|backside|butt|bum|hole  =>  sex others need_target
+phrase press|nudge|rub|grind|slide|tease ?against|between|along|at|to #ass|arse|rear|entrance|backside|butt|bum|hole|cleft  =>  sex others need_target n=1
+phrase press|nudge|rub|grind|slide|tease #{SELFW} ?up against|between|along|at|to #ass|arse|rear|entrance|backside|butt|bum|hole|cleft  =>  sex others need_target n=1
+phrase press|nudge|rub|grind|slide|tease|line #head|tip|{GROIN} ?of ?#{GROIN} ?up against|between|along|at|to #ass|arse|rear|entrance|backside|butt|bum|hole|cleft  =>  sex others need_target n=1
 # "then he pushes in": only when how they are says who's behind whom (n=1), not "pushes in closer"
 # a grip eased or loosened is a hand still there, nothing more ("eases her grip in his hair")
 phrase ease|loosen|relax|slacken|soften|gentle #grip|hold ?in|on|around|at ?@T  =>  nothing
@@ -971,6 +989,8 @@ phrase flinch|recoil|jerk|cringe|startle|jolt|shy|jump|start ?back|away|backward
 phrase tremble|shiver|shudder|quiver|quake|shake ?with|from|in ?fear|cold|rage|anger|fury|terror|dread|nerves|anticipation  =>  tremble loop
 
 # ---- gestures
+# holding himself out right in front of someone's face: standing right in front of them
+phrase wave|dangle|bob|swing|present|hold|offer #{GROIN} in_front_of|before|at|near|under|by|over|to @T  =>  move rel=front need_target gaze hold
 phrase wave @A over|closer|forward|in|inside|on|nearer  =>  beckon gaze once
 phrase wave @A off|away|aside  =>  wave i=0.6 gaze once
 phrase wave #hand|arm|palm ?dismissively|lazily|vaguely|airily|idly|toward|towards|at|in_the_direction_of ?@T  =>  wave gaze once
@@ -1032,6 +1052,8 @@ phrase wipe|brush|dust|slap|rub|clean|knock #dust|dirt|grime|soot|crumb|blood|mu
 phrase wipe|brush|dust|slap|clean|rub #hand|palm ?off|clean|together|on  =>  clap i=0.4 once
 phrase dust|brush #{SELFW} ?off|down  =>  clap i=0.4 once
 phrase dig|rummage|fish|root|search|feel|fumble|reach|grope|delve ?around|about in|into|through #pouch|purse|bag|pocket|satchel|pack|belt|coat|cloak|robe|sleeve|vest|jacket|apron|tunic  =>  place part=hip self once
+# "stretching her", "filling him": what's done to someone, not a stretch of one's own
+phrase stretch|fill|spread @A ?wide|open|full|out  =>  nothing
 phrase stretch ?#arm ?overhead|out|lazily|languidly|luxuriously|up|wide  =>  stretch once
 phrase yawn  =>  stretch i=0.7 once + express closed
 phrase stomp|stamp #foot|boot|heel  =>  stomp once
@@ -1153,6 +1175,9 @@ phrase stroke|caress|rub|massage|knead|smooth|trace|fondle|brush|graze|skim|circ
 phrase play|toy|fiddle with @P  =>  stroke need_target gaze loop
 # fingers first: "her fingers drum against the table"
 phrase #finger|fingertip|nail|claw drum|tap|rap|strum|thrum|click ?on|against|upon|along|over ?@O  =>  pat part=finger i=0.4 loop
+# "I sigh as I feel him", "feeling her close": what it feels like, all of someone (a hand that
+# feels is on a part of them: "feels his arm")
+phrase feel @A  =>  nothing
 phrase touch|graze|feel|dab|press|test|brush|tap|reach_out_and_touch|reach_and_touch @T ?with ?@E  =>  touch need_target gaze once
 phrase tap|touch @T on|upon @Q  =>  touch need_target gaze once
 phrase let go|loose ?of ?@T  =>  release once

@@ -1,0 +1,39 @@
+# Bent over the table, someone close behind and someone at the head: bending right over a table
+# is from one of its long sides (a stool there is nudged aside); pressing up close behind someone
+# bent over it is from behind, and they stay bent over; "stands at his head" is across the table
+# from them, at their head; "the wood of the table" is the table, not a wall; feeling her, or
+# "enjoying the feel of her", is nobody's hand; with two men, "one hand tangled in his hair" is
+# still the one the sentence is about.
+# In the room: two stools, a crate and a table with a mug on it
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Wren (female, she/her), catfolk sailor
+#   Brann (male, he/him), winged duelist
+
+YOU:
+I walk over to the table and bend over it.
+? You leaning on it (table)
+? You facing table
+? You foot not near stool 0.05
+
+NARRATOR:
+*Wren steps up close behind the adventurer, her hands settling on his hips, and presses herself against his backside.*
+? Wren near You 0.5
+? You leaning on it (table)
+? + Wren t=You.hip
+
+YOU:
+I sigh as I feel her, enjoying the feel of her.
+? - You touch
+? You leaning on it (table)
+
+NARRATOR:
+*Brann comes around the table and stands at the adventurer's head. He groans, one hand tangled in the adventurer's hair, his claws digging into the wood of the table.*
+? You leaning on it (table)
+? - Brann t=wall
+? - Wren t=You.hair
+? + Brann hold t=You.hair
+? Brann standing
+? Brann not near You 0.6
+? Brann near table 0.9
+? Brann hand near You head 0.3

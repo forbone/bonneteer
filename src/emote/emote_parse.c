@@ -1042,12 +1042,13 @@ static bool noun_info(Ctx *x, int k, Chunk *c)
     }
     /* "his clothed length", "along her length": whose length, a groin ("the length of the hall"
      * isn't) */
-    if (!strcmp(t->w, "length")) {
+    /* ...and someone's own "entrance" is no doorway ("the entrance" is) */
+    if (!strcmp(t->w, "length") || !strcmp(t->w, "entrance")) {
         static const char *const POSS[] = { "his", "her", "their", "my", "your", NULL };
         for (int j = k - 1; j >= 0 && j >= k - 3 && !x->tok[j].punct; j--) {
             if (in_list(x->tok[j].w, POSS) || x->tok[j].poss) {
                 c->nk = NK_PART;
-                c->part = EP_GROIN;
+                c->part = t->w[0] == 'l' ? EP_GROIN : EP_REAR;
                 return true;
             }
             if (is_func(x->tok[j].w) || is_det(x->tok[j].w)) break;
@@ -1410,6 +1411,10 @@ static int np_at(Ctx *x, int i, int b, Chunk *c)
                 end = e2;
             } else if (c->nk == NK_PART && n2.nk == NK_PART) {
                 n2.t0 = t0;
+                *c = n2;
+                end = e2;
+            } else if (c->nk == NK_SURFACE && n2.nk == NK_PROP) {
+                n2.t0 = t0;                               /* "the wood of the table": the table */
                 *c = n2;
                 end = e2;
             } else if (c->nk == NK_PROP && n2.nk == NK_OTHER) {
@@ -3993,7 +3998,12 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         }
         if (pg && ns == 0) subj[0] = was;
         /* (only when "his" can't be the other one's: two men, it's anyone's guess) */
-        if (pg && (sc->part == EP_HAND || sc->part == EP_FINGER || sc->part == EP_ARM || sc->part == EP_FIST)) {
+        /* (two men, the other one just named: "Brann stands over the adventurer, one hand
+         * tangled in his hair" is anyone's guess, so still Brann's) */
+        bool guess = false;
+        for (int i = 0; i < x->nrecent && i < 2 && pg && !guess; i++)
+            guess = x->recent[i] != was && pron_fits_text(x, x->recent[i], pg);
+        if (pg && !guess && (sc->part == EP_HAND || sc->part == EP_FINGER || sc->part == EP_ARM || sc->part == EP_FIST)) {
             int alt = -1;
             for (int i = 0; i < x->nsubjHist && alt < 0; i++)
                 if (x->subjHist[i] != subj[0] && !pron_fits_text(x, x->subjHist[i], pg)) alt = x->subjHist[i];
@@ -4646,6 +4656,9 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
 
     /* remember who came up */
     for (int s = ns - 1; s >= 0; s--) push_recent(x, subj[s]);
+    /* someone else doing something now ("Brann stands at his head, ... one hand in his hair"):
+     * whose hands came up last is no longer the question */
+    if (ns > 0 && subj[0] >= 0 && x->handOwner >= 0 && subj[0] != x->handOwner) x->handOwner = -1;
     for (int k = cl->c0; k < cl->c1; k++) {
         const Chunk *c = &x->ch[k];
         if (!c->noun) continue;
@@ -5691,6 +5704,21 @@ static void posture_props(EmoteScript *out, const EmoteCast *cast)
     }
 }
 
+/* "oral" from someone bent over a table: they stay so, and the other comes to
+ * their head (oral_bent) */
+static int oral_as(const EmoteContext *cx, int actor, int beh)
+{
+    static int oral = -2, bent = -2;
+    if (oral == -2 || bent == -2 || beh < 0) { oral = emote_behaviour_find("oral"); bent = emote_behaviour_find("oral_bent"); }
+    if (beh != oral || bent < 0 || actor < 0 || actor >= EMOTE_MAX_ACTORS) return beh;
+    return cx->pose[actor] == EPOSE_BENT ? bent : beh;
+}
+
+static bool oral_beh(int beh)
+{
+    return beh >= 0 && (beh == emote_behaviour_find("oral") || beh == emote_behaviour_find("oral_bent"));
+}
+
 static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
 {
     static EmoteCmd buf[EMOTE_MAX_CMDS];
@@ -5728,6 +5756,7 @@ static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
         if (person && c.mode != EM_STOP && !c.implied && c.target.part == EP_GROIN &&
             (c.action == EA_KISS || (c.action == EA_STROKE && c.eff != EP_FOOT && c.count != 1))) {
             int want = emote_behaviour_find(c.action == EA_KISS ? "oral" : "stroking");
+            want = oral_as(cx, c.actor, want);
             int k = pair_position(cx, c.actor, c.target.id);
             if (want >= 0 && k >= 0 && cx->pos[k].beh == want) {
                 c.action = EA_TEMPO;
@@ -5758,6 +5787,7 @@ static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
             if (k >= 0) tempo(cx, k, &c, cast, &o);
             continue;
         }
+        if (c.action == EA_BEHAVIOUR) c.ext = oral_as(cx, c.actor, c.ext);
         const EmoteBehaviour *b = c.action == EA_BEHAVIOUR ? emote_behaviour_get(c.ext) : NULL;
         if (b && b->position && c.mode != EM_STOP) {
             if (!person) continue;   /* a position needs two */
@@ -5785,7 +5815,11 @@ static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
                 EmoteCmd lines[32];
                 int n = emote_behaviour_lines(&c, cast, false, lines, 32, NULL);
                 for (int l = 0; l < n && l < 32; l++) {
-                    if (body_cmd(lines[l].action)) continue;
+                    /* (whoever of the two isn't in anything else comes over for it: to the head
+                     * of someone bent over the table, with someone else behind them) */
+                    if (body_cmd(lines[l].action) && (lines[l].actor < 0 || lines[l].actor >= EMOTE_MAX_ACTORS ||
+                                                      position_with(cx, lines[l].actor) >= 0 || !oral_beh(c.ext)))
+                        continue;
                     lines[l].group = c.group;
                     lines[l].clause = c.clause;
                     put_cmd(&o, &lines[l]);
@@ -5849,9 +5883,8 @@ static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
         if (!c.implied && c.mode != EM_STOP &&
             (c.action == EA_RAISE_HEAD || c.action == EA_TILT_HEAD || c.action == EA_LOWER_HEAD ||
              c.action == EA_SHAKE_HEAD || c.action == EA_TURN)) {
-            int oral = emote_behaviour_find("oral");
             bool busy = c.action == EA_TURN && position_with(cx, c.actor) >= 0;
-            for (int k = 0; k < cx->npos && !busy; k++) busy = cx->pos[k].actor == c.actor && cx->pos[k].beh == oral;
+            for (int k = 0; k < cx->npos && !busy; k++) busy = cx->pos[k].actor == c.actor && oral_beh(cx->pos[k].beh);
             if (busy) continue;
         }
         if (body_cmd(c.action) && !c.implied && c.mode != EM_STOP && c.target.kind == ER_NONE) {
