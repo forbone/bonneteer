@@ -1881,6 +1881,16 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
             /* ("presses a palm to her own chest", just after touching the player's cheek: hers) */
             bool ownWord = false;
             for (int t = c->t0; t < c->t1 && !ownWord; t++) ownWord = !strcmp(x->tok[t].w, "own");
+            /* "taps a gauntleted finger against his breastplate", "unbuckles his belt": what one
+             * wears, said with a "his" that fits the one doing it, is theirs (someone else's is
+             * "your robe", or named); not after another "his" in the clause ("crosses his arms
+             * over his breastplate" goes with the arms) */
+            static const char *const WORN[] = { "breastplate", "armor", "armour", "cuirass", "belt", "buckle", "vest", "tunic",
+                                                "doublet", "jerkin", "sash", "gauntlet", "gauntlets", "bracer", "bracers", NULL };
+            bool otherPoss = false;
+            for (int t = c->t0 - 1; t >= 0 && !x->tok[t].punct && !otherPoss; t--)
+                otherPoss = in_list(x->tok[t].w, (const char *const[]){ "his", "her", "their", NULL });
+            if (!asSubject && in_list(x->tok[c->head].w, WORN) && !x->handSubj && !otherPoss) own = true;
             if (ownWord && !asSubject && subj >= 0 && pron_fits(x, subj, c->ownerPg)) c->actor = subj;
             else c->actor = resolve_pron(x, c->ownerPg, asSubject ? PC_SUBJ : PC_POSS, subj, (c->partFlags & 2) != 0 || let || own);
             /* "Wren shifts by the bookshelf ... Her fingers tighten in your hair", in Mira's own

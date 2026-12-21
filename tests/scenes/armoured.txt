@@ -1,0 +1,22 @@
+# Two guards size up the adventurer: "taps a finger against his breastplate" is his own
+# breastplate, not the other guard's (the last one named) or the adventurer's (the last one
+# looked at); so is "his belt" he hooks a thumb in.
+# In the room: two crates
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Brann (male, he/him), guard
+#   Dorian (male, he/him), knight
+
+NARRATOR:
+*Brann grins, leaning against one of the crates.* "Go on, then."
+
+*Dorian regards you with a slow look.* "Bold words." *He taps a gauntleted finger against his breastplate.* "Do you know who stands before you?"
+? - Dorian place t=Brann
+? - Dorian place t=You
+? Dorian not near Brann 0.6
+? Dorian not near You 0.6
+
+NARRATOR:
+*Brann laughs.* "He means it." *Dorian hooks a thumb in his belt and waits.*
+? - Dorian place t=Brann
+? - Dorian place t=You
