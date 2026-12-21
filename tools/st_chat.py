@@ -2,6 +2,7 @@
 """st_chat.py - SillyTavern chats as stage tests: import one, score them all, watch one play.
 
     python tools/st_chat.py import CHAT.jsonl [--out CASE.txt] [--name OLD=NEW]... [--player "Dorian he"] [--people "Wren she"]...
+    python tools/st_chat.py import GAME_LOG.txt [--out CASE.txt] [--name OLD=NEW]... [--player he] [--flags DIR]
     python tools/st_chat.py run [CASE.txt...] [--no-record]
     python tools/st_chat.py history [CASE.txt...] [--last N]
     python tools/st_chat.py view CHAT.jsonl [--from N] [--fixes] [--mute]
@@ -29,6 +30,16 @@ Write the expectations by hand after each message (stage_test.c documents them):
 
 Importing the same chat again (once it's longer) keeps the expectations already written: each
 message is marked "-- #N", and the "?" lines after it are carried over.
+
+import also takes a log of the low-poly dungeon game (bonneteer's sibling repo), which records each
+encounter as a text log: NARRATOR: and YOU: messages under a header of the room and the people. The
+case keeps the header (the room's furniture, the adventurer, the people and their roles), blanks the
+speech, numbers the messages ("-- #N") and writes the game's events as comments. The game saves each
+message flagged in it, with the player's comment, in build/logs/flags/: the flags of the same
+encounter (same day, floor and room) are found there and written under the message they flagged,
+with the commands the game played for it, and their header fills in a log that has lost its own.
+If none has, the room and the people are guessed from the narration (check them). Cases go to
+tests/chats/local/dungeon-<log>.txt. A flag report can be imported by itself too.
 
 --name OLD=NEW renames someone everywhere in the case (the cast, the messages, the fixes): to give a
 case invented names before it's shared (see tests/chats/README.md).
@@ -345,6 +356,253 @@ def import_chat(chat_path, out_path, player, people, names):
         print('  (tests/chats/ is shared: read it through before it goes in, see tests/chats/README.md)')
 
 
+# ------------------------------------------------------------------ the dungeon game's logs
+
+# bonneteer's sibling, the low-poly dungeon game, records each encounter as a log stage_test reads
+# as it is ("# People:", NARRATOR: / YOU:), and saves the messages flagged in the game, with the
+# player's comment, beside it
+DUNGEON_FLAGS = os.path.join(os.path.dirname(ROOT), 'low-poly-dungeon-crawler', 'build', 'logs', 'flags')
+LOG_NAME = re.compile(r'(\d{4}-\d\d-\d\d)_(\d\d-\d\d-\d\d)_(floor\d+_room\d+)')
+# furniture a narrator mentions, for a log whose header is gone: (the room line's word, the words
+# that mean it; a body's "chest" doesn't count, a "treasure chest" does)
+FURNITURE = [('bench', r'bench(?:es)?'), ('stool', r'stools?'), ('table', r'tables?'), ('crate', r'crates?'),
+             ('barrel', r'barrels?'), ('treasure chest', r'treasure chests?|chests? of treasure|trunks?|coffers?'),
+             ('bed', r'beds?|cots?|bedrolls?'), ('shelf', r'shel(?:f|ves)|bookshel(?:f|ves)'),
+             ('pillar', r'pillars?|columns?'), ('coffin', r'coffins?|sarcophag(?:us|i)'), ('statue', r'statues?'),
+             ('brazier', r'braziers?'), ('sack', r'sacks?'), ('cauldron', r'cauldrons?'), ('counter', r'counters?')]
+NUMBER = {'two': 2, 'three': 3, 'four': 4, 'pair of': 2}
+NOT_NAMES = {'I', 'You', 'Your', 'Yours', 'She', 'He', 'Her', 'His', 'Him', 'They', 'Them', 'Their', 'It', 'Its',
+             'The', 'A', 'An', 'And', 'But', 'Or', 'Then', 'When', 'While', 'As', 'With', 'For', 'At', 'In', 'On',
+             'Of', 'To', 'From', 'Into', 'This', 'That', 'There', 'Here', 'What', 'Who', 'Now', 'Still', 'Just',
+             'NARRATOR', 'YOU', 'Victory', 'Narrator', 'No', 'Not', 'Yes', 'Oh', 'Ah', 'Good', 'One', 'Two',
+             'Both', 'Each', 'Every', 'Something', 'Someone', 'Behind', 'Before', 'After', 'Across', 'Over',
+             'Under', 'Up', 'Down', 'Without', 'Instead', 'Somewhere', 'For', 'If', 'So', 'Too', 'Again', 'Even'}
+
+
+def is_dungeon_log(path):
+    if path.lower().endswith('.jsonl'):
+        return False
+    try:
+        head = open(path, encoding='utf-8', errors='replace').read(4096)
+    except OSError:
+        return False
+    return 'NARRATOR:' in head or '# Encounter conversation' in head or '# FLAGGED' in head or \
+        'NARRATOR is the LLM' in head
+
+
+def parse_log(text):
+    """[(speaker, text, [events before it])], header lines, index of the flagged message or None"""
+    header, out, flagged, below = [], [], None, False
+    cur, body, pending, played = None, [], [], []
+    def end():
+        nonlocal cur, body, pending
+        if cur is not None:
+            out.append({'who': cur, 'text': '\n'.join(body).strip(), 'events': pending, 'played': []})
+            pending = []
+        cur, body = None, []
+    lines = [l.rstrip('\r') for l in text.split('\n')]
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        i += 1
+        if not below:
+            if ln.startswith('# Below:'):
+                below = True
+            elif ln.startswith('#'):
+                header.append(ln)
+            elif ln.strip().startswith(('NARRATOR:', 'YOU:')):
+                below = True   # a log with no header at all
+                i -= 1
+            continue
+        if ln.startswith('>>>>>>>>>> FLAGGED'):
+            end()
+            flagged = len(out)
+        elif ln.startswith('<<<<<<<<<< END FLAGGED'):
+            end()
+        elif ln.startswith('How the grammar read it'):
+            end()
+            while i < len(lines) and not lines[i].startswith('<<<<<<<<<<'):
+                m = re.match(r'\s+(\[\d+\] .*)', lines[i])
+                if m and '"' not in m.group(1) and out:
+                    out[-1]['played'].append(m.group(1).strip())
+                i += 1
+        elif ln in ('NARRATOR:', 'YOU:'):
+            end()
+            cur = ln[:-1]
+        elif ln.startswith('-- ') and ln.rstrip().endswith('--'):
+            end()
+            pending.append(ln.strip().strip('-').strip())
+        elif cur is not None and (body or ln.strip()):
+            body.append(ln)
+    end()
+    return out, header, flagged
+
+
+def narration(text):
+    """the words outside the speech"""
+    return SPEECH.sub(' ', text)
+
+
+def guess_room(msgs):
+    """"# In the room:" for a log whose header is gone: the furniture the narration names"""
+    text = ' '.join(narration(m['text']) for m in msgs if m['who'] == 'NARRATOR').lower()
+    items = []
+    for word, pat in FURNITURE:
+        found = re.findall(r'\b(?:(two|three|four|pair of)\s+(?:\w+\s+)?)?(' + pat + r')\b', text)
+        if not found:
+            continue
+        n = max([NUMBER.get(num, 0) for num, _ in found] + [1])
+        if n == 1 and any(w.endswith('s') and not w.endswith('ss') for _, w in found) and word != 'treasure chest':
+            n = 2
+        plural = {'bench': 'benches', 'shelf': 'shelves', 'treasure chest': 'treasure chests'}.get(word, word + 's')
+        items.append(f'{["", "a", "two", "three", "four"][min(n, 4)]} {plural if n > 1 else word}')
+    if not items:
+        return ''
+    return ', '.join(items[:-1]) + (' and ' if len(items) > 1 else '') + items[-1]
+
+
+def guess_people(msgs):
+    """[(name, pronoun)] for a log whose header is gone: the names the narration keeps using
+    (capitalised, never written in lower case, as "Wren:" before a line or in the actions)"""
+    text = '\n'.join(m['text'] for m in msgs if m['who'] == 'NARRATOR')
+    plain = narration(text)
+    counts = {}
+    for w in re.findall(r"\b([A-Z][a-z]{2,})\b(?!')", plain):
+        counts[w] = counts.get(w, 0) + 1
+    for w in re.findall(r"^\*?([A-Z][a-z]+):", text, re.M):
+        counts[w] = counts.get(w, 0) + 3
+    for w in re.findall(r"\*([A-Z][a-z]{2,}),? [a-z]", text):   # "*Wren straightens"
+        counts[w] = counts.get(w, 0) + 1
+    lower = set(re.findall(r'\b[a-z]+\b', plain))
+    names = [w for w, c in sorted(counts.items(), key=lambda kv: -kv[1])
+             if c >= 2 and w not in NOT_NAMES and w.lower() not in lower]
+    people = []
+    for name in names[:6]:
+        she = he = 0
+        for sent in re.split(r'(?<=[.!?*])\s+', plain):
+            if name in sent:
+                she += len(re.findall(r'\b(she|her|hers|herself)\b', sent, re.I))
+                he += len(re.findall(r'\b(he|him|his|himself)\b', sent, re.I))
+        people.append((name, 'she' if she > he else 'he' if he > she else 'they'))
+    return people
+
+
+def flags_for(log_path, flags_dir, any_time=False):
+    """the game's flag reports for this encounter: same day, floor and room, made after it began
+    (import_dungeon keeps those of the same run)"""
+    m = LOG_NAME.search(os.path.basename(log_path))
+    if not m or not flags_dir or not os.path.isdir(flags_dir):
+        return []
+    found = []
+    for f in sorted(glob.glob(os.path.join(flags_dir, '*.txt'))):
+        g = LOG_NAME.search(os.path.basename(f))
+        if g and g.group(1) == m.group(1) and g.group(3) == m.group(3) and (any_time or g.group(2) >= m.group(2)):
+            found.append(f)
+    return found
+
+
+def same_text(a, b):
+    return ' '.join(clean(a).split()) == ' '.join(clean(b).split())
+
+
+def import_dungeon(log_path, out_path, player, names, flags_dir):
+    text = open(log_path, encoding='utf-8', errors='replace').read()
+    msgs, header, flagged_at = parse_log(text)
+    notes = {}    # message index -> [comment lines]
+    own = os.path.abspath(log_path)
+    reports = [own] if flagged_at is not None else []
+    reports += [f for f in flags_for(log_path, flags_dir, flagged_at is not None) if os.path.abspath(f) != own]
+    for f in reports:
+        ftext = text if f == own else open(f, encoding='utf-8', errors='replace').read()
+        fmsgs, fheader, fat = parse_log(ftext)
+        # the same room has the same people and furniture, even played again
+        if not header and fheader:
+            header = [l for l in fheader if not l.startswith(('# FLAGGED', '# Comment:', '# The flagged'))]
+        # the same run of the encounter: it opens the same way (a run played again opens anew)
+        if not fmsgs or not msgs or not same_text(fmsgs[0]['text'], msgs[0]['text']):
+            continue
+        if not header and fheader:
+            header = [l for l in fheader if not l.startswith(('# FLAGGED', '# Comment:', '# The flagged'))]
+        # a flag report holds the conversation up to the flagged message: if the log stops
+        # sooner (the recording was stopped), the report has the rest
+        if len(fmsgs) > len(msgs):
+            msgs.extend(fmsgs[len(msgs):])
+        if fat is None or fat >= len(fmsgs):
+            continue
+        at = next((k for k, m in enumerate(msgs) if same_text(m['text'], fmsgs[fat]['text'])), None)
+        if at is None:
+            continue
+        c = re.search(r'^# Comment: (.*)$', ftext, re.M)
+        notes.setdefault(at, []).append('# flagged in the game' + (f': {c.group(1).strip()}' if c else ''))
+        if not msgs[at]['played']:
+            msgs[at]['played'] = fmsgs[fat]['played']
+
+    rename = renamer(names)
+    lines = ['# A dungeon game log, imported by tools/st_chat.py (speech replaced with "-")']
+    keep = ('# In the room:', '# The adventurer', '# People:', '# Floor ')
+    if header:
+        for l in header:
+            if l.startswith(keep):
+                lines.append(re.sub(r'\. Narrator model:.*', '', l))
+            elif re.match(r'#   \S', l):
+                lines.append(l)                        # "#   Mira (female, she/her), role"
+            elif re.match(r'#     looks: ', l):
+                # the look as prose (not a "# Look of" description the stage can build from)
+                lines.append('#     described: ' + l.split('looks: ', 1)[1].replace('(', '').replace(')', ''))
+    else:
+        room = guess_room(msgs)
+        if not player:
+            # the game's adventurer, as the latest flag report has them
+            for f in sorted(glob.glob(os.path.join(flags_dir or '', '*.txt')), reverse=True):
+                a = re.search(r'^# The adventurer .*?\b(she/her|he/him|they/them)\b', open(f, encoding='utf-8',
+                              errors='replace').read(), re.M)
+                if a:
+                    player = a.group(1).split('/')[0]
+                    break
+        lines.append('# (the log had no header: the room and the people are guessed from the narration)')
+        if room:
+            lines.append(f'# In the room: {room}')
+        lines.append('# The adventurer (the player, "You")' + (f', {PRONOUN[player]}' if player else ''))
+        lines.append('# People:')
+        for name, pro in guess_people(msgs):
+            lines.append(f'#   {name} (person, {PRONOUN[pro]})')
+    if player and header:
+        lines = [re.sub(r'^(# The adventurer \(the player, "You"\))[^:]*', r'\1, ' + PRONOUN[player], l)
+                 for l in lines]
+    lines.append('')
+    kept = kept_expectations(out_path)
+    for n, m in enumerate(msgs, 1):
+        for e in m['events']:
+            if not e.startswith('the request failed'):
+                lines.append('# game: ' + (e if len(e) < 160 else e[:157] + '...'))
+        lines.append(f'-- #{n} {"You (the player)" if m["who"] == "YOU" else "narrator"}')
+        body = clean(m['text'])
+        if body:
+            lines.append(m['who'] + ':')
+            lines.append(body)
+        lines.extend(notes.get(n - 1, []))
+        if m['played'] and notes.get(n - 1):
+            lines.append('# what the game played then:')
+            lines.extend('#   ' + c for c in m['played'])
+        lines.extend(kept.get(n, []))
+        lines.append('')
+    out = rename('\n'.join(lines))
+    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
+    with open(out_path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(out)
+    held = sum(len(v) for v in kept.values())
+    shown = os.path.relpath(out_path)
+    print(f'{os.path.abspath(out_path) if shown.startswith("..") else shown}: {len(msgs)} messages, '
+          f'{sum(len(v) for v in notes.values())} flags, {held} expectations kept'
+          + ('' if header else ' (no header: cast and room guessed, check them)'))
+
+
+def default_dungeon_case(log_path):
+    stem = os.path.splitext(os.path.basename(log_path))[0]
+    stem = re.sub(r'_msg\d+$', '', stem)
+    return os.path.join(LOCAL, 'dungeon-' + re.sub(r'[^A-Za-z0-9_-]+', '_', stem).strip('_').lower() + '.txt')
+
+
 def default_case(chat_path):
     """tests/chats/local/<card>-<chat>.txt: the same chat always lands in the same case"""
     chat = os.path.splitext(os.path.basename(chat_path))[0]
@@ -545,6 +803,8 @@ def main():
     imp.add_argument('--name', action='append', default=[], metavar='OLD=NEW', help='rename someone (repeat)')
     imp.add_argument('--player', help='the player and their pronoun, instead of SillyTavern\'s: "Dorian he"')
     imp.add_argument('--people', action='append', default=[], help='someone else in the room: "Wren she" (repeat)')
+    imp.add_argument('--flags', default=DUNGEON_FLAGS,
+                     help="a dungeon log: where the game saved its flags (default the game's build/logs/flags)")
     r = sub.add_parser('run', help='play the cases and score them')
     r.add_argument('cases', nargs='*', help='the cases (default tests/chats/*.txt and tests/chats/local/*.txt)')
     r.add_argument('--no-record', action='store_true', help="don't add this run to the history")
@@ -560,7 +820,12 @@ def main():
     v.add_argument('--player', help='the player and their pronoun: "Dorian he"')
     v.add_argument('--people', action='append', default=[], help='someone else in the room: "Wren she" (repeat)')
     a = ap.parse_args()
-    if a.cmd == 'import':
+    if a.cmd == 'import' and is_dungeon_log(a.chat):
+        pro = (a.player or '').split()[-1:] or [None]
+        if pro[0] is not None and pro[0] not in PRONOUN:
+            sys.exit('--player: for a dungeon log give the pronoun of the adventurer ("he", "she" or "they")')
+        import_dungeon(a.chat, a.out or default_dungeon_case(a.chat), pro[0], a.name, a.flags)
+    elif a.cmd == 'import':
         import_chat(a.chat, a.out or default_case(a.chat), person(a.player) if a.player else None,
                     [person(p) for p in a.people], a.name)
     elif a.cmd == 'run':

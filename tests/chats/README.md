@@ -28,6 +28,16 @@ A fix after a message is a good place to start: it says what the stage should ha
 
 Import the same chat again once it has gone on, and the new messages are added; the expectations already written are kept.
 
+## The dungeon game's logs
+
+bonneteer's sibling, a low-poly dungeon game, records each encounter as a text log (a header of the room's furniture, the adventurer and the people, then `NARRATOR:` and `YOU:` messages), which `stage_test` plays as it is. Import one the same way:
+
+```sh
+python tools/st_chat.py import "<game>/build/logs/conversations/<log>.txt"
+```
+
+The case lands in `tests/chats/local/dungeon-<log>.txt`, with the speech blanked and the messages numbered. The messages flagged in the game are saved, with your comment, in the game's `build/logs/flags/` (`--flags DIR` to look elsewhere): those of the same encounter are written under the message they flagged (`# flagged in the game: ...`), with the commands the game played for it. A flag report can be imported by itself too: it holds the conversation up to the flagged message. If a log has lost its header, a flag report from the same room fills it in; failing that, the furniture and the people are guessed from the narration (the case says so: check them).
+
 ## Scoring them
 
 ```sh
