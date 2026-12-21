@@ -2618,7 +2618,7 @@ Dorran laughs as the adventurer's arm hooks around him, his shoulders shaking.
 Dorran catches Sela's grin with a cool glance. Then he returns Sela's smile.
 @expect
 [1] Sela express grin once
-[1] Dorran glance once
+[1] Dorran glance t=Sela once
 [2] Dorran express smile t=Sela once
 [2] Dorran look t=Sela hold +
 @end

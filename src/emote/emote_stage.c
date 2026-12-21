@@ -1134,7 +1134,18 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         const StageActor *b = &s->actors[x->tactor];
         /* (where they're going, if they're on their way: kneeling up in front of them) */
         Vector3 bp = b->hasGoal ? b->goal : actor_joint(b, BONE_PELVIS);
-        if (flat_dist(actor_joint(a, BONE_PELVIS), bp) < 1.0f * a->ch->measure.s) samePlace = true;
+        /* (but kneeling a long step off, a hand on his crotch is more than a lean away: they
+         * shuffle up on their knees) */
+        bool kneel = a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2;
+        /* (not with a hand on someone else, there or on its way: "grip them both") */
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && kneel; i++) {
+            const StageAct *o = &s->acts[i];
+            if (o != x && o->live && !o->ending && o->actor == x->actor && o->tactor >= 0 && o->tactor != x->actor &&
+                o->tactor != x->tactor && (o->chans & CH_ARMS))
+                kneel = false;
+        }
+        if (flat_dist(actor_joint(a, BONE_PELVIS), bp) < 1.0f * a->ch->measure.s && (!kneel || b->hasGoal || d < reach + 0.12f * a->ch->measure.s))
+            samePlace = true;
     }
     /* sitting on something, a hand out to someone standing a step or two off ("reaches for your
      * wrist, drawing you those last inches"): they come the rest of the way, and the one sitting
@@ -6303,6 +6314,15 @@ static void add_line(EmoteStage *s, StageLine L)
 
 static void play_lines(EmoteStage *s, const EmoteScript *script, const char *text, bool told)
 {
+    /* a new message: a hand on someone, stroking them, goes on through it until the text stops
+     * it, not because loopCap seconds went by while the messages before it played ("strokes him
+     * through his trousers", then his answer, the hand still there) */
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        StageAct *x = &s->acts[i];
+        if (x->live && !x->ending && x->cmd.mode == EM_LOOP && x->dur > 0.0f && x->dur <= s->loopCap + 0.01f &&
+            x->tactor >= 0 && x->tactor != x->actor && (x->chans & CH_ARMS))
+            x->dur = fmaxf(x->dur, x->t + s->loopCap);
+    }
     s->script = *script;
     s->playId++;
     s->playing = true;

@@ -1,0 +1,35 @@
+# A card game: three players "look up from their cards" at the newcomer, not at the ceiling;
+# "catches Mira's grin with a cool glance" is a glance at Mira; the adventurer, kneeling a long
+# step off, shuffles up on his knees to put a hand on Brann, and the hand stays on him, stroking,
+# through Brann's long answer, which says nothing of it stopping.
+# In the room: a table, two benches and a crate
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Brann (male, he/him), card player
+#   Mira (female, she/her), card player
+#   Dorian (male, he/him), card player
+
+NARRATOR:
+*The door scrapes open. Brann, Mira and Dorian look up from their cards, a pile of coins between them.*
+? - Brann look t=dir:up
+? - Mira look t=dir:up
+? - Dorian look t=dir:up
+
+NARRATOR:
+*Mira grins at the adventurer.* "Lost, are we?" *Brann catches Mira's grin with a cool glance, then looks back at you.* "Speak, then."
+? + Brann glance t=Mira
+? + Brann look t=You
+
+YOU:
+I take a step toward Brann, then get down on my knees.
+? You kneeling
+
+YOU:
+I put my hand on Brann's thigh and keep stroking it.
+? + You stroke t=Brann
+? You hand near Brann hips 0.3
+
+NARRATOR:
+*Brann's breath catches, but he does not move. His eyes narrow, his voice careful and level.* "Either very brave or very foolish." *Mira lets out a low whistle and leans back on the bench, watching with interest.* "Oh, I like this one." *Dorian rolls his eyes and gathers the coins toward himself, counting them slowly, one at a time, under his breath.* "Leave them to it." *Brann glances at Mira, then back at you. He swallows, and says nothing more for a long moment, his jaw tight.*
+? You hand near Brann hips 0.3
+? You kneeling

@@ -722,6 +722,10 @@ phrase make #eye_contact with @A  =>  look need_target hold
 phrase avoid|evade|dodge|break|drop|lower|tear|avert #eye|gaze|stare|look|eye_contact  =>  look_away hold
 phrase look|glance|turn|stare|gaze away ?from @T  =>  look_away hold
 phrase look over #shoulder  =>  look dir=back once
+# "looks up from her book", "look up from their dice": away from it, at whoever's there (not
+# at the ceiling)
+phrase look|glance|peer|gaze up from ?@O at|to|toward|towards @T  =>  look need_target hold
+phrase look|glance|peer|gaze up from  =>  look hold
 phrase look|gaze|stare|peer|glance @D  =>  look hold
 phrase #eye|gaze|stare|attention|focus|glance|look|eyeline dart|flick|shift|drift|fall|land|settle|linger|sweep|return|go|move|slide|travel|turn|rest|wander|snap|cut|swing|fix|lock|stay|remain|flit|stray|jump|follow|track|bore|burn|lift|rise|drop|fasten|level|search|roam|dance|glide|skate|slip|zero|lock ?back ?over|down|up|briefly to|toward|towards|on|onto|upon|over|across|at|into|between|back_to|past @T  =>  look need_target hold
 phrase lift|raise|turn|drag|shift|bring|move|tear|pull #eye|gaze|stare|attention|focus|look ?back ?up to|toward|towards|at|on|onto|up_to|back_to @T  =>  look need_target hold

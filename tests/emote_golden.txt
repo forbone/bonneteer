@@ -79,7 +79,7 @@ William puffs out his chest, striding to the table. "Watch this, Mira." He snatc
 @text
 William glances up from examining the skull on the floor. "Take care out there." *He straightens, giving a slight nod.*
 @expect
-[1] William look t=dir:up hold
+[1] William look hold
 [1] William look t=skull hold
 [2] William stand hold
 [2] William nod t=You i=0.5 once
@@ -139,7 +139,7 @@ Mira folds her arms, jaw tight, eyeing you with suspicion. "We don't know this o
 @text
 *William looks up from the barrel, a surprised grin spreading across his face.* "Dance? In a dusty dungeon with a skull watching?" *He chuckles, stepping toward you and extending a hand.* "Aye, why not? One dance before we crack that chest."
 @expect
-[1] William look t=dir:up hold
+[1] William look hold
 [1] William express grin hold
 [2] William laugh i=0.55 once
 [2] William move t=You rel=to hold
@@ -211,7 +211,7 @@ Mera rolls her eyes, crouching by the crate. "Fine, stay put. Let's see what's i
 @text
 *Glances up from the crate, wiping dust off her hands* "Of course. Rest is hard to find in these dungeons. The bench over there is clean enough, I just swept it."
 @expect
-[1] Mira look t=dir:up hold
+[1] Mira look hold
 [1] Mira clap i=0.4 once
 @end
 
@@ -232,7 +232,7 @@ Mera rolls her eyes, crouching by the crate. "Fine, stay put. Let's see what's i
 @text
 *Mira looks up from the crate she's examining, a warm smile spreading across her face.* "Ah, another soul wandering in! Come in, come in. *She gestures toward the table.* I was just about to see what's in this bottle—care to join me?"
 @expect
-[1] Mira look t=dir:up hold
+[1] Mira look hold
 [1] Mira express grin i=1.1 hold
 [2] Mira point t=table once
 [2] Mira look t=table hold +
@@ -532,7 +532,7 @@ William huddles near the torch, his eyes wide. "Please don't make me go near tha
 @text
 *Looks up from the crate she's been rummaging through, flashing a warm smile* "Oh! Didn't expect company down here. Welcome, friend. Make yourself at home—such as it is."
 @expect
-[1] Mira look t=dir:up hold
+[1] Mira look hold
 [1] Mira express smile i=1.1 once
 @end
 

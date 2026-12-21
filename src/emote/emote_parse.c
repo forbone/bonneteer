@@ -4666,6 +4666,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         }
     }
     /* "with a smile", "a smile tugs at her lips", "returns his smile" */
+    int caught = -1;   /* whose grin the subject caught ("catches Wren's grin with a cool glance") */
     for (int k = cl->c0; k < cl->c1; k++) {
         const Chunk *c = &x->ch[k];
         if (usedChunk[k] || c->kind != 'n' || c->nk != NK_ACTNOUN) continue;
@@ -4696,6 +4697,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                 int before = x->out->count;
                 emit_actnoun(x, c, -1, c->actor, &cu, -1);
                 made += x->out->count - before;
+                if (c->owner >= 0) caught = c->actor;
                 continue;
             }
         }
@@ -4720,7 +4722,9 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         }
         for (int s = 0; s < ns; s++) {
             int before = x->out->count;
-            emit_actnoun(x, c, -1, subj[s], &cu, -1);
+            /* (the glance it's caught with is at them) */
+            bool at = (act == EA_GLANCE || act == EA_LOOK) && caught >= 0 && caught != subj[s] && !c->ownerPg && c->owner < 0;
+            emit_actnoun(x, c, -1, subj[s], &cu, at ? caught : -1);
             made += x->out->count - before;
         }
     }
