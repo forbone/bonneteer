@@ -70,6 +70,16 @@ static bool open_subject(const SynSeg *s, int n, int k)
     return true;
 }
 
+/* he, she or they: whoever does piece k, as far as the words say (0: they don't) */
+static int doer(const SynSeg *s, int n, int k)
+{
+    for (int hops = 0; k >= 0 && hops <= n; hops++) {
+        if (s[k].doer || s[k].subject) return s[k].doer;
+        k = s[k].from;
+    }
+    return 0;
+}
+
 static void hang(SynSeg *s, int i, int parent, EmoteLink link, int from)
 {
     s[i].parent = parent;
@@ -84,6 +94,30 @@ static int verb_of(const SynSeg *s, int n, int k)
     for (int i = k + 1; i < n; i++)
         if (s[i].link == EL_ON && s[i].parent == k) return i;
     return k;
+}
+
+/* What piece i goes on with, when it could be the clause at or one further up: at, unless the words say
+ * otherwise. "waits until he sits and kisses him": he'd be kissing himself, so it's the one waiting.
+ * "claps when he bows and laughs when he falls": two of a kind, each with its own when. "kneels by the
+ * man who is lying there and takes his hand": he's lying there all the while; what's done next goes with
+ * the kneeling. */
+static int fitting(const SynSeg *s, int n, int i, int at)
+{
+    const SynSeg *c = &s[i];
+    while (at >= 0) {
+        int h = at;
+        while (s[h].link == EL_AND && s[h].parent >= 0) h = s[h].parent;
+        if (!inside(s[h].link) || s[h].parent < 0) break;
+        int up = same_form(s, verb_of(s, i, s[h].parent), c->form);
+        if (up < 0) break;
+        bool here = c->other && !c->subject && c->other == doer(s, n, at), there = c->other && !c->subject && c->other == doer(s, n, up);
+        if (there && !here) break;
+        bool pair = adjunct(s[h].link) && i + 1 < n && s[i + 1].lead == s[h].link && !s[i + 1].comma;
+        bool around = s[h].going && !c->going && !s[up].going && s[up].past == c->past;
+        if (!(here && !there) && !pair && !around) break;
+        at = up;
+    }
+    return at;
 }
 
 /* a name with its verb still to come, past what's said of it: "William, | who had been kneeling, |" */
@@ -143,6 +177,7 @@ static void attach(SynSeg *s, int n, int i, int k)
         }
         at = c->comma ? top : same_form(s, k, SV_FINITE);
         while (at >= 0 && (s[at].link == EL_WHO || s[at].link == EL_WHERE)) at = s[at].parent;
+        if (!c->comma) at = fitting(s, n, i, at);
         hang(s, i, at < 0 ? top : at, EL_AND, -1);
         return;
     }
@@ -172,6 +207,7 @@ static void attach(SynSeg *s, int n, int i, int k)
                 at = verb_of(s, i, s[a].parent);
             if (s[a].link != EL_AND && s[a].link != EL_THAT) break;
         }
+    if (c->form == SV_FINITE && !c->comma) at = fitting(s, n, i, at);
     if (at < 0) at = top;
     hang(s, i, at, EL_AND, at);
 }
@@ -215,7 +251,7 @@ static SynFate fate(const SynSeg *s, int n, int i)
     if (c->modal) return SF_TOLD;
     if (c->nots) return SF_NOT;
     /* ("after he had sat down" is still the sitting down, and then something else) */
-    if (c->had && inside(c->link) && c->link != EL_AFTER) return SF_PAST;
+    if (c->had && inside(c->link) && (c->link != EL_AFTER || c->lasting)) return SF_PAST;
     /* "she slaps him if he moves": the slap waits on it */
     for (int j = 0; j < n; j++)
         if (s[j].parent == i && s[j].link == EL_IF && !s[j].whether) return SF_TOLD;
@@ -231,11 +267,13 @@ static int steps(SynSeg *s, int n, int i, int at)
         if (s[j].parent == i && s[j].link == EL_AFTER) at = steps(s, n, j, at) + 1;
     s[i].step = at;
     int last = at;
+    bool waited = false;   /* ("waits until he sits | and kisses him": when he has) */
     for (int pass = 0; pass < 2; pass++)
         for (int j = 0; j < n; j++) {
             bool until = s[j].link == EL_BEFORE || s[j].link == EL_UNTIL;
             if (s[j].parent != i || s[j].link == EL_AFTER || (until && j < i) != (pass == 1)) continue;
-            last = steps(s, n, j, s[j].then || until ? last + 1 : last);
+            last = steps(s, n, j, s[j].then || until || (waited && s[j].link == EL_AND && !s[j].comma) ? last + 1 : last);
+            waited = s[j].link == EL_UNTIL && pass == 0;
         }
     return last;
 }
@@ -261,7 +299,8 @@ void syn_tree(SynSeg *s, int n)
                 main = s[j].lead == EL_MAIN && ((s[j].form == SV_FINITE && (s[j].comma || s[j].subject)) || named_first(s, n, j));
             if (main) {
                 front[nf++] = i;
-                s[i].link = bit && i == 0 ? EL_BIT : s[i].lead == EL_MAIN ? EL_WHILE : s[i].lead;
+                /* ("Having bowed, she turns": first the one, then the other) */
+                s[i].link = bit && i == 0 ? EL_BIT : s[i].lead != EL_MAIN ? s[i].lead : s[i].had ? EL_AFTER : EL_WHILE;
                 continue;
             }
         }

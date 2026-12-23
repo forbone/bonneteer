@@ -757,7 +757,7 @@ phrase watch|observe|look_on ?quietly|silently|intently|closely|calmly|carefully
 
 # ---- turning
 phrase turn #back on|to @T  =>  turn_away need_target hold
-phrase turn|spin|whirl|swing|swivel|wheel|pivot away ?from @T  =>  turn_away hold
+phrase turn|spin|whirl|swing|swivel|wheel|pivot away_from @T  =>  turn_away need_target hold
 phrase turn|spin|whirl|swing|swivel|wheel|pivot|round|rotate ?around|round|back|fully|sharply to|toward|towards|on|upon|to_face|towards_face|in_the_direction_of @T  =>  turn need_target gaze hold
 # "shifts to straddle your lap", "moves to sit astride him"
 phrase shift|move|swing|slide|scoot|climb|turn|rise|get ?up|around|over to straddle|mount|bestride @T  =>  sit rel=on need_target hold
@@ -768,6 +768,7 @@ phrase turn|spin|whirl|swing|swivel|wheel|pivot ?on ?#heel around|round|about  =
 phrase face|confront @A  =>  turn need_target gaze hold
 phrase face|turn|look|stare|gaze forward|ahead|front  =>  turn dir=forward hold
 phrase turn #head|face|gaze|eye @D  =>  look hold
+phrase turn|swing|spin|pivot|twist|whirl|wheel away  =>  turn_away hold
 phrase turn  =>  turn dir=around once
 
 # ---- head
@@ -1458,6 +1459,8 @@ phrase remain|stay|linger|wait ?#{SELFW} ?where_she_is|where_he_is|there|still ?
 phrase {MV} ?#{SELFW} ?slowly|quickly|briskly|purposefully across|through #room|floor|chamber|hall|cell|cellar|space|hallway|corridor|cave|yard  =>  move dir=forward once
 phrase pace|walk|stride|march|wander|stalk|prowl|move ?restlessly|slowly|nervously|impatiently|back_and_forth|up_and_down|around|about|the #room|floor|cell|chamber  =>  pace loop
 phrase pace  =>  pace loop
+phrase keep|continue|carry_on|go ?on pacing ?@O  =>  pace loop
+phrase keep|continue|carry_on|go ?on walking|marching|strolling|trudging  =>  move dir=forward once
 phrase circle|orbit|prowl|stalk|walk|move|pace|step|go|creep ?slowly|around|round @T  =>  circle need_target gaze once
 phrase circle|orbit ?once|slowly|a_little|again|lazily|idly|back|closer|around  =>  circle context once
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold
@@ -1516,7 +1519,7 @@ phrase take|step|move|shift|slide|edge|sidle ?a|one|two #step|pace|stride|half-s
 phrase take|step|move|shift|slide|edge|sidle ?a|one|two #step|pace|stride|half-step|foot|bit right|to_the_right  =>  move dir=right once
 # "giving him room", "gives her some space": a step back
 phrase give|allow|leave|grant @A ?some ?more #room|space|distance  =>  retreat i=0.5 once weak
-phrase walk|storm|stride|march|stomp|stalk|head|turn|wander|stroll|drift|go away|off|out  =>  retreat i=2 once
+phrase walk|storm|stride|march|stomp|stalk|head|wander|stroll|drift|go away|off|out  =>  retreat i=2 once
 phrase leave  =>  retreat i=2 once
 phrase slow|quicken|ease|steady ?down|off|up #pace|rhythm|tempo|movement|motion|stroke|step|stride  =>  nothing
 phrase obey|comply|submit|yield|acquiesce  =>  nothing

@@ -360,3 +360,65 @@ main: she will slap him  (unreal 1)
 main: She never stops  (ok 1)
   to: smiling  (ok 1)
   and: waves  (ok 1)
+
+# ---- 2026-12-23: who the rest of a sentence goes on with, and words in another order
+
+> She kneels beside the man who is lying on the floor and takes his hand.
+main: She kneels beside the man  (ok 1)
+  who: who is lying on the floor  (ok 1)
+  and: takes his hand  (ok 1)
+
+> She claps when he bows and laughs when he falls.
+main: She claps  (ok 1)
+  while: he bows  (ok 1)
+  and: laughs  (ok 1)
+    while: he falls  (ok 1)
+
+> She smiles when he sits and he smiles when she stands.
+main: She smiles  (ok 1)
+  while: he sits  (ok 1)
+  and: he smiles  (ok 1)
+    while: she stands  (ok 1)
+
+> She claps when he bows and smiles.
+main: She claps  (ok 1)
+  while: he bows  (ok 1)
+    and: smiles  (ok 1)
+
+> She waits until he sits and kisses him.
+main: She waits  (ok 1)
+  until: he sits  (ok 1)
+  and: kisses him  (ok 2)
+
+> She waits until he sits and kisses her.
+main: She waits  (ok 1)
+  until: he sits  (ok 1)
+    and: kisses her  (ok 1)
+
+> Having bowed to William, Mira turns and waves at you.
+main: Mira turns  (ok 2)
+  after: Having bowed to William  (ok 1)
+  and: waves at you  (ok 2)
+
+> Having waited for hours, he stands.
+main: he stands  (ok 1)
+  after: Having waited for hours  (unreal 1)
+
+> She tells him not to laugh, which only makes him laugh harder.
+main: She tells him  (speech 1)
+  to: laugh  (unreal 1)
+  and: which only makes him  (no actor 1)
+    to: laugh harder  (ok 1)
+
+> She tells him not to laugh, but he does.
+main: She tells him  (speech 1)
+  to: laugh  (unreal 1)
+  and: he does  (ok 1)
+
+> No sooner has he sat down than she stands.
+main: she stands  (ok 2)
+  after: No sooner has he sat down  (ok 1)
+
+> Hardly had he sat down when she stood up.
+main: she stood up  (ok 2)
+  after: Hardly had he sat down  (ok 1)

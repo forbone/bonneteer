@@ -38,6 +38,10 @@ typedef struct SynSeg {
     bool past;           /* the verb's in the past tense */
     bool modal;         /* could, will, might; wants to */
     bool had;           /* had hugged, having hugged */
+    bool lasting;       /* ... and for how long: "having waited for hours" was over before this */
+    bool going;         /* going on: "is lying there" */
+    int doer, other;    /* he, she or they (the parser's numbers, 0: it doesn't say): who does it, and a "him"
+                         * or "her" it's done to */
     bool nots;          /* the whole of it denied: "Not once does she look" */
     SynFate frame;      /* EL_THAT, EL_TO: what the verb over it says becomes of it */
     bool ofObject;      /* EL_TO: the doer is the one named just before it ("tells William to sit") */

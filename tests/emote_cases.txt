@@ -3415,3 +3415,65 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 @expect
 [1] Mira pace loop
 @end
+
+@case tree-he-at-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She smiles at him, and he at her.*
+@expect
+[1] Mira express smile t=William once
+[1] Mira look t=William hold +
+[1] William express smile t=Mira once
+[1] William look t=Mira hold +
+@end
+
+@case tree-william-at-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She smiles at William and William at her.*
+@expect
+[1] Mira express smile t=William once
+[1] Mira look t=William hold +
+[1] William express smile t=Mira once
+[1] William look t=Mira hold +
+@end
+
+@case tree-william-the-book
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira takes the mug, and William the book.*
+@expect
+[1] Mira hold t=mug hold
+[1] William hold t=book hold
+@end
+
+@case tree-william-on-the-floor
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira sits on the bench, and William on the floor.*
+@expect
+[1] Mira sit t=bench hold
+[1] William sit t=floor hold
+@end
+
+@case tree-turns-away
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She turns away from William.*
+@expect
+[1] Mira turn_away t=William hold
+@end
+
+@case tree-turns-away-bare
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She turns away.*
+@expect
+[1] Mira turn_away hold
+@end

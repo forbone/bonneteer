@@ -2029,6 +2029,7 @@ static SynForm verb_at(const Ctx *x, int k, int c0);
 static bool word_at(const Ctx *x, int k, int c1, const char *w);
 static const char *chunk_word(const Ctx *x, int k);
 static bool only_denies(const Ctx *x, int a, int b);
+static bool prep_at(const Ctx *x, int k);
 
 static bool splitter(Ctx *x, int k, int c0, int c1, char *kind)
 {
@@ -2075,7 +2076,10 @@ static bool splitter(Ctx *x, int k, int c0, int c1, char *kind)
             (x->tok[c->t0 - 1].neg || !strcmp(x->tok[c->t0 - 1].w, "not") || !strcmp(x->tok[c->t0 - 1].w, "never")))
             return false;
         if ((!strcmp(w, "and") || !strcmp(w, "or")) && k > c0 && k + 1 < c1 && actorish(&x->ch[k - 1]) &&
-            actorish(&x->ch[k + 1]) && !subject_pronoun(&x->ch[k + 1]))
+            actorish(&x->ch[k + 1]) && !subject_pronoun(&x->ch[k + 1]) &&
+            /* (but "smiles at William and William at her") */
+            !(k - 2 >= c0 && k + 3 <= c1 && x->ch[k - 2].kind == 'w' && x->ch[k + 2].kind == 'w' && prep_at(x, k + 2) &&
+              !strcmp(x->tok[x->ch[k - 2].head].w, x->tok[x->ch[k + 2].head].w)))
             return false;   /* "William and Mira" */
         if (!strcmp(w, "and") && k - 2 >= c0 && k + 1 < c1 && x->ch[k - 1].kind == 'n' && x->ch[k + 1].kind == 'n' &&
             !subject_pronoun(&x->ch[k + 1]) && x->ch[k - 2].kind == 'w' && !strcmp(x->tok[x->ch[k - 2].head].w, "between"))
@@ -5264,8 +5268,9 @@ static bool cond_word(Ctx *x, int k, int c0)
 /* "motions for William to sit", "tells him to leave": k is the "to" */
 static bool request_to(Ctx *x, int k, int start, int c1)
 {
-    if (k - 2 < start || k + 1 >= c1) return false;
-    const Chunk *to = &x->ch[k], *who = &x->ch[k - 1], *v = &x->ch[k - 2], *next = &x->ch[k + 1];
+    int w = k > start && x->ch[k - 1].kind == 'w' && !strcmp(x->tok[x->ch[k - 1].head].w, "not") ? k - 2 : k - 1;   /* ("tells him not to") */
+    if (w - 1 < start || k + 1 >= c1) return false;
+    const Chunk *to = &x->ch[k], *who = &x->ch[w], *v = &x->ch[w - 1], *next = &x->ch[k + 1];
     if (to->kind != 'w' || strcmp(x->tok[to->head].w, "to")) return false;
     if (!actorish(who)) return false;
     if (next->kind != 'w' || !is_verbish(&x->tok[next->head])) return false;
@@ -5470,6 +5475,7 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
     cut_reset(&q);
     bool verb = false;     /* the piece has had its verb */
     bool aux = false;      /* ... which is still to come after "is", "had", "could" */
+    bool sooner = false;   /* "No sooner has he sat down": what comes of it is still to come */
 #define PIECE(b)                                                                                   \
     do {                                                                                           \
         if ((b) > start && n < MAX_CLAUSE_PER_SENT) {                                              \
@@ -5543,6 +5549,27 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
             verb = true;
             continue;
         }
+        /* "No sooner has he sat down than she stands", "Hardly had he sat when she stood" */
+        if (k == start && c->kind == 'w' && !sooner) {
+            static const char *const HARDLY[] = { "hardly", "scarcely", "barely", NULL };
+            int h = !strcmp(w, "no") && word_at(x, k + 1, c1, "sooner") ? k + 2 : in_list(w, HARDLY) ? k + 1 : -1;
+            if (h > 0 && h + 2 < c1 && (word_at(x, h, c1, "has") || word_at(x, h, c1, "had") || word_at(x, h, c1, "have")) &&
+                x->ch[h + 1].kind == 'n') {
+                sooner = true;
+                q.seg.lead = EL_AFTER;
+                q.said = x->tok[c->t0].start;
+                start = h + 1;
+                k = h;
+                continue;
+            }
+        }
+        if (k > start && sooner && (!strcmp(w, "than") || !strcmp(w, "when") || !strcmp(w, "before"))) {
+            PIECE(k);
+            q.seg.comma = true;
+            start = k + 1;
+            sooner = false;
+            continue;
+        }
         if (k == start && q.seg.lead == EL_AS_IF && !strcmp(w, "though")) {
             start = k + 1;
             continue;
@@ -5569,13 +5596,14 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
                         (word_at(x, start, c1, "what") || word_at(x, start, c1, "all"));
             f = governor(x, what ? k - 1 : k, start, VT_TO, &obj);
             if (req || too || (f && (obj < 0 || f->fate == SF_TOLD))) {
-                PIECE(k);
+                bool dont = req && word_at(x, k - 1, c1, "not");
+                PIECE(dont ? k - 1 : k);
                 cls[n - 1].governs = true;
                 q.seg.lead = EL_TO;
                 q.seg.frame = req ? SF_TOLD : too ? SF_NOT : (SynFate)f->fate;
                 if (req || obj >= 0) {
                     q.seg.ofObject = true;
-                    q.about = req ? k - 1 : obj;
+                    q.about = dont ? k - 2 : req ? k - 1 : obj;
                 }
                 start = k + 1;
                 continue;
@@ -5647,6 +5675,7 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
             bool someone = false, thing = n > 0 && q.seg.lead == EL_MAIN && seg[n - 1].lead == EL_WHO;
             for (int j = start; j < k - 2; j++)
                 if (x->ch[j].kind == 'n') *(x->ch[j].nk == NK_ACTOR || x->ch[j].nk == NK_PART ? &someone : &thing) = true;
+            thing |= word_at(x, start, c1, "which");   /* ("..., which only makes him laugh harder") */
             bool him = k + 1 < c1 && x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_ACTOR && x->ch[k + 1].pc == PC_OBJ;
             if ((thing && !someone) || him) {
                 PIECE(k);
@@ -5896,6 +5925,16 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
     return n;
 }
 
+/* he, she or they: what whoever that is goes by (0: it doesn't say) */
+static int called(const Ctx *x, const Chunk *c)
+{
+    if (c->nk != NK_ACTOR) return 0;
+    if (c->pg) return c->pg;
+    EmoteGender g = c->actor >= 0 && c->actor < x->cast->actorCount ? x->cast->actors[c->actor].gender
+                    : c->person >= 0 ? (EmoteGender)LEX_PERSONS[c->person].a : (EmoteGender)-1;
+    return g == EMOTE_HE ? PG_HE : g == EMOTE_SHE ? PG_SHE : g == EMOTE_THEY ? PG_THEY : 0;
+}
+
 /* what the tree needs to know of each piece: its verb, and whether that's a could, a had, an -ing */
 static void read_verbs(Ctx *x, Clause *cls, SynSeg *seg, int n)
 {
@@ -5924,6 +5963,12 @@ static void read_verbs(Ctx *x, Clause *cls, SynSeg *seg, int n)
             g->past = !strcmp(w, "was") || !strcmp(w, "were") || !strcmp(w, "had") || !strcmp(w, "did") ||
                       (g->form == SV_FINITE && (ends_with(w, "ed") || (irregular(w) && !in_list(w, BE) && strcmp(w, "has"))));
             if (!strcmp(w, "having")) g->had = true;
+            bool be = x->ch[k].kind == 'n' ? x->tok[x->ch[k].t1 - 1].be : in_list(w, BE);
+            for (int j = k + 1; be && j < cl->c1 && x->ch[j].kind == 'w' && !g->going; j++) {
+                SynForm v = verb_at(x, j, j);
+                if (v != SV_NONE && v != SV_ING) break;
+                g->going = v == SV_ING;
+            }
             bool has = !strcmp(w, "has") || !strcmp(w, "have");
             if (!strcmp(w, "had") || (has && g->lead == EL_WHO)) {
                 int j = k + 1;
@@ -5948,6 +5993,14 @@ static void read_verbs(Ctx *x, Clause *cls, SynSeg *seg, int n)
             if (!strcmp(x->tok[t].w, "help") || keeps_on(x, t)) g->neg = false;   /* "can't help | laughing" */
         }
         g->modal = unreal_words(x, x->ch[cl->c0].t0, x->ch[cl->c1 - 1].t1);
+        /* ("having waited for hours", "having been told") */
+        static const char *const SPANS[] = { "hour", "hours", "night", "day", "days", "while", "age", "ages", "minutes", "years", "morning", "evening", "been", NULL };
+        for (int t = x->ch[cl->c0].t0; t < x->ch[cl->c1 - 1].t1; t++) g->lasting |= in_list(x->tok[t].w, SPANS);
+        if (cl->about >= 0 || (cl->how == 'a' && cl->nsk == 1)) g->doer = called(x, &x->ch[cl->about >= 0 ? cl->about : cl->sk[0]]);
+        for (int k = cl->c0; k < cl->c1 && !g->other; k++) {
+            const Chunk *c = &x->ch[k];
+            if (c->kind == 'n' && c->nk == NK_ACTOR && c->pc == PC_OBJ && (c->pg == PG_HE || c->pg == PG_SHE)) g->other = c->pg;
+        }
     }
 }
 
@@ -6027,22 +6080,32 @@ static void same_again(Ctx *x, const Clause *cls, const SynSeg *seg, int n, Clau
     while (b >= 0 && seg[b].link == EL_BIT) b = seg[b].parent;
     if (b < 0 || seg[b].form == SV_NONE || cls[b].nsubj <= 0 || cls[b].unreal || cls[b].undone) return;
     const Clause *was = &cls[b];
-    int prep = prep_at(x, cl->c0) ? 1 : 0, k0 = cl->c0 + prep, nn = cl->c1 - k0;
-    if (nn < 1 || nn > 2 || (prep && nn > 1)) return;
-    for (int k = k0; k < cl->c1; k++)
-        if (x->ch[k].kind != 'n' || x->ch[k].nk == NK_ACTNOUN) return;
     int c0 = was->c0;
     if (was->how == 'a') c0 = was->sk[was->nsk - 1] + 1;
     int v = c0;
     while (v < was->c1 && verb_at(x, v, was->c0) == SV_NONE) v++;
     if (v >= was->c1) return;
-    int span[5][2], m = 0, at = c0;
+    /* ("smiles at him, and he | at her", "takes the mug, and William | the book": someone new does it) */
+    int by = -1;
+    const Chunk *first = &x->ch[cl->c0];
+    if (was->how == 'a' && cl->c1 - cl->c0 > 1 && first->kind == 'n' && first->nk == NK_ACTOR && first->pc != PC_OBJ && first->pc != PC_POSS) {
+        bool someone = false;
+        for (int k = v + 1; k < was->c1; k++) someone |= x->ch[k].kind == 'n' && x->ch[k].nk == NK_ACTOR;
+        if (subject_pronoun(first) || prep_at(x, cl->c0 + 1) || !someone) by = cl->c0;
+    }
+    int own = by >= 0 ? cl->c0 + 1 : cl->c0;
+    int prep = prep_at(x, own) ? 1 : 0, k0 = own + prep, nn = cl->c1 - k0;
+    if (nn < 1 || nn > 2 || (prep && nn > 1)) return;
+    for (int k = k0; k < cl->c1; k++)
+        if (x->ch[k].kind != 'n' || x->ch[k].nk == NK_ACTNOUN) return;
+    int span[6][2], m = 0, at = c0;
+    if (by >= 0) span[m][0] = by, span[m++][1] = by + 1;
     if (prep) {
         int j = v + 1;
-        while (j < was->c1 && !(prep_at(x, j) && !strcmp(chunk_word(x, j), chunk_word(x, cl->c0)))) j++;
+        while (j < was->c1 && !(prep_at(x, j) && !strcmp(chunk_word(x, j), chunk_word(x, own)))) j++;
         if (j >= was->c1) return;
         span[m][0] = c0, span[m++][1] = j;
-        span[m][0] = cl->c0, span[m++][1] = cl->c1;
+        span[m][0] = own, span[m++][1] = cl->c1;
     } else {
         for (int k = k0; k < cl->c1; k++) {
             int j = at > v ? at : v + 1, any = -1;
@@ -6055,7 +6118,7 @@ static void same_again(Ctx *x, const Clause *cls, const SynSeg *seg, int n, Clau
             if (j >= was->c1 && any >= 0 && seg[i].then && nn == 1 && x->ch[k].nk != NK_ACTOR) j = any;
             if (j >= was->c1) {
                 /* ("bows, then Mira": no one it's done to, so she does it) */
-                if (any >= 0 || nn > 1 || x->ch[k].nk != NK_ACTOR || was->how != 'a') return;
+                if (by >= 0 || any >= 0 || nn > 1 || x->ch[k].nk != NK_ACTOR || was->how != 'a') return;
                 span[0][0] = k, span[0][1] = k + 1;
                 span[1][0] = c0, span[1][1] = was->c1;
                 if (splice(x, cl, span, 2)) detect_subject(x, cl);
@@ -6073,7 +6136,7 @@ static void same_again(Ctx *x, const Clause *cls, const SynSeg *seg, int n, Clau
     cl->how = 0;
     cl->nsk = 0;
     cl->sw = cl->about = cl->from = -1;
-    if (was->how != 'a' && was->how) {   /* ("her hand strokes his cheek, then his neck") */
+    if (by >= 0 || (was->how != 'a' && was->how)) {   /* ("her hand strokes his cheek, then his neck") */
         detect_subject(x, cl);
         return;
     }
