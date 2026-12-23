@@ -3,7 +3,7 @@
 # correct / partial / wrong. tools/coverage.py flags probes whose commands changed since grading.
 #
 # group | feature | text | what a correct reading does | verdict | note | commands when graded
-# graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded then
+# graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 were regraded then
 Tense and aspect | present simple | *She sits on the crate.* | Mira sits on the crate | correct |  | Mira sit t=crate hold
 Tense and aspect | past simple | *She sat on the crate.* | Mira sits on the crate | correct |  | Mira sit t=crate hold
 Tense and aspect | present progressive | *She is pacing the room.* | Mira paces (loop) | correct |  | Mira pace loop
@@ -30,7 +30,7 @@ Conditionals | conditional when | *When William sits, she stands.* | William sit
 Conditionals | unless | *She smiles unless William frowns.* | depends on William | partial | smiles; the unless-clause is dropped rather than checked | Mira express smile once
 Conditionals | as if | *She smiles as if nothing happened.* | smiles | correct |  | Mira express smile once
 Order in time | sequence then | *She stands up, then walks to the door.* | stand, then walk | correct |  | Mira stand hold; Mira move t=door rel=to hold
-Order in time | before | *Before leaving, she waves at William.* | wave, then leave | partial | waves and leaves at the same time | Mira retreat i=2 once; Mira wave t=William once; Mira look t=William hold +
+Order in time | before | *Before leaving, she waves at William.* | wave, then leave | correct |  | Mira wave t=William once; Mira look t=William hold +; Mira retreat i=2 once
 Order in time | after | *After a moment, she nods.* | pause, then nod | correct |  | Mira nod t=You once; Mira look t=You hold +
 Order in time | until | *She stares at William until he looks away.* | stare | correct |  | Mira look t=William i=1.2 hold; William look_away hold
 At the same time | simultaneous while | *She smiles while waving at William.* | smile and wave together | correct |  | Mira express smile once; Mira wave t=William once; Mira look t=William hold +
@@ -38,12 +38,12 @@ At the same time | simultaneous as | *She waves as she walks to the door.* | wal
 At the same time | participle lead | *Smiling, she waves at William.* | smile + wave | correct |  | Mira express smile once; Mira wave t=William once; Mira look t=William hold +
 At the same time | participle trail | *She walks to the door, glancing back at William.* | walk + glance back | correct |  | Mira move t=door rel=to hold; Mira glance t=William once
 Clauses inside clauses | purpose to-infinitive | *She walks to the door to leave.* | walks to door | partial | walks to the door and leaves in the same beat | Mira move t=door rel=to hold; Mira retreat i=2 once
-Clauses inside clauses | relative clause | *She hugs the man who is sitting on the crate.* | hugs William (if he is the man) | partial | hugs William, but Mira also sits on the crate | Mira hug t=William once; Mira sit t=crate hold
+Clauses inside clauses | relative clause | *She hugs the man who is sitting on the crate.* | hugs William (if he is the man) | correct |  | Mira hug t=William once; William sit t=crate hold
 Who does it | passive | *William is hugged by Mira.* | Mira hugs William | correct |  | Mira hug t=William once
 Who does it | reciprocal each other | *William and Mira hug each other.* | both hug | correct |  | William hug t=Mira once; Mira hug t=William once
 Who does it | plural subject | *They kiss.* | William and Mira kiss | wrong | not understood with three people present, even after context | (nothing)
 Who does it | coordination two actors | *William sits and Mira stands.* | William sits, Mira stands | correct |  | William sit hold; Mira stand hold
-Who does it | ellipsis too | *William sits. Mira does too.* | both sit | wrong | "does too" not understood | William sit hold
+Who does it | ellipsis too | *William sits. Mira does too.* | both sit | correct |  | William sit hold; Mira sit hold
 Who does it | pronoun resolution | *Mira looks at William. He smiles at her.* | William smiles at Mira | correct |  | Mira look t=William hold; William express smile t=Mira once; William look t=Mira hold +
 Who does it | possessive chain | *She touches William's left shoulder.* | touch William.shoulder.l | correct |  | Mira touch t=William.shoulder.l once; Mira look t=William hold +
 Who does it | body-part subject | *Her eyes narrow.* | narrow eyes | correct |  | Mira express narrow hold

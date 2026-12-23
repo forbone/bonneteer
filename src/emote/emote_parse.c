@@ -1438,6 +1438,13 @@ static bool her_doing(const Ctx *x, int i, int b)
 static int np_at(Ctx *x, int i, int b, Chunk *c)
 {
     if (her_doing(x, i, b)) b = i + 1;
+    /* ("before he left smiles": he left, and there's no left smile) */
+    if (i > 0 && !strcmp(x->tok[i].w, "left") && !x->tok[i - 1].punct) {
+        const Pron *p = pronoun(x->tok[i - 1].w);
+        bool part = false;
+        for (int j = 0; LEX_PARTS[j].w && i + 1 < b && !part; j++) part = lem_has(&x->tok[i + 1].lem, LEX_PARTS[j].w);
+        if (p && p->pc == PC_SUBJ && !part) return 0;
+    }
     int end = np_simple(x, i, b, c, false);
     if (!end) return 0;
     int t0 = c->t0;
@@ -2033,6 +2040,12 @@ static bool splitter(Ctx *x, int k, int c0, int c1, char *kind)
         /* ("before William leaves": a clause, "before William": a place) */
         if (prep && k + 2 < c1 && x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_ACTOR &&
             verb_at(x, k + 2, k + 1) == SV_FINITE && !(k > c0 && only_denies(x, k - 1, k))) {
+            *kind = 's';
+            return true;
+        }
+        /* ("Before William, who is sitting, stands, ...": his standing is still to come) */
+        if (prep && k == c0 && k + 3 < c1 && x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_ACTOR &&
+            word_at(x, x->ch[k + 2].kind == 'p' ? k + 3 : k + 2, c1, "who")) {
             *kind = 's';
             return true;
         }
@@ -5190,6 +5203,16 @@ static const char *const WHETHER_VERBS[] = {
     "care", "watch", "look", "listen", "feel", "glance", "study", "search", "doubt", NULL
 };
 
+/* "can't stop | smiling", "never stops | pacing": is token t a stop that isn't one? */
+static bool keeps_on(const Ctx *x, int t)
+{
+    static const char *const STOPS[] = { "stop", "cease", "quit", NULL };
+    if (t < 1 || t + 1 >= x->ntok || !lem_in(&x->tok[t].lem, STOPS) || x->tok[t].punct || !ends_with(x->tok[t + 1].w, "ing")) return false;
+    for (int j = t - 1; j >= 0 && j >= t - 2 && !x->tok[j].punct; j--)
+        if (x->tok[j].neg || !strcmp(x->tok[j].w, "not") || !strcmp(x->tok[j].w, "never")) return true;
+    return false;
+}
+
 /* a modal, "wants to <verb>", "is going to / about to <verb>" in tokens [t0, t1) */
 static bool unreal_words(Ctx *x, int t0, int t1)
 {
@@ -5202,6 +5225,7 @@ static bool unreal_words(Ctx *x, int t0, int t1)
         if (t->punct) continue;
         /* ("can't help laughing": laughs) */
         bool could = t->modal || in_list(t->w, MODALS);
+        if (keeps_on(x, i + 1) || keeps_on(x, i + 2)) continue;
         if (t->neg && (!strcmp(t->w, "wo") || !strcmp(t->w, "won"))) return true;   /* won't */
         if (could && ((i + 1 < t1 && !strcmp(x->tok[i + 1].w, "help")) ||
                       (i + 2 < t1 && !strcmp(x->tok[i + 1].w, "not") && !strcmp(x->tok[i + 2].w, "help"))))
@@ -5349,6 +5373,9 @@ static SynForm verb_at(const Ctx *x, int k, int c0)
     if (c->kind != 'w') return SV_NONE;
     const Tok *t = &x->tok[c->head];
     if (in_list(t->w, AUX) || in_list(t->w, MODALS)) return SV_FINITE;
+    if (t->neg && (!strcmp(t->w, "wo") || !strcmp(t->w, "ca") || !strcmp(t->w, "sha"))) return SV_FINITE;   /* won't, can't */
+    /* ("he left": not the side) */
+    if (!strcmp(t->w, "left") && k > c0 && x->ch[k - 1].kind == 'n' && x->ch[k - 1].nk == NK_ACTOR) return SV_FINITE;
     /* (a thing's name is one, but for right after who does it: "her hand cups his jaw") */
     if (is_func(t->w) || is_det(t->w) || (t->entEnd && !(k > c0 && x->ch[k - 1].kind == 'n'))) return SV_NONE;
     size_t L = strlen(t->w);
@@ -5424,6 +5451,13 @@ static bool verb_after(Ctx *x, int k, int c0, int c1)
     char sk = 0;
     for (; k < c1 && x->ch[k].kind != 'p' && !splitter(x, k, c0, c1, &sk); k++)
         if (verb_at(x, k, k) == SV_FINITE && !(k > c0 && in_list(chunk_word(x, k - 1), BE))) return true;
+    return false;
+}
+
+static bool holds_verb(const Ctx *x, const Clause *cl)
+{
+    for (int k = cl->c0; k < cl->c1; k++)
+        if (verb_at(x, k, cl->c0) != SV_NONE) return true;
     return false;
 }
 
@@ -5561,6 +5595,15 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
                     q.seg.ofObject = true;
                     q.about = obj;
                 }
+                start = k;
+                verb = true;
+                continue;
+            }
+            /* "can't stop smiling": smiles on */
+            if (keeps_on(x, x->ch[k - 1].t1 - 1)) {
+                PIECE(k);
+                cls[n - 1].governs = true;
+                q.seg.lead = EL_TO;
                 start = k;
                 verb = true;
                 continue;
@@ -5826,18 +5869,26 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
         SynForm v = verb_at(x, k, start);
         if (v == SV_NONE) continue;
         /* "The woman who had hugged William | sits down": a second verb closes the clause about her,
-         * when she's still waiting for hers */
-        if (v == SV_FINITE && verb && !aux && k > start && n > 0 && q.seg.lead == EL_WHO && !q.described &&
-            !word_at(x, k - 1, c1, "to") && seg[n - 1].form == SV_NONE) {
-            bool waiting = true;
-            for (int j = cls[n - 1].c0; j < cls[n - 1].c1 && waiting; j++) waiting = verb_at(x, j, cls[n - 1].c0) == SV_NONE;
+         * when she's still waiting for hers, and whatever is in that one ("The woman who hugged William
+         * before he left | smiles") */
+        bool in = n > 0 && !q.described && (q.seg.lead != EL_MAIN || (q.seg.conj && !q.seg.comma));
+        if (v == SV_FINITE && verb && !aux && k > start && in && !word_at(x, k - 1, c1, "to")) {
+            int her = n - 1;
+            EmoteLink under = q.seg.lead;
+            while (her > 0 && (seg[her].lead != EL_MAIN || (seg[her].conj && !seg[her].comma))) {
+                if (seg[her - 1].lead == EL_MAIN || seg[her].lead == EL_WHO) under = seg[her].lead;
+                if (seg[her].lead == EL_WHO && !holds_verb(x, &cls[her - 1])) break;
+                her--;
+            }
+            if (seg[her].lead == EL_WHO && her > 0) her--;
+            bool waiting = under == EL_WHO && !holds_verb(x, &cls[her]);
             if (waiting) {
                 PIECE(k);
                 start = k;
             }
         }
         verb = true;
-        aux = in_list(w, BE) || in_list(w, MODALS) || !strcmp(w, "had") || !strcmp(w, "has") || !strcmp(w, "have") ||
+        aux = in_list(w, BE) || in_list(w, MODALS) || !strcmp(w, "wo") || !strcmp(w, "ca") || !strcmp(w, "sha") || !strcmp(w, "had") || !strcmp(w, "has") || !strcmp(w, "have") ||
               !strcmp(w, "been") || !strcmp(w, "does") || !strcmp(w, "did") || !strcmp(w, "do");
     }
     PIECE(c1);
@@ -5894,7 +5945,7 @@ static void read_verbs(Ctx *x, Clause *cls, SynSeg *seg, int n)
         }
         for (int t = x->ch[cl->c0].t0; t < x->ch[cl->c1 - 1].t1; t++) {
             if (x->tok[t].neg || !strcmp(x->tok[t].w, "never")) g->neg = true;
-            if (!strcmp(x->tok[t].w, "help")) g->neg = false;   /* "can't help | laughing" */
+            if (!strcmp(x->tok[t].w, "help") || keeps_on(x, t)) g->neg = false;   /* "can't help | laughing" */
         }
         g->modal = unreal_words(x, x->ch[cl->c0].t0, x->ch[cl->c1 - 1].t1);
     }

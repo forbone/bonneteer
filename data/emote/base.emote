@@ -1348,6 +1348,7 @@ phrase push|shove|press|pin|force|slam|back|crowd|drive|shoulder|walk @A ?back|b
 phrase pin @A ?down|back|in_place|there ?against|to|on|beneath|under ?@O  =>  push rel=against need_target gaze hold
 # "pulls you down onto the stool beside him", "shoves him onto the chest": onto that (they sit on
 # it, or lie on a bed: the parser's posture_props)
+phrase drag|pull|haul|tow @A across #floor|ground|room  =>  pull gaze once
 phrase push|shove|knock|pull|drag|throw|tug|draw|tumble|topple @A ?down|back|backward|backwards onto|upon|across @O  =>  push rel=down need_target gaze once
 phrase push|shove|knock|force|press|pull|pin|throw|drag|ease|lower|lay @A down|onto ?the ?#floor|ground  =>  push rel=down need_target gaze once
 phrase push|shove|knock|force|press|pull|pin|throw|drag|ease|lower|lay @A to ?the #floor|ground  =>  push rel=down need_target gaze once
@@ -1461,7 +1462,9 @@ phrase circle|orbit|prowl|stalk|walk|move|pace|step|go|creep ?slowly|around|roun
 phrase circle|orbit ?once|slowly|a_little|again|lazily|idly|back|closer|around  =>  circle context once
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold
 # "legs parting to make space between them", "makes room for you beside her": nobody moves there
-phrase make|leave|clear|open|find ?some|enough|a_little ?more #room|space|gap|place ?for|between|beside|next_to ?@T  =>  nothing
+phrase make|clear|open|find ?some|enough|a_little ?more #room|space|gap|place ?for|between|beside|next_to ?@T  =>  nothing
+# (not "leaves the room")
+phrase leave ?some|enough|a_little ?more #room|space|gap|place for|between|beside|next_to ?@T  =>  nothing
 # "shifts forward on the mattress", "scoots forward on the bench": a lean where they sit, not a step
 phrase shift|scoot|slide|ease|inch|edge|settle ?#{SELFW} forward on|upon|atop #bed|mattress|bench|seat|cushion|couch|sofa|chair|stool|cot|pallet|bedroll|blanket|fur|log|crate|chest|ledge|edge|lap|knee  =>  lean dir=forward once
 phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold weak

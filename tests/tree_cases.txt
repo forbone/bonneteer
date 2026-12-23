@@ -324,3 +324,39 @@ main: She tucks the book  (UNKNOWN 1)
 > He lets her pull him to his feet.
 main: He lets her  (ok 1)
   to: pull him to his feet  (ok 1)
+
+# ---- a subject waiting through more than one clause
+
+> The woman who hugged William before he left smiles, then says that he should sit.
+main: The woman  (ok 1)
+  who: who hugged William  (ok 1)
+    before: he left  (ok 2)
+  on: smiles  (ok 2)
+    and: says  (speech 3)
+      that: that he should sit  (unreal 3)
+
+> Before William, who is sitting on the crate, stands, Mira tells him that she won't leave until he drinks, and hands him the mug.
+main: Mira tells him  (speech 1)
+  before: William  (ok 2)
+    who: who is sitting on the crate  (ok 2)
+    on: stands  (ok 3)
+  that: that she won't leave  (unreal 1)
+    until: he drinks  (unreal 1)
+  and: hands him the mug  (ok 1)
+
+> The woman who hugged William and kissed him smiles.
+main: The woman  (ok 1)
+  who: who hugged William  (ok 1)
+    and: kissed him  (ok 1)
+  on: smiles  (ok 1)
+
+> If William, who is sitting on the crate, stands, she will slap him.
+main: she will slap him  (unreal 1)
+  if: William  (unreal 1)
+    who: who is sitting on the crate  (unreal 1)
+    on: stands  (unreal 1)
+
+> She never stops smiling and waves.
+main: She never stops  (ok 1)
+  to: smiling  (ok 1)
+  and: waves  (ok 1)

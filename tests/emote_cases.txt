@@ -3319,6 +3319,33 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira look t=William hold +
 @end
 
+@case drags-across-the-floor
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She drags William across the floor.*
+@expect
+[1] Mira pull t=William once
+[1] Mira look t=William hold +
+@end
+
+@case leaves-the-room
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She leaves the room.*
+@expect
+[1] Mira retreat i=2 once
+@end
+
+@case leaves-room-for
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She leaves room for William.*
+@expect
+@end
+
 @case tree-noise-makes-her
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
@@ -3326,4 +3353,65 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 *The noise makes her smile.*
 @expect
 [1] Mira express smile once
+@end
+
+@case tree-waits-through-before
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The woman who hugged William before he left waves goodbye.*
+@expect
+[1] Mira hug t=William once
+[2] William retreat i=2 once
+[2] Mira wave t=You once
+[2] Mira look t=You hold +
+@end
+
+@case tree-waits-through-that
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The woman who said that he had knelt laughs.*
+@expect
+[1] Mira laugh once
+@end
+
+@case tree-before-the-woman-who
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Before the woman who hugged him leaves, William waves at her.*
+@expect
+[1] William wave t=Mira once
+[1] William look t=Mira hold +
+[2] Mira hug t=William once
+[2] Mira retreat i=2 once
+@end
+
+@case tree-that-she-cant
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She says she can't stay and waves.*
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+@end
+
+@case tree-cant-stop-smiling
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She can't stop smiling.*
+@expect
+[1] Mira express smile once
+@end
+
+@case tree-never-stops-pacing
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She doesn't stop pacing.*
+@expect
+[1] Mira pace loop
 @end

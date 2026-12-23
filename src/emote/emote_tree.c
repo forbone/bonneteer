@@ -271,6 +271,11 @@ void syn_tree(SynSeg *s, int n)
             if (s[i].parent < 0) s[i].parent = front[nf - 1], s[i].link = EL_BIT;
             continue;
         }
+        /* "Before William, who is sitting, | stands, ...": the verb what's in front was waiting for */
+        if (nf && s[i].lead == EL_MAIN && s[i].form == SV_FINITE && !s[i].subject && open_subject(s, i, front[nf - 1])) {
+            hang(s, i, front[nf - 1], EL_ON, front[nf - 1]);
+            continue;
+        }
         if (nf && s[i].lead == EL_MAIN && !s[i].comma && s[i].conj) {
             attach(s, n, i, i - 1);
             continue;
