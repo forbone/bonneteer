@@ -75,6 +75,13 @@ typedef struct Case {
 } Case;
 
 static const Case CASES[] = {
+    { "sit on the floor",     "*sits down on the floor*",                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "kneel",                "*kneels*",                                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "kneel on both knees",  "*drops to both knees*",                       3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "kneel, then stand",    "*kneels, then stands up*",                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "crouch, then stand",   "*crouches, then stands up*",                  3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "lie down",             "*lies down on the floor*",                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "crawl",                "*gets down on all fours*",                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
     { "bow",                  "*bows*",                                      3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
     { "jump",                 "*jumps*",                                     3.0f, -1, 0, 0, 0, NONE, NONE, 16.0f },
 };

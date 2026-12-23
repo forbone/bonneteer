@@ -417,6 +417,64 @@ static void blend_goals(StageLimbGoal *dst, const StageLimbGoal *a, const StageL
     dst->fist = b->fist;
 }
 
+/* The way a foot goes from one place to another, t 0..1: along the floor in a low step (the
+ * further it goes the higher), turning over through "toes down" when it ends up the other way up
+ * (kneeling, the toes point back): halfway between the two soles there's no telling which way
+ * round, and the foot would flip over in one frame. */
+static void blend_foot(StageLimbGoal *dst, const StageLimbGoal *a, const StageLimbGoal *b, float t)
+{
+    if (!a->on || !b->on) { blend_goals(dst, a, b, t); return; }
+    StageLimbGoal g = *b;
+    Vector3 way = vsub(b->p, a->p);
+    way.y = 0.0f;
+    g.p = Vector3Lerp(a->p, b->p, t);
+    g.p.y += fminf(0.07f, vlen(way) * 0.3f) * sinf(PI * t);
+    g.pole = Vector3Lerp(vnorm(a->pole), vnorm(b->pole), t);
+    Vector3 pa = vnorm(a->palm), pb = vnorm(b->palm), fa = vnorm(a->fwd), fb = vnorm(b->fwd);
+    if (vdot(pa, pb) < -0.8f) {
+        const Vector3 pm = v3(0, 0, 1), fm = v3(0, -1, 0);
+        bool first = t < 0.5f;
+        float u = first ? t * 2.0f : t * 2.0f - 1.0f;
+        g.palm = Vector3Lerp(first ? pa : pm, first ? pm : pb, u);
+        g.fwd = Vector3Lerp(first ? fa : fm, first ? fm : fb, u);
+    } else {
+        g.palm = Vector3Lerp(pa, pb, t);
+        g.fwd = Vector3Lerp(fa, fb, t);
+    }
+    g.w = rig_lerp(a->w, b->w, t);
+    *dst = g;
+}
+
+/* both feet from a to b: one steps, then the other, if they've any way to go (t is the plain 0..1
+ * of the change, not eased) */
+static void step_feet(StageLimbGoal dst[2], const StageLimbGoal a[2], const StageLimbGoal b[2], float t)
+{
+    for (int i = 0; i < 2; i++) {
+        Vector3 way = vsub(b[i].p, a[i].p);
+        way.y = 0.0f;
+        /* how far apart the two steps are: not at all for a shuffle of a few centimetres */
+        float apart = 0.3f * rig_clamp((vlen(way) - 0.05f) / 0.15f, 0.0f, 1.0f);
+        float from = i == 0 ? 0.0f : apart;
+        blend_foot(&dst[i], &a[i], &b[i], rig_smooth((t - from) / (1.0f - apart)));
+    }
+}
+
+/* the feet where a pose has them, as goals (so that they can go somewhere from there) */
+static void feet_of(const Character *c, const Pose *p, StageLimbGoal foot[2])
+{
+    Matrix w[MAX_BONES];
+    rig_compute(c, p, w, NULL);
+    for (int i = 0; i < 2; i++) {
+        Quaternion q = rig_jrot(w, RIG_FOOT[i]);
+        Vector3 hip = rig_jpos(w, RIG_THIGH[i]), knee = rig_jpos(w, RIG_SHIN[i]), ankle = rig_jpos(w, RIG_FOOT[i]);
+        /* the knee where it is, or ahead (or up, on their back) if the leg's straight */
+        Vector3 out = vsub(knee, vmul(vadd(hip, ankle), 0.5f));
+        Vector3 ahead = Vector3RotateByQuaternion(v3(0, 0, 1), rig_jrot(w, RIG_THIGH[i]));
+        goal(&foot[i], ankle, vadd(vmul(out, 8.0f), vmul(ahead, 0.3f)), Vector3RotateByQuaternion(v3(0, 1, 0), q),
+             Vector3RotateByQuaternion(v3(0, 0, 1), q), 1.0f);
+    }
+}
+
 /* leaning on the hands: the back bent forward by deg, spread from the hips to the chest, the
  * neck and head tipped back so the eyes stay ahead; the hips go back as the chest goes forward */
 static void lean_hands_bend(Pose *t, float deg, float over, float s)
@@ -549,9 +607,11 @@ static void posture_full(const Character *c, const StagePostureState *ps, Pose *
         }
         float k = rig_smooth(lieStage);
         pose_blend(&sit, &lie, k, t);
+        /* the feet slide out from under the knees to where they lie */
+        StageLimbGoal lf[2];
+        feet_of(c, &lie, lf);
         for (int i = 0; i < 2; i++) {
-            foot[i] = sf[i];
-            foot[i].w *= 1.0f - rig_smooth(lieStage * 1.6f);
+            blend_foot(&foot[i], &sf[i], &lf[i], k);
             hand[i] = shd[i];
             hand[i].w *= 1.0f - rig_smooth(lieStage * 2.0f);
         }
@@ -704,41 +764,42 @@ void rig_posture(const Character *c, const StagePostureState *ps, float amount, 
     if (ps->kind == SP_STAND || amount <= 0.0f) return;
     amount = rig_clamp(amount, 0.0f, 1.0f);
     Pose t = *p;
-    if (ps->kind == SP_LIE) {
+    if (ps->kind == SP_LIE && amount > 0.5f) {
         /* the first half sits down, the second lies back */
-        if (amount <= 0.5f) {
-            posture_full(c, ps, &t, foot, hand, xf, 0.0f);
-            float k = rig_smooth(amount * 2.0f);
-            pose_blend(p, &t, k, p);
-            for (int i = 0; i < 2; i++) { foot[i].w *= k; hand[i].w *= k; }
-        } else {
-            posture_full(c, ps, &t, foot, hand, xf, (amount - 0.5f) * 2.0f);
-            *p = t;
-        }
+        posture_full(c, ps, &t, foot, hand, xf, (amount - 0.5f) * 2.0f);
+        *p = t;
         return;
     }
-    posture_full(c, ps, &t, foot, hand, xf, 1.0f);
+    if (ps->kind == SP_LIE) amount *= 2.0f;
+    /* The legs aren't blended between the two poses: halfway down, straight legs hang through the
+     * floor. The hips come down and the feet go from where they stand to where they're going. */
+    StageLimbGoal from[2], to[2];
+    feet_of(c, p, from);
+    posture_full(c, ps, &t, to, hand, xf, ps->kind == SP_LIE ? 0.0f : 1.0f);
     float k = rig_smooth(amount);
     pose_blend(p, &t, k, p);
-    for (int i = 0; i < 2; i++) { foot[i].w *= k; hand[i].w *= k; }
+    step_feet(foot, from, to, amount);
+    for (int i = 0; i < 2; i++) hand[i].w *= k;
 }
 
 void rig_posture_blend(const Character *c, const StagePostureState *a, const StagePostureState *b, float t,
                        Pose *p, StageLimbGoal foot[2], StageLimbGoal hand[2], const Matrix *xf)
 {
     t = rig_clamp(t, 0.0f, 1.0f);
-    if (a->kind == SP_STAND) { rig_posture(c, b, t, p, foot, hand, xf); return; }
-    if (b->kind == SP_STAND) { rig_posture(c, a, 1.0f - t, p, foot, hand, xf); return; }
-    Pose pa = *p, pb = *p;
-    StageLimbGoal fa[2], fb[2], ha[2], hb[2];
-    rig_posture(c, a, 1.0f, &pa, fa, ha, xf);
-    rig_posture(c, b, 1.0f, &pb, fb, hb, xf);
-    float k = rig_smooth(t);
-    pose_blend(&pa, &pb, k, p);
-    for (int i = 0; i < 2; i++) {
-        blend_goals(&foot[i], &fa[i], &fb[i], k);
-        blend_goals(&hand[i], &ha[i], &hb[i], k);
+    if (a->kind == SP_STAND) rig_posture(c, b, t, p, foot, hand, xf);
+    else if (b->kind == SP_STAND) rig_posture(c, a, 1.0f - t, p, foot, hand, xf);
+    else {
+        Pose pa = *p, pb = *p;
+        StageLimbGoal fa[2], fb[2], ha[2], hb[2];
+        rig_posture(c, a, 1.0f, &pa, fa, ha, xf);
+        rig_posture(c, b, 1.0f, &pb, fb, hb, xf);
+        float k = rig_smooth(t);
+        pose_blend(&pa, &pb, k, p);
+        step_feet(foot, fa, fb, t);
+        for (int i = 0; i < 2; i++) blend_goals(&hand[i], &ha[i], &hb[i], k);
     }
+    /* once they're lying down the pose has the legs: nothing holds the feet */
+    if (b->kind == SP_LIE && t >= 1.0f) foot[0].w = foot[1].w = 0.0f;
 }
 
 /* ------------------------------------------------------------------ faces */
