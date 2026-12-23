@@ -154,6 +154,7 @@ int emote_script_json(const EmoteScript *s, const EmoteCast *cast, char *buf, in
         put(&o, "{\"start\":%d,\"length\":%d,\"status\":\"%s\",\"actor\":", cl->start, cl->len, emote_clause_status_name(cl->status));
         put_actor(&o, cast, cl->actor);
         put(&o, ",\"group\":%d,\"said\":%s", cl->group, cl->said ? "true" : "false");
+        if (cl->parent >= 0) put(&o, ",\"parent\":%d,\"link\":\"%s\"", cl->parent, emote_link_name(cl->link));
         if (cl->pattern >= 0) {
             put(&o, ",\"pattern\":");
             put_str(&o, emote_pattern_spec(cl->pattern));

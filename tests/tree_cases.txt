@@ -1,0 +1,204 @@
+# Sentences as the trees the parser makes of them (src/emote/emote_tree.c): "> a sentence" of Mira's,
+# then its clauses, each under the one it hangs from:
+#
+#   how it hangs: its words  (what becomes of it, and the step it's done in)
+#
+# how: main, and, on (the rest of the clause, after one inside it), bit (a few words with no verb), while,
+# before, after, until, if, why, without, as if, who, where, that, to. What becomes of it: ok (done, or
+# nothing to do), speech, negated (not done), unreal (told, wanted, over), no actor, UNKNOWN.
+#
+# emote_test --tree --text "*...*" prints one.
+
+# ---- in front, and in the middle
+
+> She waves before leaving.
+main: She waves  (ok 1)
+  before: leaving  (ok 2)
+
+> Before leaving, the woman who had hugged William tells you that she will wait.
+main: the woman  (ok 2)
+  before: leaving  (ok 1)
+  who: who had hugged William  (unreal 2)
+  on: tells you  (speech 2)
+  that: that she will wait  (unreal 2)
+
+> After William leaves, she sits down.
+main: she sits down  (ok 2)
+  after: William leaves  (ok 1)
+
+> Once he has sat down, she kneels beside him.
+main: she kneels beside him  (ok 2)
+  after: he has sat down  (ok 1)
+
+> As he sits, she waves and then leaves.
+main: she waves  (ok 1)
+  while: he sits  (ok 1)
+  and: leaves  (ok 2)
+
+> If he sits and she stands, William waves.
+main: William waves  (unreal 1)
+  if: he sits  (unreal 1)
+    and: she stands  (unreal 1)
+
+> She stands up and, without looking at William, walks to the door.
+main: She stands up  (ok 1)
+  and: walks to the door  (ok 1)
+    without: without looking at William  (negated 1)
+
+> She pulls back before he can kiss her.
+main: She pulls back  (ok 1)
+  before: he can kiss her  (unreal 2)
+
+> Though she wants to leave, she sits down.
+main: she sits down  (ok 1)
+  why: she wants  (ok 1)
+    to: leave  (unreal 1)
+
+# ---- who it's about
+
+> The woman who had hugged William sits down.
+main: The woman  (ok 1)
+  who: who had hugged William  (unreal 1)
+  on: sits down  (ok 1)
+
+> William, whom she had slapped, rubs his cheek.
+main: William  (ok 1)
+  who: she had slapped  (unreal 1)
+  on: rubs his cheek  (ok 1)
+
+> The man she had slapped bows.
+main: The man  (ok 1)
+  who: she had slapped  (unreal 1)
+  on: bows  (ok 1)
+
+> Mira nods and William, who had been kneeling, stands up.
+main: Mira nods  (ok 1)
+  and: William  (ok 1)
+    who: who had been kneeling  (unreal 1)
+    on: stands up  (ok 1)
+
+> Mira, who had been kneeling beside the man who had saved her, stands and bows.
+main: Mira  (ok 1)
+  who: who had been kneeling beside the man  (unreal 1)
+    who: who had saved her  (unreal 1)
+  on: stands  (ok 1)
+    and: bows  (ok 1)
+
+> She hugs the man who had carried the child who had cried.
+main: She hugs the man  (ok 1)
+  who: who had carried the child  (unreal 1)
+    who: who had cried  (unreal 1)
+
+> She looks at William, who nods and sits down.
+main: She looks at William  (ok 1)
+  who: who nods  (ok 1)
+    and: sits down  (ok 1)
+
+> Her eyes, which had been fixed on the door, meet his.
+main: Her eyes  (ok 1)
+  who: had been fixed on the door  (unreal 1)
+  on: meet his  (ok 1)
+
+> Mira stays where she is and reaches for William's wrist, drawing him back to her.
+main: Mira stays where she is  (ok 1)
+  and: reaches for William's wrist  (ok 1)
+    while: drawing him back to her  (ok 1)
+
+> She sits where William had been sitting and waits for him to speak.
+main: She sits  (ok 1)
+  where: William had been sitting  (unreal 1)
+  and: waits for him  (ok 1)
+    to: speak  (unreal 1)
+
+# ---- what the verb says becomes of it
+
+> She refuses to kneel or bow.
+main: She refuses  (ok 1)
+  to: kneel  (negated 1)
+    and: bow  (negated 1)
+
+> She wants to hug him and kiss him, but sits down.
+main: She wants  (ok 1)
+  to: hug him  (unreal 1)
+    and: kiss him  (unreal 1)
+  and: sits down  (ok 1)
+
+> She remembers hugging William and smiles.
+main: She remembers  (ok 1)
+  to: hugging William  (unreal 1)
+  and: smiles  (ok 1)
+
+> She thinks of leaving, but stays, smiling at the man who had asked her to wait.
+main: She thinks of  (ok 1)
+  to: leaving  (unreal 1)
+  and: stays  (ok 1)
+    while: smiling at the man  (ok 2)
+      who: who had asked her  (unreal 2)
+        to: wait  (unreal 2)
+
+> She stops William from leaving and hugs him.
+main: She stops William from  (ok 1)
+  to: leaving  (negated 1)
+  and: hugs him  (ok 1)
+
+> She says that William sat down and that you waved.
+main: She says  (speech 1)
+  that: that William sat down  (unreal 1)
+    and: that you waved  (unreal 1)
+
+> She tells William she'll wait.
+main: She tells William  (speech 1)
+  that: she'll wait  (unreal 1)
+
+> She tells him to sit because she wants to hug him.
+main: She tells him  (speech 1)
+  to: sit  (unreal 1)
+    why: she wants  (unreal 1)
+      to: hug him  (unreal 1)
+
+> She keeps William from falling and helps him sit.
+main: She keeps William from  (ok 1)
+  to: falling  (negated 1)
+  and: helps him sit  (ok 1)
+
+> What she wants is to hug him.
+main: What she wants is  (ok 1)
+  to: hug him  (unreal 1)
+
+> She reaches out as if to touch his face, then stops.
+main: She reaches out  (ok 1)
+  as if: if to touch his face  (no actor 1)
+  and: stops  (ok 2)
+
+# ---- not
+
+> Without looking at him, she waves.
+main: she waves  (ok 1)
+  without: Without looking at him  (negated 1)
+
+> Instead of sitting, she kneels.
+main: she kneels  (ok 1)
+  without: Instead of sitting  (negated 1)
+
+> Not once does she look at him.
+main: Not once does she look at him  (negated 1)
+
+> Neither William nor Mira moves.
+main: Neither William  (negated 1)
+  and: Mira moves  (negated 1)
+
+> She doesn't want to kneel, but she kneels.
+main: She doesn't want  (ok 1)
+  to: kneel  (unreal 1)
+  and: she kneels  (ok 1)
+
+# ---- said over again
+
+> She asks him to sit, but he doesn't.
+main: She asks him  (speech 1)
+  to: sit  (unreal 1)
+  and: he doesn't  (negated 1)
+
+> She bows, and so does William.
+main: She bows  (ok 1)
+  and: so does William  (ok 1)

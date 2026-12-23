@@ -90,6 +90,12 @@ extern const char *const LEX_LOCATION_NOUNS[];
 extern const char *const LEX_JOINS[][2];
 /* irregular forms -> base */
 extern const char *const LEX_IRREGULAR[][2];
+/* Verbs with a clause under them ("refuses to kneel", "remembers hugging him", "says that she sat"),
+ * and what becomes of that clause. A verb that isn't here says nothing against it: "manages to
+ * stand" is standing. */
+enum { VT_TO = 1, VT_ING = 2, VT_FROM = 4, VT_THAT = 8 };   /* to kneel; kneeling; from kneeling; (that) he kneels */
+typedef struct LexFrame { const char *verb; int takes; int fate; } LexFrame;   /* fate: SynFate */
+extern const LexFrame LEX_FRAMES[];
 /* verbs of speech: a clause boundary, never an action */
 extern const char *const LEX_SPEECH_VERBS[];
 /* what a voice does ("her voice drops", "his tone is dry"): about the speech, not the body */

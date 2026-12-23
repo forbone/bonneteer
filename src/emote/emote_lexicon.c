@@ -2,6 +2,7 @@
  * data/emote/base.emote, read by emote_vocab.c.
  */
 #include "emote/emote_lexicon.h"
+#include "emote/emote_tree.h"
 
 #include <stddef.h>
 
@@ -218,7 +219,7 @@ const char *const LEX_JOINS[][2] = {
     { "again and again", "again_and_again" }, { "three times", "three_times" }, { "upper arm", "upper_arm" },
     { "shoulder blade", "shoulder_blade" }, { "small of her back", "small_of_back" }, { "small of his back", "small_of_back" },
     { "small of their back", "small_of_back" }, { "small of your back", "small_of_back" }, { "small of my back", "small_of_back" }, { "cross legged", "cross-legged" },
-    { "eye contact", "eye_contact" }, { "instead of", "instead_of" }, { "rather than", "rather_than" },
+    { "eye contact", "eye_contact" }, { "instead of", "instead_of" }, { "as soon as", "as_soon_as" }, { "rather than", "rather_than" },
     { "to stand beside", "to_stand_beside" }, { "to stand next to", "to_stand_next_to" }, { "to stand by", "to_stand_by" },
     { "to stand near", "to_stand_near" }, { "to face", "to_face" }, { "out of the way", "out_of_the_way" },
     { "to the side", "to_the_side" }, { "slow clap", "slow_clap" }, { "at attention", "at_attention" },
@@ -275,6 +276,35 @@ const char *const LEX_IRREGULAR[][2] = {
     { "trod", "tread" }, { "lost", "lose" }, { "left", "leave" }, { "sent", "send" }, { "spent", "spend" }, { "lent", "lend" },
     { "half-step", "step" }, { "half-steps", "step" },
     { NULL, NULL }
+};
+
+const LexFrame LEX_FRAMES[] = {
+    /* not done */
+    { "fail", VT_TO, SF_NOT }, { "refuse", VT_TO, SF_NOT }, { "forget", VT_TO, SF_NOT }, { "neglect", VT_TO, SF_NOT },
+    { "decline", VT_TO, SF_NOT }, { "avoid", VT_ING, SF_NOT }, { "resist", VT_ING, SF_NOT }, { "refrain", VT_FROM, SF_NOT },
+    { "keep", VT_FROM, SF_NOT }, { "stop", VT_FROM, SF_NOT }, { "prevent", VT_FROM, SF_NOT }, { "restrain", VT_FROM, SF_NOT },
+    { "hold", VT_FROM, SF_NOT }, { "save", VT_FROM, SF_NOT }, { "discourage", VT_FROM, SF_NOT }, { "abstain", VT_FROM, SF_NOT },
+    { "shrink", VT_FROM, SF_NOT }, { "deny", VT_ING | VT_THAT, SF_TOLD },
+    /* done once, not now */
+    { "remember", VT_ING, SF_PAST }, { "recall", VT_ING | VT_THAT, SF_PAST }, { "regret", VT_ING, SF_PAST },
+    { "admit", VT_ING | VT_THAT, SF_PAST }, { "mention", VT_ING | VT_THAT, SF_PAST }, { "describe", VT_ING, SF_PAST },
+    /* wanted, asked for, thought of */
+    { "want", VT_TO, SF_TOLD }, { "wish", VT_TO | VT_THAT, SF_TOLD }, { "long", VT_TO, SF_TOLD }, { "mean", VT_TO, SF_TOLD },
+    { "intend", VT_TO, SF_TOLD }, { "plan", VT_TO, SF_TOLD }, { "hope", VT_TO | VT_THAT, SF_TOLD }, { "yearn", VT_TO, SF_TOLD },
+    { "need", VT_TO, SF_TOLD }, { "desire", VT_TO, SF_TOLD }, { "crave", VT_TO, SF_TOLD }, { "itch", VT_TO, SF_TOLD },
+    { "ache", VT_TO, SF_TOLD }, { "aim", VT_TO, SF_TOLD }, { "threaten", VT_TO, SF_TOLD }, { "promise", VT_TO | VT_THAT, SF_TOLD },
+    { "offer", VT_TO, SF_TOLD }, { "agree", VT_TO | VT_THAT, SF_TOLD }, { "hesitate", VT_TO, SF_TOLD },
+    { "dream", VT_TO | VT_ING, SF_TOLD }, { "think", VT_ING | VT_THAT, SF_TOLD }, { "imagine", VT_ING | VT_THAT, SF_TOLD },
+    { "consider", VT_ING, SF_TOLD }, { "contemplate", VT_ING, SF_TOLD }, { "picture", VT_ING, SF_TOLD },
+    { "suggest", VT_ING | VT_THAT, SF_TOLD }, { "propose", VT_ING | VT_THAT, SF_TOLD }, { "risk", VT_ING, SF_TOLD },
+    { "dread", VT_ING, SF_TOLD }, { "fear", VT_ING | VT_THAT, SF_TOLD }, { "expect", VT_TO | VT_THAT, SF_TOLD },
+    { "ask", VT_TO, SF_TOLD }, { "demand", VT_TO | VT_THAT, SF_TOLD },
+    /* said */
+    { "say", VT_THAT, SF_TOLD }, { "tell", VT_THAT, SF_TOLD }, { "believe", VT_THAT, SF_TOLD }, { "claim", VT_TO | VT_THAT, SF_TOLD },
+    { "swear", VT_TO | VT_THAT, SF_TOLD }, { "insist", VT_THAT, SF_TOLD }, { "explain", VT_THAT, SF_TOLD },
+    { "warn", VT_THAT, SF_TOLD }, { "declare", VT_THAT, SF_TOLD }, { "announce", VT_THAT, SF_TOLD }, { "suppose", VT_THAT, SF_TOLD },
+    { "pray", VT_TO | VT_THAT, SF_TOLD }, { "doubt", VT_THAT, SF_TOLD }, { "whisper", VT_THAT, SF_TOLD }, { "murmur", VT_THAT, SF_TOLD },
+    { NULL, 0, 0 }
 };
 
 const char *const LEX_SPEECH_VERBS[] = {

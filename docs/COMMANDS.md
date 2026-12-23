@@ -75,6 +75,22 @@ Each `EmoteClause` covers bytes `[start, start + len)` of the text and has a `st
 | `ECS_UNREAL` | `unreal` | Not happening now: "if he moves", "she could hug him", "wants to", a question, the order in "tells him to sit". |
 | `ECS_UNKNOWN` | `unknown` | About someone, but nothing in the vocabulary matched. These are the to-do list. |
 
+A sentence's clauses hang from each other. `parent` is the index of the clause one hangs from (-1 for the sentence's own), and `link` says how:
+
+| Link | JSON | Example (the clause that hangs is in bold) |
+|---|---|---|
+| `EL_MAIN` | `main` | The sentence's own clause. |
+| `EL_AND` | `and` | She smiles **and waves**. |
+| `EL_ON` | `on` | The woman who hugged him **sits down**: the rest of a clause, after one inside it. |
+| `EL_BIT` | `bit` | She waits, **arms crossed**: a few words with no verb. |
+| `EL_WHILE`, `EL_BEFORE`, `EL_AFTER`, `EL_UNTIL` | `while`, `before`, `after`, `until` | She waves **before leaving**. |
+| `EL_IF`, `EL_WHY` | `if`, `why` | She'll wave **if he sits**; she waits **because he asked**. |
+| `EL_WITHOUT`, `EL_AS_IF` | `without`, `as if` | She waves **without looking**; she smiles **as though he'd sat**. |
+| `EL_WHO`, `EL_WHERE` | `who`, `where` | She hugs the man **who is sitting on the crate**. |
+| `EL_THAT`, `EL_TO` | `that`, `to` | She says **that he sat**; she refuses **to kneel**. |
+
+Any of them can hold more of the same. What the clause above says goes for everything under it: in "She says that William sat down and that you waved" neither happens. `emote_test --tree --text "*...*"` prints a sentence's tree, and [tests/tree_cases.txt](../tests/tree_cases.txt) has forty.
+
 ## Positions
 
 Some behaviours (marked `position` in a vocabulary file) are for two people and last from one message to the next. Later messages carry them on ("keeps going", "faster", "slows down"), and they end when either person gets up or goes somewhere else. `EmoteContext` tracks them. The base vocabulary's positions are sexual ones so far (`oral`, `from_behind`, `riding`, `stroking`); the mechanism works for anything two people do together over time.
@@ -98,7 +114,7 @@ Some behaviours (marked `position` in a vocabulary file) are for two people and 
     { "start": 41, "length": 33, "status": "ok", "actor": "Mira", "group": 0, "said": false,
       "pattern": "place|put|rest|lay|set|press|plant|settle|drape|clap|flatten|... #hand|palm|... on|upon|... @T ?@Q" },
     { "start": 79, "length": 6, "status": "ok", "actor": "Mira", "group": 0, "said": false,
-      "pattern": "smile|beam|simper" }
+      "parent": 1, "link": "and", "pattern": "smile|beam|simper" }
   ],
   "narration": [
     { "start": 41, "length": 45, "with": true, "group": 0, "lastGroup": 0, "actor": "Mira" }
@@ -106,7 +122,7 @@ Some behaviours (marked `position` in a vocabulary file) are for two people and 
 }
 ```
 
-Fields that don't apply are left out: `expression`, `arms`, `target`, `object`, `effector`, `side`, `relation`, `axis`, `near`, `count`, `kind` (`piece` or `behaviour` for vocabulary actions), `pattern`. Target kinds are `actor`, `prop`, `surface` and `direction`; a target can have a `side` (`left`, `right`, `both`). `start` and `length` are byte offsets into the UTF-8 text.
+Fields that don't apply are left out: `expression`, `arms`, `target`, `object`, `effector`, `side`, `relation`, `axis`, `near`, `count`, `kind` (`piece` or `behaviour` for vocabulary actions), `pattern`, `parent` and `link` (a sentence's own clause hangs from nothing). Target kinds are `actor`, `prop`, `surface` and `direction`; a target can have a `side` (`left`, `right`, `both`). `start` and `length` are byte offsets into the UTF-8 text.
 
 ## Pieces: the bones
 

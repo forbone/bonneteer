@@ -126,6 +126,83 @@ static void print_parse(const EmoteCase *c, bool clauses)
     }
 }
 
+/* The clauses as the tree they make, each under the one it hangs from, with how it hangs, what became
+ * of it and the group it's played in. */
+static int tree_from(const EmoteScript *s, const char *text, int parent, int depth, char *out, int size)
+{
+    int n = 0;
+    for (int i = 0; i < s->clauseCount && n < size; i++) {
+        const EmoteClause *cl = &s->clauses[i];
+        if (cl->said || cl->parent != parent) continue;
+        n += snprintf(out + n, (size_t)(size - n), "%*s%s: %.*s  (%s %d)\n", depth * 2, "", emote_link_name(cl->link), cl->len,
+                      text + cl->start, status_name(cl->status), cl->group + 1);
+        if (n < size) n += tree_from(s, text, i, depth + 1, out + n, size - n);
+    }
+    return n < size ? n : size;
+}
+
+static void print_tree(const EmoteCase *c)
+{
+    EmoteCast cast;
+    build_cast(&cast, c);
+    static EmoteScript s;
+    static char buf[16384];
+    parse_case(c, &cast, &s);
+    buf[0] = 0;
+    tree_from(&s, c->text, -1, 0, buf, sizeof buf);
+    printf("%s", buf);
+}
+
+/* tests/tree_cases.txt: "> a sentence", then the tree it makes, as --tree prints it. */
+static int run_trees(const char *name, int *total)
+{
+    char path[600];
+    snprintf(path, sizeof path, "%s/%s", g_dir, name);
+    char *data = emote_read_file(path);
+    if (!data) { printf("can't read %s\n", path); return 1; }
+    int n = 0, fails = 0;
+    static char want[8192], got[16384];
+    char *l = data;
+    while (l && *l) {
+        char *e = strchr(l, '\n');
+        if (strncmp(l, "> ", 2)) {
+            l = e ? e + 1 : NULL;
+            continue;
+        }
+        EmoteCase c;
+        memset(&c, 0, sizeof c);
+        snprintf(c.cast, sizeof c.cast, "%s", EMOTE_DEFAULT_CAST);
+        snprintf(c.speaker, sizeof c.speaker, "Mira");
+        int k = e ? (int)(e - l) - 2 : (int)strlen(l) - 2;
+        while (k > 0 && l[2 + k - 1] == '\r') k--;
+        snprintf(c.text, sizeof c.text, "*%.*s*", k, l + 2);
+        int w = 0;
+        for (l = e ? e + 1 : NULL; l && *l && *l != '\n' && *l != '\r' && *l != '>'; l = e ? e + 1 : NULL) {
+            e = strchr(l, '\n');
+            int m = e ? (int)(e - l) : (int)strlen(l);
+            while (m > 0 && l[m - 1] == '\r') m--;
+            w += snprintf(want + w, sizeof want - (size_t)w, "%.*s\n", m, l);
+            if (w >= (int)sizeof want - 1) break;
+        }
+        want[w] = 0;
+        EmoteCast cast;
+        build_cast(&cast, &c);
+        static EmoteScript s;
+        parse_case(&c, &cast, &s);
+        got[0] = 0;
+        tree_from(&s, c.text, -1, 0, got, sizeof got);
+        n++;
+        if (strcmp(want, got)) {
+            fails++;
+            printf("FAIL %s: %s\n  want:\n%s  got:\n%s", name, c.text, want, got);
+        }
+    }
+    printf("%s: %d/%d pass\n", name, n - fails, n);
+    free(data);
+    *total += n;
+    return fails;
+}
+
 static void parse_to(const EmoteCase *c, char *buf, int size)
 {
     EmoteCast cast;
@@ -753,11 +830,12 @@ int main(int argc, char **argv)
 {
     const char *text = NULL, *speaker = "Mira", *castSpec = NULL, *logDir = NULL, *sentFile = NULL;
     const char *propsFile = "examples/props.txt", *corpusFile = NULL, *llmFile = NULL;
-    bool update = false, cov = false, mods = false, show = false, phrases = false;
+    bool update = false, cov = false, mods = false, show = false, phrases = false, tree = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--update")) update = true;
         else if (!strcmp(argv[i], "--coverage")) cov = true;
         else if (!strcmp(argv[i], "--phrases")) phrases = true;
+        else if (!strcmp(argv[i], "--tree")) tree = true;
         else if (!strcmp(argv[i], "--chunks")) emote_debug_chunks = true;
         else if (!strcmp(argv[i], "--trace-matches")) emote_set_match_hook(trace_match, NULL);
         else if (!strcmp(argv[i], "--mods")) mods = true;
@@ -786,7 +864,8 @@ int main(int argc, char **argv)
         snprintf(c.cast, sizeof c.cast, "%s", castSpec ? castSpec : EMOTE_DEFAULT_CAST);
         snprintf(c.speaker, sizeof c.speaker, "%s", speaker);
         snprintf(c.text, sizeof c.text, "%s", text);
-        print_parse(&c, true);
+        if (tree) print_tree(&c);
+        else print_parse(&c, true);
         if (emote_vocab_messages()[0]) printf("vocabulary:\n%s", emote_vocab_messages());
         return 0;
     }
@@ -805,6 +884,7 @@ int main(int argc, char **argv)
     int total = 0, fails = 0;
     fails += run_file("emote_cases.txt", true, &total);
     fails += run_file("emote_golden.txt", false, &total);
+    fails += run_trees("tree_cases.txt", &total);
     fails += score_file("emote_key_cases.txt", false);
     fails += score_file("emote_key_cases_nsfw.txt", true);
     /* the same parser with mods/ on top */

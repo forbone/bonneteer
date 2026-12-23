@@ -2943,3 +2943,90 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira move t=chest rel=next_to hold
 [2] Mira kick eff=foot t=chest i=0.4 once
 @end
+
+# ---- clauses in clauses (what each sentence makes of them is in tree_cases.txt)
+
+@case tree-who-had-hugged
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The woman who had hugged William sits down.*
+@expect
+[1] Mira sit hold
+@end
+
+@case tree-whom-she-had-slapped
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William, whom she had slapped, rubs his cheek.*
+@expect
+[1] William stroke t=William.cheek once
+@end
+
+@case tree-looks-at-him-who-nods
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She looks at William, who nods and sits down.*
+@expect
+[1] Mira look t=William hold
+[1] William nod t=Mira once
+[1] William look t=Mira hold +
+[1] William sit hold
+@end
+
+@case tree-remembers-hugging
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She remembers hugging William and smiles.*
+@expect
+[1] Mira express smile once
+@end
+
+@case tree-stops-from-leaving
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She stops William from leaving and hugs him.*
+@expect
+[1] Mira hug t=William once
+@end
+
+@case tree-refuses-to-kneel-or
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She refuses to kneel or bow, and sits down.*
+@expect
+[1] Mira sit hold
+@end
+
+@case tree-without-looking-no-look
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Without looking at him, she waves at William.*
+@expect
+[1] Mira wave t=William once
+@end
+
+@case tree-asked-but-he-doesnt
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She asks him to sit, but he doesn't.*
+@expect
+@end
+
+@case tree-waits-until-he-has
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She waits until William has sat down, then kneels in front of him.*
+@expect
+[1] William sit hold
+[2] Mira kneel t=William rel=front hold
+[2] Mira look t=William hold +
+@end
