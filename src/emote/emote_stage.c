@@ -33,7 +33,6 @@ enum {
 enum { WAIT_ARRIVE = 1, WAIT_DEP = 2, WAIT_WALK = 4, WAIT_SETTLE = 8 };
 
 #define WALK_SPEED  1.15f
-#define CLIP_SPEED  1.30f   /* the ground speed the walk clip's stride matches */
 #define CRAWL_SPEED 0.42f
 #define TURN_RATE   4.0f
 
@@ -4317,8 +4316,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
     bool walk = a->speed > 0.08f && !crawl;
     if (walk && c->anim.base != anim_walk()) animator_set_base(&c->anim, anim_walk(), 0.2f);
     else if (!walk && c->anim.base == anim_walk()) animator_set_base(&c->anim, anim_idle(), 0.3f);
-    /* a run is the walk sped up (there's no run clip): past 1.5x the stride lengthens instead */
-    c->anim.speed = walk ? clampf(a->speed / CLIP_SPEED, 0.5f, 2.1f) : 1.0f;
+    c->anim.speed = 1.0f;   /* (emote_stage_feet.c keeps the walk in step with the feet) */
 }
 
 /* ------------------------------------------------------------------ building the pose */
@@ -4924,7 +4922,8 @@ static void body_clear(EmoteStage *s, int ai, Pose *p, float dt)
         for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !mouth; i++) {
             const StageAct *x = &s->acts[i];
             if (!x->live || x->ending) continue;
-            mouth = (x->w > 0.0f && head_contact(x) && ((x->actor == ai && x->tactor == bi) || (x->actor == bi && x->tactor == ai))) ||
+            /* (from when they set off for it: else the one whose shoulder it is backs away) */
+            mouth = (head_contact(x) && ((x->actor == ai && x->tactor == bi) || (x->actor == bi && x->tactor == ai))) ||
                     (x->actor == ai && x->tactor == bi && x->cmd.near > 0.0f && (x->chans & CH_POSTURE));
         }
         if (mouth) continue;
@@ -5981,6 +5980,7 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
 {
     StageActor *a = &s->actors[ai];
     Character *c = a->ch;
+    if (!s->bindPose) stage_feet_step(a, dt);
     character_animate(c, dt, s->bindPose);
     if (s->bindPose) {
         character_finish(c, dt);
@@ -5988,6 +5988,8 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
     }
     Pose *p = &c->pose;
     Matrix xf = axf(a);
+    StageLimbGoal stood[2];
+    bool onFeet = stage_feet_pose(a, p, stood);
     for (int h = 0; h < 2; h++) {
         memset(&a->hand[h], 0, sizeof a->hand[h]);
         memset(&a->foot[h], 0, sizeof a->foot[h]);
@@ -5998,6 +6000,8 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
     float pt = a->postDur > 0.0f ? clampf(a->postT / a->postDur, 0.0f, 1.0f) : 1.0f;
     rig_posture_blend(c, &a->prevPost, &a->post, pt, p, a->foot, a->hand, &xf);
     crawl_cycle(a);
+    /* on their feet: they stay where they are, whatever the hips do from here on */
+    if (onFeet && upright(a)) for (int h = 0; h < 2; h++) a->foot[h] = stood[h];
 
     StageAct *acts[EMOTE_STAGE_MAX_ACTS];
     int n = acts_of(s, ai, acts);

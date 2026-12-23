@@ -65,6 +65,12 @@ void rig_posture(const Character *c, const StagePostureState *ps, float amount, 
 void rig_posture_blend(const Character *c, const StagePostureState *a, const StagePostureState *b, float t,
                        Pose *p, StageLimbGoal foot[2], StageLimbGoal hand[2], const Matrix *actorXf);
 
+/* Feet on the floor (emote_stage_feet.c): this frame's steps, after the body has moved and before
+ * the clip is sampled; then the legs, on the pose the clip gave. */
+void stage_feet_reset(StageActor *a);
+void stage_feet_step(StageActor *a, float dt);
+bool stage_feet_pose(StageActor *a, Pose *p, StageLimbGoal hold[2]);
+
 /* Faces: the absolute face an expression aims for (from the resting face), and mixing. */
 void rig_face_target(int expr, const FaceParams *rest, FaceParams *out);
 void rig_face_mix(FaceParams *f, const FaceParams *target, float w);

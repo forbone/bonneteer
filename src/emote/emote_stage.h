@@ -152,6 +152,17 @@ typedef struct StageLimbGoal {
     bool fist;
 } StageLimbGoal;
 
+/* a foot on the floor, or stepping (emote_stage_feet.c) */
+typedef struct StageFoot {
+    Vector3 at;          /* world, on the floor: under the ankle, the foot flat */
+    float yaw;
+    bool up;             /* swinging from `from`, t 0..1 of a step dur seconds long */
+    float t, dur;
+    Vector3 from;
+    float fromYaw;
+    float roll;          /* degrees: up over the ball (+) or back on the heel (-) */
+} StageFoot;
+
 typedef struct StageActor {
     Character *ch;
     int cast;                    /* EmoteCast actor index */
@@ -165,8 +176,6 @@ typedef struct StageActor {
     bool goalFace, goalKeepFacing;   /* keepFacing: back away without turning round */
     int goalAct;                 /* the act that asked for it (-1) */
     float speed;                 /* current ground speed */
-    float walkW;                 /* 0 idle .. 1 walking (for the clip choice) */
-    bool walking;
     float turnTo;                /* in-place turn target (radians), when turning */
     bool turning;
     float stuckT;
@@ -174,6 +183,13 @@ typedef struct StageActor {
     int arrived;                 /* the act whose goal was just reached (-1) */
     float speedMul;              /* "slowly", "quickly" */
     float crawlPhase;
+    StageFoot feet[2];           /* left, right */
+    float gait;                  /* 0..1 through a stride (0: the right foot comes down) */
+    float gaitW;                 /* how much of a full walk it is, 0 standing .. 1 */
+    bool gaitOn, feetSet;
+    int lastFoot;                /* the last to step */
+    Vector3 feetPos;             /* where the body was when they last looked */
+    float feetYaw, feetTurn;     /* ... which way it faced, and how fast it's turning */
 
     /* posture */
     StagePostureState post, prevPost;
@@ -201,8 +217,6 @@ typedef struct StageActor {
 
     /* this frame */
     StageLimbGoal hand[2], foot[2];
-    bool feetPlanted;
-    Vector3 footLock[2];         /* world: where each foot is planted (posture) */
     float bend;                  /* forward bend for reaching low (radians) */
     float reachLean;
     float clearLean;           /* straightened up out of someone else's body (degrees, eased) */

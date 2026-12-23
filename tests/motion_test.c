@@ -1,6 +1,6 @@
 /* motion_test.c - how people move, frame by frame, headless.
  *
- *   motion_test [--verbose] [--only WORD] [--trace]
+ *   motion_test [--verbose] [--only WORD] [--part K/N] [--trace]
  *
  * stage_test looks at where everyone ends up; this looks at the way there. Each case plays one
  * line on a bare stage at 60 frames a second and measures:
@@ -16,7 +16,8 @@
  * and, without a stage, the clips and the pieces (data/emote): how far a joint drifts between
  * two keys that are the same, and whether a loop's end runs on into its start.
  *
- * Every measurement has a limit; it exits with 1 if any is over. Opens a hidden window
+ * Every measurement has a limit; it exits with 1 if any is over. --part 2/4 does the second
+ * quarter of the cases, to run the four side by side. Opens a hidden window
  * (characters build their meshes).
  */
 #include <math.h>
@@ -42,6 +43,7 @@
 static int g_checks, g_failed;
 static bool g_verbose, g_trace;
 static const char *g_only;
+static int g_part = 1, g_partCount = 1;
 
 static void check(const char *what, const char *measure, float got, float limit, bool atLeast)
 {
@@ -75,6 +77,13 @@ typedef struct Case {
 } Case;
 
 static const Case CASES[] = {
+    { "walk over",            "*walks over to William*",                     4.0f, -1, 0, 0, 'f', 2.5f, 0.06f, 14.0f },
+    { "walk slowly",          "*slowly walks over to William*",              4.0f, -1, 0, 0, 'f', 2.5f, 0.06f, 14.0f },
+    { "hurry over",           "*rushes over to William*",                    4.0f, -1, 0, 0, 'f', 2.5f, 0.08f, 14.0f },
+    { "a step closer",        "*takes a step closer to William*",            2.0f, -1, 0, 0, 'f', 0.4f, 0.10f, 14.0f },
+    { "back away",            "*backs away from William*",                   1.2f, -1, 0, 0, 'b', 0.8f, 0.08f, 14.0f },
+    { "a step back",          "*takes a step back*",                         1.2f, -1, 0, 0, 'b', 0.4f, 0.10f, 14.0f },
+    { "turn round",           "*turns around*",                              3.0f, -1, 0, 0, 0,   NONE, 0.05f, 14.0f },
     { "sit on the floor",     "*sits down on the floor*",                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
     { "kneel",                "*kneels*",                                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
     { "kneel on both knees",  "*drops to both knees*",                       3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
@@ -84,6 +93,7 @@ static const Case CASES[] = {
     { "crawl",                "*gets down on all fours*",                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
     { "bow",                  "*bows*",                                      3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
     { "jump",                 "*jumps*",                                     3.0f, -1, 0, 0, 0, NONE, NONE, 16.0f },
+    { "stop and sit",         "*walks over to William and sits down on the floor*", 4.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
 };
 
 /* the sole of a foot, in the world: under the heel (0) and under the ball (1) */
@@ -276,8 +286,9 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--verbose")) g_verbose = true;
         else if (!strcmp(argv[i], "--trace")) g_trace = true;
         else if (!strcmp(argv[i], "--only") && i + 1 < argc) g_only = argv[++i];
+        else if (!strcmp(argv[i], "--part") && i + 1 < argc && sscanf(argv[i + 1], "%d/%d", &g_part, &g_partCount) == 2 && g_partCount > 0) i++;
         else {
-            fprintf(stderr, "usage: motion_test [--verbose] [--only WORD] [--trace]\n");
+            fprintf(stderr, "usage: motion_test [--verbose] [--only WORD] [--part K/N] [--trace]\n");
             return 2;
         }
     }
@@ -295,9 +306,9 @@ int main(int argc, char **argv)
         emote_cast_add_prop(&g_cast, in->name, in->aliases, in->flags & 63u);
     }
     emote_mods_reload(NULL, false, NULL);   /* the pieces */
-    clips();
+    if (g_part == 1) clips();
     for (int i = 0; i < (int)(sizeof CASES / sizeof CASES[0]); i++)
-        if (!g_only || strstr(CASES[i].name, g_only)) run(&CASES[i]);
+        if (i % g_partCount == g_part - 1 && (!g_only || strstr(CASES[i].name, g_only))) run(&CASES[i]);
     for (int i = 0; i < 2; i++) character_parts_free(&g_parts[i]);
     CloseWindow();
     printf("%d of %d motion checks hold\n", g_checks - g_failed, g_checks);

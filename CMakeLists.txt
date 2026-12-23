@@ -117,6 +117,7 @@ if(BONNETEER_STAGE)
     add_library(bonneteer_stage STATIC
         src/emote/emote_stage.c
         src/emote/emote_stage_rig.c
+        src/emote/emote_stage_feet.c
         src/character/anim_library.c
         src/character/animation.c
         src/character/character.c
