@@ -11,7 +11,7 @@ Each line is read with speaker Mira and the cast You, William (he) and Mira (she
 
 | | Correct | Correct or partial |
 |---|---:|---:|
-| Grammar features (68) | 87% | 94% |
+| Grammar features (68) | 91% | 96% |
 | Everyday prose (278 sentences) | 86% | 95% |
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="img/coverage-summary-dark.svg"><img src="img/coverage-summary.svg" alt="Correct, partial, wrong and nothing, for the grammar and everyday sets"></picture>
@@ -20,7 +20,7 @@ Each line is read with speaker Mira and the cast You, William (he) and Mira (she
 
 ## Grammar
 
-Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded then. Source: [tests/coverage/grammar.txt](../tests/coverage/grammar.txt).
+Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 were regraded then. Source: [tests/coverage/grammar.txt](../tests/coverage/grammar.txt).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="img/coverage-grammar-dark.svg"><img src="img/coverage-grammar.svg" alt="Grammar probes by feature group: correct, partial, wrong, nothing"></picture>
 
@@ -31,15 +31,15 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Start, stop, keep | 4 | 0 | 0 | 0 | 4 | `████████████████████` 100% |
 | Negation | 5 | 0 | 0 | 0 | 5 | `████████████████████` 100% |
 | Conditionals | 2 | 2 | 0 | 0 | 4 | `██████████░░░░░░░░░░` 50% |
-| Order in time | 4 | 1 | 0 | 0 | 5 | `████████████████░░░░` 80% |
+| Order in time | 5 | 0 | 0 | 0 | 5 | `████████████████████` 100% |
 | At the same time | 4 | 0 | 0 | 0 | 4 | `████████████████████` 100% |
-| Clauses inside clauses | 0 | 2 | 0 | 0 | 2 | `░░░░░░░░░░░░░░░░░░░░` 0% |
-| Who does it | 7 | 0 | 2 | 0 | 9 | `████████████████░░░░` 78% |
+| Clauses inside clauses | 1 | 1 | 0 | 0 | 2 | `██████████░░░░░░░░░░` 50% |
+| Who does it | 8 | 0 | 1 | 0 | 9 | `██████████████████░░` 89% |
 | States and light verbs | 4 | 0 | 0 | 0 | 4 | `████████████████████` 100% |
 | Adverbs | 5 | 0 | 0 | 0 | 5 | `████████████████████` 100% |
 | Where | 5 | 0 | 1 | 0 | 6 | `█████████████████░░░` 83% |
 | Sentence types | 7 | 0 | 1 | 0 | 8 | `██████████████████░░` 88% |
-| **All** | **59** | **5** | **4** | **0** | **68** | `█████████████████░░░` **87%** |
+| **All** | **62** | **3** | **3** | **0** | **68** | `██████████████████░░` **91%** |
 
 ### What it gets wrong or half right
 
@@ -47,11 +47,8 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 |---|---|---|---|---|
 | conditional when | *When William sits, she stands.* | `William sit hold; Mira stand hold` | partial | both happen at once, not one after the other |
 | unless | *She smiles unless William frowns.* | `Mira express smile once` | partial | smiles; the unless-clause is dropped rather than checked |
-| before | *Before leaving, she waves at William.* | `Mira retreat i=2 once; Mira wave t=William once; Mira look t=William hold +` | partial | waves and leaves at the same time |
 | purpose to-infinitive | *She walks to the door to leave.* | `Mira move t=door rel=to hold; Mira retreat i=2 once` | partial | walks to the door and leaves in the same beat |
-| relative clause | *She hugs the man who is sitting on the crate.* | `Mira hug t=William once; Mira sit t=crate hold` | partial | hugs William, but Mira also sits on the crate |
 | plural subject | *They kiss.* | `(nothing)` | wrong | not understood with three people present, even after context |
-| ellipsis too | *William sits. Mira does too.* | `William sit hold` | wrong | "does too" not understood |
 | distance phrase | *She stands inches from William's face.* | `Mira stand hold` | wrong | stands where she is |
 | metaphor | *Her gaze is a knife.* | `(nothing)` | wrong | read as nothing to act out |
 
@@ -85,7 +82,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | 24 | Conditionals | unless | *She smiles unless William frowns.* | `Mira express smile once` | partial |
 | 25 | Conditionals | as if | *She smiles as if nothing happened.* | `Mira express smile once` | correct |
 | 26 | Order in time | sequence then | *She stands up, then walks to the door.* | `Mira stand hold; Mira move t=door rel=to hold` | correct |
-| 27 | Order in time | before | *Before leaving, she waves at William.* | `Mira retreat i=2 once; Mira wave t=William once; Mira look t=William hold +` | partial |
+| 27 | Order in time | before | *Before leaving, she waves at William.* | `Mira wave t=William once; Mira look t=William hold +; Mira retreat i=2 once` | correct |
 | 28 | Order in time | after | *After a moment, she nods.* | `Mira nod t=You once; Mira look t=You hold +` | correct |
 | 29 | Order in time | until | *She stares at William until he looks away.* | `Mira look t=William i=1.2 hold; William look_away hold` | correct |
 | 30 | At the same time | simultaneous while | *She smiles while waving at William.* | `Mira express smile once; Mira wave t=William once; Mira look t=William hold +` | correct |
@@ -93,12 +90,12 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | 32 | At the same time | participle lead | *Smiling, she waves at William.* | `Mira express smile once; Mira wave t=William once; Mira look t=William hold +` | correct |
 | 33 | At the same time | participle trail | *She walks to the door, glancing back at William.* | `Mira move t=door rel=to hold; Mira glance t=William once` | correct |
 | 34 | Clauses inside clauses | purpose to-infinitive | *She walks to the door to leave.* | `Mira move t=door rel=to hold; Mira retreat i=2 once` | partial |
-| 35 | Clauses inside clauses | relative clause | *She hugs the man who is sitting on the crate.* | `Mira hug t=William once; Mira sit t=crate hold` | partial |
+| 35 | Clauses inside clauses | relative clause | *She hugs the man who is sitting on the crate.* | `Mira hug t=William once; William sit t=crate hold` | correct |
 | 36 | Who does it | passive | *William is hugged by Mira.* | `Mira hug t=William once` | correct |
 | 37 | Who does it | reciprocal each other | *William and Mira hug each other.* | `William hug t=Mira once; Mira hug t=William once` | correct |
 | 38 | Who does it | plural subject | *They kiss.* | `(nothing)` | wrong |
 | 39 | Who does it | coordination two actors | *William sits and Mira stands.* | `William sit hold; Mira stand hold` | correct |
-| 40 | Who does it | ellipsis too | *William sits. Mira does too.* | `William sit hold` | wrong |
+| 40 | Who does it | ellipsis too | *William sits. Mira does too.* | `William sit hold; Mira sit hold` | correct |
 | 41 | Who does it | pronoun resolution | *Mira looks at William. He smiles at her.* | `Mira look t=William hold; William express smile t=Mira once; William look t=Mira hold +` | correct |
 | 42 | Who does it | possessive chain | *She touches William's left shoulder.* | `Mira touch t=William.shoulder.l once; Mira look t=William hold +` | correct |
 | 43 | Who does it | body-part subject | *Her eyes narrow.* | `Mira express narrow hold` | correct |
@@ -502,4 +499,4 @@ Nothing: every line reads the way it did when it was graded.
 - Add a line to either file with your verdict and the commands it was read as (run `build/emote_test --text "*...*" --speaker Mira`). Keep sentences you write *before* changing the parser: lines written to pass don't measure anything.
 - After a parser change, `python tools/coverage.py --changed` lists the lines that read differently. Regrade them (verdict, note, commands) and rebuild this page with `--write`.
 
-_Built 2026-12-09 by tools/coverage.py._
+_Built 2026-12-23 by tools/coverage.py._

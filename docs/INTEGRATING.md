@@ -6,7 +6,7 @@ Three parts make an LLM-driven character move: a model writes the reply, emote r
 flowchart TD
     model["<b>Any chat model</b><br/>prose as usual:<br/>*actions*, #quot;speech#quot;"]
     cast["<b>Your cast and props</b><br/>names, pronouns,<br/>what's in the room"]
-    vocab["<b>Vocabulary</b><br/>base.emote + mods<br/>~800 phrase patterns"]
+    vocab["<b>Vocabulary</b><br/>base.emote + mods<br/>~900 phrase patterns"]
     ctx[("<b>Conversation so far</b><br/>who was named,<br/>who touches whom")]
 
     subgraph parser ["<b>Parser</b> · plain C11 · ~0.5 ms a message · no network"]
@@ -14,7 +14,7 @@ flowchart TD
         split["<b>Split</b><br/>actions,<br/>speech,<br/>speakers"]
         chunks["<b>Nouns</b><br/>people,<br/>body parts,<br/>props"]
         who["<b>Who's who</b><br/>her, him,<br/>the elf, you"]
-        clauses["<b>Clauses</b><br/>drops what<br/>isn't done:<br/>wants to, if"]
+        clauses["<b>Clauses</b><br/>a tree: what's<br/>in what, what<br/>isn't done"]
         match["<b>Match</b><br/>against the<br/>phrase<br/>patterns"]
         fill["<b>Fill in</b><br/>implied looks,<br/>targets,<br/>order"]
         split --> chunks --> who --> clauses --> match --> fill

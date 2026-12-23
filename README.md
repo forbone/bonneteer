@@ -25,7 +25,8 @@ Who does what, aimed at whom or what (down to "his left shoulder" or "the edge o
 - **Fast and free.** About 0.5 ms per message on one CPU thread. No API calls, no GPU, no network.
 - **Reads a conversation, not single lines.** "Her", "him", "the elf" and "keeps going" resolve against what earlier messages said. "William is hugged by Mira" is Mira hugging William.
 - **Knows what isn't happening.** "She wants to hug him", "if you touch that chest", "doesn't smile", "tells him to sit": none of these are acted out.
-- **Moddable.** The vocabulary is about 800 readable patterns in a text file (`"place|put|rest|lay @E on|upon|onto @T"`). Mods add phrases, keyframed animations and combinations without touching C.
+- **Reads clauses inside clauses, as deep as they go.** In "The woman who hugged William before he left smiles", he leaves and she smiles ([how](#sentences-are-trees)).
+- **Moddable.** The vocabulary is nearly 900 readable patterns in a text file (`"place|put|rest|lay @E on|upon|onto @T"`). Mods add phrases, keyframed animations and combinations without touching C.
 - **Use the parser anywhere.** It's plain C11 with no dependencies: a static library, JSON output, a CLI, or WebAssembly. Your engine plays the commands, or you use the stage.
 
 Batteries included kinda stuff:
@@ -51,16 +52,16 @@ So **contributions are very welcome**, from one phrase to a new behaviour on the
 
 **Short version: single sentences mostly read right; whole scenes mostly don't, yet.** The numbers that matter are measured on the stage, by what happens to the bodies, a whole message at a time. [docs/EVALUATION.md](docs/EVALUATION.md) has the method and how to reproduce every number.
 
-![Stacked bars of messages played on the stage. Real play, narrator messages: 7 fully right, 4 small misses, 11 wrong of 22. Player messages: 11 right, 2 small misses, 5 wrong of 18. All real play: 18 right, 6 small misses, 16 wrong of 40 (45%). Stage scenes: 51 fully right, 8 with something wrong, of 59 (86%)](docs/img/stage-results.svg)
+![Stacked bars of messages played on the stage. Real play, narrator messages: 7 fully right, 4 small misses, 11 wrong of 22. Player messages: 11 right, 2 small misses, 5 wrong of 18. All real play: 18 right, 6 small misses, 16 wrong of 40 (45%). Stage scenes: 198 fully right, 7 with something wrong, of 205 (97%)](docs/img/stage-results.svg)
 
 | What you see | |
 |---|---|
 | Real play: 40 messages drawn at random from a game built on bonneteer, replayed on the stage and graded by hand | **45%** fully right, 15% small misses, **40% something visibly wrong** |
 | ...narrator messages (long, several people, told to "you") | 7 of 22 fully right |
 | ...player messages (short, first person) | 11 of 18 fully right |
-| Stage scenes ([tests/scenes](tests/scenes/)): 59 messages with 138 checks of posture, distance and reading | 86% of messages fully right; 91% of checks |
+| Stage scenes ([tests/scenes](tests/scenes/)): 205 messages with 527 checks of posture, distance and reading | 97% of messages fully right; 98% of checks |
 
-The scenes score far higher than real play because they were written from real play's failures and those failures were then fixed: they show the fixes hold, not how often a new message plays right. Real play is the honest number.
+The scenes score far higher than real play because they were written from real play's failures and those failures were then fixed: they show the fixes hold, not how often a new message plays right. Real play is the honest number. It was graded on 2026-12-09, before sentences were read as trees of clauses and before feet took steps, so it says nothing yet about either.
 
 What goes wrong, most often first:
 
@@ -85,25 +86,25 @@ Until recently nearly all the development ran against the first layer, which is 
 
 These measure the grammar alone: one sentence, or one clause, with nobody already sitting anywhere. It's the easier half of the job, and the text overlaps what the grammar was developed against, so read them as upper bounds.
 
-![Stacked bars: grammar features 59 correct, 5 partial, 4 wrong of 68 (87%); everyday prose 239 correct, 24 partial, 15 nothing of 278 (86%)](docs/img/coverage-summary.svg)
+![Stacked bars: grammar features 62 correct, 3 partial, 3 wrong of 68 (91%); everyday prose 239 correct, 24 partial, 15 nothing of 278 (86%)](docs/img/coverage-summary.svg)
 
 | | |
 |---|---|
-| Grammar probes, one per feature a roleplay reply uses, hand-graded ([COVERAGE](docs/COVERAGE.md)) | 87% correct, 94% correct or partial (68) |
+| Grammar probes, one per feature a roleplay reply uses, hand-graded ([COVERAGE](docs/COVERAGE.md)) | 91% correct, 96% correct or partial (68) |
 | Everyday body-language sentences, one at a time, hand-graded | 86% correct, 95% correct or partial (278) |
-| Action clauses in 48 recorded replies (deepseek-v4-flash) that matched a phrase | 92% (153 of 166): matched, not necessarily right |
-| Hand-picked key clauses (who does what to whom) that hold, 48 scenes (20 in the repository) | 98% (120 of 122) |
+| Action clauses in 48 recorded replies (deepseek-v4-flash) that matched a phrase | 92% (153 of 167): matched, not necessarily right |
+| Hand-picked key clauses (who does what to whom) that hold, 53 scenes (20 in the repository) | 98% (130 of 132) |
 
-The graded sentences are re-read every time the charts are rebuilt, and any that read differently since they were graded are flagged ([docs/EVALUATION.md](docs/EVALUATION.md)). Still missing even sentence by sentence: plural "they" with three people present, "does too", distance phrases ("inches from his face"), metaphor, and clauses that should happen one after the other ("before leaving, she waves").
+The graded sentences are re-read every time the charts are rebuilt, and any that read differently since they were graded are flagged ([docs/EVALUATION.md](docs/EVALUATION.md)). Still missing even sentence by sentence: plural "they" with three people present, distance phrases ("inches from his face"), metaphor, and a second clause with its verb left out ("she smiles at him, and he at her").
 
 ### Engineering
 
 | | |
 |---|---|
-| Regression cases | 342, all passing |
+| Regression cases | 465, all passing |
 | Time per message (mean / median / p99, one thread, Release build) | 0.59 / 0.45 / 2.3 ms |
 | Mutated inputs fuzzed without a crash (portable fuzzer, no sanitizers; CI adds ASan + UBSan) | 200,000 |
-| Vocabulary phrases the tests reach | 38% (308 of 817; 34% from the tests in the repository) |
+| Vocabulary phrases the tests reach | 37% (327 of 883; 34% from the tests in the repository) |
 
 The tools for a held-out comparison across models, and against an LLM doing the same translation job, are ready ([tools/eval_models.py](tools/eval_models.py), [tools/llm_baseline.py](tools/llm_baseline.py)); their results will go here.
 
@@ -115,7 +116,7 @@ flowchart TD
     cast["<b>Your cast and props</b><br/>names, pronouns, furniture"]
     vocab["<b>Vocabulary</b><br/>base.emote + mods"]
     ctx[("<b>Conversation so far</b><br/>who's who, who's touching")]
-    parser["<b>Parser</b><br/>splits speech from actions,<br/>works out who's who,<br/>drops what isn't done,<br/>matches phrases"]
+    parser["<b>Parser</b><br/>splits speech from actions,<br/>works out who's who,<br/>reads sentences as trees of clauses,<br/>drops what isn't done,<br/>matches phrases"]
     cmds["<b>Commands</b><br/>closed vocabulary,<br/>no coordinates"]
     stage["<b>Stage</b><br/>walking, postures, IK,<br/>gaze, faces, props"]
     engine["<b>Your own engine</b>"]
@@ -132,6 +133,22 @@ flowchart TD
 ```
 
 The parser and the stage are separate, and only commands pass between them. The parser reads each message against the cast, the vocabulary and what the conversation has said so far; the stage, or your own engine, decides where everyone goes and how their bodies get there. [docs/COMMANDS.md](docs/COMMANDS.md) lists the commands, and [docs/INTEGRATING.md](docs/INTEGRATING.md) has the full picture, stage by stage, and how to play them in your own engine.
+
+### Sentences are trees
+
+A clause can hold another, which can hold another. The parser cuts a sentence into pieces with one verb each, then hangs every piece from the clause it belongs to:
+
+```
+$ emote_test --tree --text "*The woman who hugged William before he left smiles, then says that he should sit.*"
+main: The woman  (ok 1)
+  who: who hugged William  (ok 1)
+    before: he left  (ok 2)
+  on: smiles  (ok 2)
+    and: says  (speech 3)
+      that: that he should sit  (unreal 3)
+```
+
+Three things are then worked out down the tree, each by asking the clause above first: whether it happens (nothing under "says that", "if" or "refuses to" does), who does it, and when. The words of each clause are matched against the vocabulary only after that, so a new phrase works at any depth without anyone writing it for "who", "before" or "says that". The links are listed in [docs/COMMANDS.md](docs/COMMANDS.md#clauses), and the code is [emote_tree.c](src/emote/emote_tree.c).
 
 ### The skeleton it drives
 

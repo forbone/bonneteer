@@ -2,6 +2,10 @@
  *
  *   emote_test                 checks tests/emote_cases.txt (hand-written) and tests/emote_golden.txt
  *                              (snapshots of the recorded corpus); prints what changed
+ *                              and the trees of clauses in tests/tree_cases.txt
+ *   emote_test --tree --text "..."
+ *                              prints the text's clauses as a tree: how each hangs from the one above,
+ *                              what became of it and the step it plays in
  *   emote_test --update        rewrites emote_golden.txt from tests/emote_corpus.txt, keeping a
  *                              note of how many snapshots changed
  *   emote_test --coverage      lists the corpus clauses the parser didn't understand, most common

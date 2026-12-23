@@ -89,7 +89,7 @@ A sentence's clauses hang from each other. `parent` is the index of the clause o
 | `EL_WHO`, `EL_WHERE` | `who`, `where` | She hugs the man **who is sitting on the crate**. |
 | `EL_THAT`, `EL_TO` | `that`, `to` | She says **that he sat**; she refuses **to kneel**. |
 
-Any of them can hold more of the same. What the clause above says goes for everything under it: in "She says that William sat down and that you waved" neither happens. `emote_test --tree --text "*...*"` prints a sentence's tree, and [tests/tree_cases.txt](../tests/tree_cases.txt) has forty.
+Any of them can hold more of the same. What the clause above says goes for everything under it: in "She says that William sat down and that you waved" neither happens. `emote_test --tree --text "*...*"` prints a sentence's tree, and [tests/tree_cases.txt](../tests/tree_cases.txt) has more.
 
 ## Positions
 
