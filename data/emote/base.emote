@@ -1494,14 +1494,19 @@ phrase step|edge|inch|crowd|shuffle|move|come|creep in ?close|closer ?to|toward|
 phrase lean|edge|inch|shuffle closer|nearer|forward|in|ahead|over ?to|toward|towards ?@T  =>  approach gaze once weak
 phrase {MVX} ?#{SELFW} closer|nearer|forward ?to|toward|towards ?@T  =>  approach gaze once weak
 phrase approach|advance|close_in|draw_near|come_closer|step_up  =>  approach once
-phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|pull|draw|ease|sidle away|back|off|up|backward|backwards|aside ?from ?@T  =>  retreat once weak
+phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|pull|draw|ease|sidle away|back|off|up|backward|backwards ?from ?@T  =>  retreat once weak
 phrase retreat|withdraw|backpedal|back_off  =>  retreat once
 phrase step|pull|slip|ease|twist|wriggle|squirm|tug|break|wrench free|clear|loose|away ?of|from ?@T  =>  retreat once
-phrase step|move|shift|slide|edge aside|sideways|out_of_the_way|to_the_side|left|right  =>  move dir=aside once
+phrase step|move|shift|slide|edge|sidle|shuffle|hop aside|sideways|out_of_the_way|to_the_side|to_one_side  =>  move dir=aside once
+phrase step|move|shift|slide|edge|sidle|shuffle|hop left|to_the_left|to_her_left|to_his_left|to_their_left  =>  move dir=left once
+phrase step|move|shift|slide|edge|sidle|shuffle|hop right|to_the_right|to_her_right|to_his_right|to_their_right  =>  move dir=right once
 # "steps back a pace", "moves a step back": backing off, not aside
 phrase step|move|shift|edge|ease|shuffle|draw back|backward|backwards ?a|one|two|half_a #step|pace|stride|half-step|foot  =>  retreat once
 phrase step|move|shift|edge|ease|shuffle|draw ?a|one|two|half_a #step|pace|stride|half-step|foot back|backward|backwards  =>  retreat once
-phrase step|move|shift|slide|edge|circle|sidle|drift ?a #step|pace|stride|half-step|foot|bit ?aside|sideways|to_the_side|left|right|away  =>  move dir=aside once
+phrase step|move|shift|slide|edge|circle|sidle|drift ?a #step|pace|stride|half-step|foot|bit ?aside|sideways|to_the_side|away  =>  move dir=aside once
+phrase take ?a|one|two #step|pace|stride|half-step aside|sideways|to_the_side|to_one_side  =>  move dir=aside once
+phrase take|step|move|shift|slide|edge|sidle ?a|one|two #step|pace|stride|half-step|foot|bit left|to_the_left  =>  move dir=left once
+phrase take|step|move|shift|slide|edge|sidle ?a|one|two #step|pace|stride|half-step|foot|bit right|to_the_right  =>  move dir=right once
 # "giving him room", "gives her some space": a step back
 phrase give|allow|leave|grant @A ?some ?more #room|space|distance  =>  retreat i=0.5 once weak
 phrase walk|storm|stride|march|stomp|stalk|head|turn|wander|stroll|drift|go away|off|out  =>  retreat i=2 once

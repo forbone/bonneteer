@@ -2583,7 +2583,7 @@ Mira leans on him, face buried against his neck.
 @text
 *Pell steps aside to give them room.*
 @expect
-[1] Pell retreat once
+[1] Pell move t=dir:aside once
 [1] Pell retreat t=You i=0.5 once
 @end
 

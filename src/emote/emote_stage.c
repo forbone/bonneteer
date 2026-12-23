@@ -2140,6 +2140,36 @@ static Vector3 near_spot(const EmoteStage *s, int ai, int tactor, Vector3 center
     return ok ? p : find_spot(s, ai, center, dir, 0.45f, ignoreProp);
 }
 
+/* How far actor ai can go from where they stand along dir, up to `want`: short of the furniture,
+ * the walls and whoever's there. */
+static float clear_way(const EmoteStage *s, int ai, Vector3 dir, float want)
+{
+    Vector3 me = flatv(s->actors[ai].ch->position);
+    float got = 0.0f;
+    for (float d = 0.1f; d <= want + 0.001f; d += 0.05f) {
+        Vector3 p = vadd(me, vmul(dir, d));
+        /* (already up against something: away from it is fine) */
+        if (!spot_ok(s, ai, p, -1) && (spot_ok(s, ai, me, -1) || d > 0.35f)) break;
+        got = d;
+    }
+    return got;
+}
+
+/* A step or more along dir: that way, or the nearest way to it with room, turning up to `most`
+ * degrees off it either side. */
+static Vector3 step_spot(const EmoteStage *s, int ai, Vector3 dir, float want, float most)
+{
+    Vector3 best = dir;
+    float bestGo = -1.0f;
+    for (float off = 0.0f; off <= most + 0.1f; off += 20.0f)
+        for (int side = 0; side < (off > 0.0f ? 2 : 1); side++) {
+            Vector3 d = rot_y(dir, (side ? -off : off) * DEG2RAD);
+            float go = clear_way(s, ai, d, want);
+            if (go > bestGo + 0.1f) { bestGo = go; best = d; }
+        }
+    return vadd(flatv(s->actors[ai].ch->position), vmul(best, fmaxf(bestGo, 0.0f)));
+}
+
 /* where a move ends up, and which way the actor faces there */
 static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, bool *keepFacing)
 {
@@ -2169,9 +2199,22 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
             }
             return true;
         }
-        case ED_BACK: case ED_AWAY: *spot = vadd(me, vmul(f, -step)); *yaw = a->ch->yaw; *keepFacing = true; return true;
-        case ED_LEFT: *spot = vadd(me, vmul(left_of(a->ch->yaw), step)); *yaw = a->ch->yaw; *keepFacing = true; return true;
-        case ED_RIGHT: *spot = vadd(me, vmul(left_of(a->ch->yaw), -step)); *yaw = a->ch->yaw; *keepFacing = true; return true;
+        case ED_BACK: case ED_AWAY: *spot = step_spot(s, x->actor, vmul(f, -1.0f), step, 60.0f); *yaw = a->ch->yaw; *keepFacing = true; return true;
+        case ED_LEFT: case ED_RIGHT: case ED_ASIDE: {
+            Vector3 left = left_of(a->ch->yaw);
+            float sg = c->target.id == ED_RIGHT ? -1.0f : 1.0f;
+            if (c->target.id == ED_ASIDE) {
+                /* the side with the more room; as much on both, the side they're already off to */
+                float l = clear_way(s, x->actor, left, 1.5f), r = clear_way(s, x->actor, vmul(left, -1.0f), 1.5f);
+                int who = s->focus >= 0 && s->focus != x->actor ? s->focus : -1;
+                if (fabsf(l - r) > 0.2f) sg = l > r ? 1.0f : -1.0f;
+                else if (who >= 0) sg = Vector3DotProduct(vsub(s->actors[who].ch->position, me), left) > 0.0f ? -1.0f : 1.0f;
+            }
+            *spot = step_spot(s, x->actor, vmul(left, sg), step, 40.0f);
+            *yaw = a->ch->yaw;
+            *keepFacing = true;
+            return true;
+        }
         case ED_AROUND: *spot = me; *yaw = a->ch->yaw + PI; return true;
         default: break;
         }
@@ -2290,9 +2333,11 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
     case EREL_AWAY: {
         float d = flat_dist(me, tp);
         float go = fmaxf(1.2f, 2.2f - d) * act_I(x);
-        *spot = vadd(me, vmul(fromMe, go));
-        *yaw = yaw_to(*spot, tp);
-        *keepFacing = true;
+        *spot = step_spot(s, x->actor, fromMe, go, 100.0f);
+        /* backing off, eyes on them; or turning their back and going ("walks away": i=2) */
+        bool leaving = c->intensity > 1.5f;
+        *yaw = leaving ? yaw_to(tp, *spot) : yaw_to(*spot, tp);
+        *keepFacing = !leaving;
         return true;
     }
     case EREL_PAST: {
@@ -4238,7 +4283,8 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
             Vector3 d = flatv(vsub(a->goal, c->position));
             float dist = vlen(d);
             if (dist > 0.035f) {
-                float head = a->goalKeepFacing ? c->yaw : atan2f(d.x, d.z);
+                /* (backing off or stepping aside: already turning the way they'll face there) */
+                float head = !a->goalKeepFacing ? atan2f(d.x, d.z) : a->goalFace ? a->goalYaw : c->yaw;
                 float diff = wrapf(head - c->yaw);
                 float rate = TURN_RATE * (crawl ? 0.4f : 1.0f);
                 c->yaw = wrapf(c->yaw + clampf(diff, -rate * dt, rate * dt));
