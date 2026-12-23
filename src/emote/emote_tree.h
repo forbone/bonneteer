@@ -42,6 +42,7 @@ typedef struct SynSeg {
     bool going;         /* going on: "is lying there" */
     int doer, other;    /* he, she or they (the parser's numbers, 0: it doesn't say): who does it, and a "him"
                          * or "her" it's done to */
+    bool really;        /* "doesn't sit until he does": then it sits. (The tree says so, for the parser) */
     bool nots;          /* the whole of it denied: "Not once does she look" */
     SynFate frame;      /* EL_THAT, EL_TO: what the verb over it says becomes of it */
     bool ofObject;      /* EL_TO: the doer is the one named just before it ("tells William to sit") */

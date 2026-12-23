@@ -156,7 +156,7 @@ Mira stifles a laugh behind her hand. "Poor William." *She nudges his shoulder g
 [1] Mira laugh once
 [2] Mira push t=William.shoulder i=0.29 once
 [2] Mira look t=William hold +
-[2] William sit i=0.32 hold
+[2] William sit i=0.5 hold
 @end
 
 @case harvest-1795205349-13

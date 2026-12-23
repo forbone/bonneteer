@@ -331,6 +331,14 @@ void syn_tree(SynSeg *s, int n)
         nf = 0;
         k = i;
     }
+    /* "doesn't smile until he bows": he bows, and then she does */
+    for (int i = 0; i < n; i++) {
+        int p = s[i].parent;
+        if (s[i].link != EL_UNTIL || p < 0 || !s[p].neg || s[p].modal || s[p].nots) continue;
+        s[i].link = EL_AFTER;
+        s[p].neg = false;
+        s[p].really = true;
+    }
     for (int i = 0; i < n; i++) s[i].fate = fate(s, n, i);
     int at = 0;
     for (int i = 0; i < n; i++)

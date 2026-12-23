@@ -3416,6 +3416,17 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira pace loop
 @end
 
+@case tree-keeps-pacing
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She keeps pacing while he sits and watches her.*
+@expect
+[1] Mira pace loop
+[1] William sit hold
+[1] William look t=Mira hold
+@end
+
 @case tree-he-at-her
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
@@ -3460,6 +3471,213 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] William sit t=floor hold
 @end
 
+@case tree-having-hugged
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She hugs him. Having hugged him, she steps back.*
+@expect
+[1] Mira hug t=William once
+[3] Mira retreat once
+@end
+
+@case tree-inverted-sits
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*On the bench sits William.*
+@expect
+[1] William sit t=bench hold
+@end
+
+@case tree-inverted-kneels
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Beside her kneels William.*
+@expect
+[1] William kneel t=Mira rel=next_to hold
+[1] William look t=Mira hold +
+@end
+
+@case tree-inverted-down
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Down he sits.*
+@expect
+[1] William sit hold
+@end
+
+@case tree-inverted-up
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Up jumps William.*
+@expect
+[1] William stand hold
+@end
+
+@case tree-inverted-mug
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*On the crate sits a mug.*
+@expect
+@end
+
+@case tree-passive-pushed
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William is pushed to the floor.*
+@expect
+[1] Mira push t=William rel=down once
+[1] Mira look t=William hold +
+@end
+
+@case tree-passive-gets
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William gets pushed by Mira.*
+@expect
+[1] Mira push t=William once
+[1] Mira look t=William hold +
+@end
+
+@case tree-passive-who
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William, who is hugged by Mira, laughs.*
+@expect
+[1] Mira hug t=William once
+[1] William laugh once
+@end
+
+@case tree-not-only
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She not only smiles but also waves.*
+@expect
+[1] Mira express smile once
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+@end
+
+@case tree-not-only-does
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Not only does she smile, she waves.*
+@expect
+[1] Mira express smile once
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+@end
+
+@case tree-arms-crossed-first
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Arms crossed, William leans on the wall.*
+@expect
+[1] William arms crossed hold
+[1] William lean t=wall hold
+@end
+
+@case tree-has-him-kneel
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She has William kneel.*
+@expect
+[1] William kneel hold
+@end
+
+@case tree-in-the-eye
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She looks William in the eye.*
+@expect
+[1] Mira look t=William hold
+@end
+
+@case tree-verge
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She is on the verge of crying.*
+@expect
+@end
+
+@case tree-lower-than
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She bows lower than he did.*
+@expect
+[1] Mira bow t=You once
+[1] Mira look t=You hold +
+@end
+
+@case tree-sound-of
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*At the sound of his laugh, she smiles.*
+@expect
+[1] Mira express smile once
+@end
+
+@case tree-proceeds
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He proceeds to bow.*
+@expect
+[1] William bow t=You once
+[1] William look t=You hold +
+@end
+
+@case tree-sits-with
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sits with William.*
+@expect
+[1] Mira sit t=William rel=next_to hold
+@end
+
+@case tree-they-kiss
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William looks at Mira. They kiss.*
+@expect
+[1] William look t=Mira hold
+[2] William kiss t=Mira once
+[2] William look t=Mira hold +
+[2] Mira kiss t=William once
+[2] Mira look t=William hold +
+@end
+
+@case tree-each-other
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William looks at Mira. They bow to each other.*
+@expect
+[1] William look t=Mira hold
+[2] William bow t=Mira once
+[2] William look t=Mira hold +
+[2] Mira bow t=William once
+[2] Mira look t=William hold +
+@end
+
 @case tree-turns-away
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
@@ -3476,4 +3694,25 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 *She turns away.*
 @expect
 [1] Mira turn_away hold
+@end
+
+@case tree-whereas
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Whereas William stands, Mira sits.*
+@expect
+[1] William stand hold
+[1] Mira sit hold
+@end
+
+@case tree-seated-on
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The man seated on the crate waves.*
+@expect
+[1] William sit t=crate hold
+[1] William wave t=You once
+[1] William look t=You hold +
 @end

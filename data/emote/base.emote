@@ -721,6 +721,9 @@ phrase #eye|gaze find|meet|hold|seek|catch|search|hunt|lock_on @A  =>  look need
 phrase make #eye_contact with @A  =>  look need_target hold
 phrase avoid|evade|dodge|break|drop|lower|tear|avert #eye|gaze|stare|look|eye_contact  =>  look_away hold
 phrase look|glance|turn|stare|gaze away ?from @T  =>  look_away hold
+phrase look|stare|gaze @A square|squarely|straight|dead|right|full in #eye|face  =>  look need_target hold
+phrase look|stare|gaze @A in #eye|face  =>  look need_target hold
+phrase focus|refocus|concentrate ?back|entirely|fully|only on|upon @T  =>  look need_target hold
 phrase look over #shoulder  =>  look dir=back once
 # "looks up from her book", "look up from their dice": away from it, at whoever's there (not
 # at the ceiling)
@@ -1134,6 +1137,7 @@ phrase #hand|palm|arm|fist|knuckle|finger|forearm brace|plant|press|flatten|spre
 phrase keep|hold|maintain #grip|hold|grasp on|around @T  =>  hold need_target gaze hold
 phrase keep|hold|pin|trap @A against|to|on @O  =>  push rel=against need_target gaze hold
 phrase keep|stay|hug|stick|cling ?close|near|tight to|near|by|against|along|beside @O  =>  move rel=next_to need_target hold
+phrase keep|continue|carry_on|go ?on pacing ?@O  =>  pace loop
 phrase keep|hold|maintain|steady|even #touch|pressure|pace|rhythm|tempo|movement|motion|breathing|breath|voice|word|tone|expression|face|posture|stance|weight|balance|distance|attention|focus|seat|spot|position|ground|composure  =>  nothing
 phrase keep|hold|leave it|them loose|light|even|steady|still|slow|relaxed|easy|soft|firm|level|there|careful|measured  =>  nothing
 phrase keep|hold|leave #shoulder|arm|hand|body|muscle|leg|grip loose|light|even|steady|still|slow|relaxed|easy|soft|firm|level|there|careful|measured  =>  nothing
@@ -1341,6 +1345,9 @@ phrase sit|perch|settle|climb|clamber|scramble|hop|plop|lower|ease|drop|swing|ge
 phrase ride ?on|upon @P  =>  sit rel=on others need_target hold
 phrase straddle|mount|bestride|ride @T  =>  sit rel=on need_target hold
 phrase straddle|mount on|onto|upon|across|over @T  =>  sit rel=on need_target hold
+# (not on their lap: "sits with William")
+phrase sit|settle|perch|lounge|curl ?down|back|up with @A  =>  sit rel=next_to need_target hold
+phrase sit|settle|perch|lounge|curl ?down|back|up with @A on|upon|at @O  =>  sit need_target hold
 phrase sit|climb|settle|slide|perch|lower|ease|drop|sink|shift|move|crawl|clamber|swing|nestle|curl|get|hop|scoot|straddle ?#{SELFW} ?back|down|up|over|backwards|sideways ?on|onto|into|in|upon|astride|across @A  =>  sit rel=on need_target hold
 phrase sit|climb|settle|slide|perch|lower|ease|drop|sink|shift|move|crawl|clamber|swing|nestle|curl|get|hop|scoot|straddle ?#{SELFW} ?back|down|up|over|backwards|sideways on|onto|into|in|upon|astride|across #lap  =>  sit rel=on need_target hold
 phrase sit|settle|press|nestle|lean|shift|scoot ?closer|close|in|tighter against|into|to @A  =>  lean dir=forward gaze once
@@ -1459,7 +1466,6 @@ phrase remain|stay|linger|wait ?#{SELFW} ?where_she_is|where_he_is|there|still ?
 phrase {MV} ?#{SELFW} ?slowly|quickly|briskly|purposefully across|through #room|floor|chamber|hall|cell|cellar|space|hallway|corridor|cave|yard  =>  move dir=forward once
 phrase pace|walk|stride|march|wander|stalk|prowl|move ?restlessly|slowly|nervously|impatiently|back_and_forth|up_and_down|around|about|the #room|floor|cell|chamber  =>  pace loop
 phrase pace  =>  pace loop
-phrase keep|continue|carry_on|go ?on pacing ?@O  =>  pace loop
 phrase keep|continue|carry_on|go ?on walking|marching|strolling|trudging  =>  move dir=forward once
 phrase circle|orbit|prowl|stalk|walk|move|pace|step|go|creep ?slowly|around|round @T  =>  circle need_target gaze once
 phrase circle|orbit ?once|slowly|a_little|again|lazily|idly|back|closer|around  =>  circle context once
@@ -1534,7 +1540,11 @@ phrase let|allow #silence|moment|pause|quiet|word|question|tension|offer|threat 
 phrase roll|turn|spin|twirl|flip|toss|twist|rub|worry #die|dice|coin|ring|token|stone|pebble|bone|knucklebone|card|chip ?between|in|over|across|through ?#finger|hand  =>  nothing
 phrase get|come|draw|move|step|edge|inch close|closer|near|nearer  =>  approach once
 # a step, a walk, with nowhere said: on ahead
+# ("proceeds to bow", "goes on to hug him": only what comes next)
+phrase proceed|continue to  =>  nothing
+phrase go|carry|move on to  =>  nothing
 phrase step|stride|proceed|press_on|carry_on|venture ?first|carefully|lightly|slowly|onward|on|ahead|deeper|inside  =>  move dir=forward once
+phrase walk|stroll|stride|saunter|march|stomp|storm in  =>  move dir=forward once
 phrase walk|move|go|continue|keep_walking|keep_moving first|carefully|lightly|slowly|onward|on|ahead|together|deeper|inside  =>  move dir=forward once
 
 # ---- round two from simulated conversations

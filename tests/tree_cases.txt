@@ -415,6 +415,40 @@ main: She tells him  (speech 1)
   to: laugh  (unreal 1)
   and: he does  (ok 1)
 
+> He is so angry that he stomps his foot.
+main: He is so angry  (ok 1)
+  that: he stomps his foot  (ok 1)
+
+> She asks who bowed.
+main: She asks  (speech 1)
+  that: bowed  (unreal 1)
+
+> She knows how to bow.
+main: She knows  (ok 1)
+  to: bow  (unreal 1)
+
+> It takes her a moment to stand.
+main: It takes her a moment  (no actor 1)
+  to: stand  (ok 1)
+
+> William is told to kneel.
+main: William is told  (speech 1)
+  to: kneel  (unreal 1)
+
+> The one who bows is William.
+main: The one  (no actor 1)
+  who: bows  (ok 1)
+  on: is William  (no actor 1)
+
+> The man at whom she is looking laughs.
+main: The man  (ok 1)
+  who: she is looking  (ok 1)
+  on: laughs  (ok 1)
+
+> Now that he has sat down, she kneels beside him.
+main: she kneels beside him  (ok 2)
+  after: Now that he has sat down  (ok 1)
+
 > No sooner has he sat down than she stands.
 main: she stands  (ok 2)
   after: No sooner has he sat down  (ok 1)
@@ -422,3 +456,27 @@ main: she stands  (ok 2)
 > Hardly had he sat down when she stood up.
 main: she stood up  (ok 2)
   after: Hardly had he sat down  (ok 1)
+
+> Not until he bows does she smile.
+main: she smile  (ok 2)
+  after: Not until he bows  (ok 1)
+
+> She doesn't smile until he bows.
+main: She doesn't smile  (ok 2)
+  after: he bows  (ok 1)
+
+> She would have bowed, had he smiled.
+main: She would have bowed  (unreal 1)
+  if: had he smiled  (unreal 1)
+
+> Were he to kneel, she would laugh.
+main: she would laugh  (unreal 1)
+  if: Were he to kneel  (unreal 1)
+
+> With William watching her, she stretches.
+main: she stretches  (ok 1)
+  while: watching her  (ok 1)
+
+> She sits with William beside her.
+main: She sits  (ok 1)
+  where: beside her  (unreal 1)
