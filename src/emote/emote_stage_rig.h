@@ -71,6 +71,13 @@ void stage_feet_reset(StageActor *a);
 void stage_feet_step(StageActor *a, float dt);
 bool stage_feet_pose(StageActor *a, Pose *p, StageLimbGoal hold[2]);
 
+/* The way round the furniture (emote_stage_path.c): the corners between actor ai and the goal, in
+ * order, not counting the goal itself; 0 if they can go straight there (or can't get there at
+ * all). `to` is the stage actor they're going to, or -1. */
+int stage_find_way(const EmoteStage *s, int ai, int to, Vector3 goal, Vector3 *way, int max);
+/* how far w is from a prop's footprint (0: over it) */
+float stage_prop_dist(const EmoteStageProp *p, Vector3 w);
+
 /* Faces: the absolute face an expression aims for (from the resting face), and mixing. */
 void rig_face_target(int expr, const FaceParams *rest, FaceParams *out);
 void rig_face_mix(FaceParams *f, const FaceParams *target, float w);

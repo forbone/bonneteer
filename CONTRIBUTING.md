@@ -78,6 +78,7 @@ src/emote/           the parser (and the stage, emote_stage*.c)
   emote_stage.c      plays commands on characters: walking, postures, IK, gaze, faces, props
   emote_stage_rig.c  model-space bone helpers and two-bone IK
   emote_stage_feet.c the feet: which one steps, when, and where to; the legs follow
+  emote_stage_path.c the way round the furniture
 src/character/       skeleton, animation, skinning, faces, jiggle; parts.h: what a character is made of;
                      chargen: the character generator; chargen_desc: a character as text
 data/characters/     the viewer's three people (You, William, Mira), generated and saved as CharacterParts

@@ -49,6 +49,7 @@
 
 #define EMOTE_STAGE_MAX_PROPS 64
 #define EMOTE_STAGE_MAX_ACTS  64
+#define EMOTE_STAGE_MAX_WAY   12
 #define EMOTE_PROP_SOLID      (1u << 6)   /* blocks walking (crates, tables...) */
 #define EMOTE_PROP_ROUND      (1u << 7)   /* a round footprint, half.x across (barrels, stools) */
 #define EMOTE_PROP_LID        (1u << 8)   /* a lid that opens (chests): see `lid` */
@@ -175,6 +176,11 @@ typedef struct StageActor {
     float goalYaw;               /* face this way on arrival (if goalFace) */
     bool goalFace, goalKeepFacing;   /* keepFacing: back away without turning round */
     int goalAct;                 /* the act that asked for it (-1) */
+    Vector3 way[EMOTE_STAGE_MAX_WAY];   /* corners on the way there, round the furniture */
+    int wayCount, wayNext;
+    Vector3 wayGoal;             /* the goal they were worked out for */
+    bool waySet;
+    float wayT;                  /* seconds since */
     float speed;                 /* current ground speed */
     float turnTo;                /* in-place turn target (radians), when turning */
     bool turning;

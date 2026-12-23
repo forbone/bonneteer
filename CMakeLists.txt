@@ -118,6 +118,7 @@ if(BONNETEER_STAGE)
         src/emote/emote_stage.c
         src/emote/emote_stage_rig.c
         src/emote/emote_stage_feet.c
+        src/emote/emote_stage_path.c
         src/character/anim_library.c
         src/character/animation.c
         src/character/character.c

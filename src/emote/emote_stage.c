@@ -113,13 +113,7 @@ static int stage_of(const EmoteStage *s, int castActor)
 
 static Vector3 prop_to_local(const EmoteStageProp *p, Vector3 w) { return rot_y(vsub(w, p->pos), -p->yaw); }
 static Vector3 prop_to_world(const EmoteStageProp *p, Vector3 l) { return vadd(rot_y(l, p->yaw), p->pos); }
-static float prop_dist(const EmoteStageProp *p, Vector3 w)
-{
-    Vector3 l = prop_to_local(p, w);
-    if (p->flags & EMOTE_PROP_ROUND) return fmaxf(sqrtf(l.x * l.x + l.z * l.z) - p->half.x, 0.0f);
-    float dx = fmaxf(fabsf(l.x) - p->half.x, 0.0f), dz = fmaxf(fabsf(l.z) - p->half.z, 0.0f);
-    return sqrtf(dx * dx + dz * dz);
-}
+static float prop_dist(const EmoteStageProp *p, Vector3 w) { return stage_prop_dist(p, w); }
 static Vector3 prop_center(const EmoteStageProp *p) { return Vector3Transform(v3(0, p->half.y, 0), p->xf); }
 /* the point on its top nearest to `from` (inset from the edges) */
 static Vector3 prop_top(const EmoteStageProp *p, Vector3 from, float inset)
@@ -715,7 +709,10 @@ static void go_to(EmoteStage *s, StageAct *x, Vector3 spot, float yaw, bool face
     a->goalKeepFacing = false;
     a->goalAct = act_idx(s, x);
     a->arrived = -1;
-    if (!again) a->stuckT = a->bestDist = 0.0f;
+    if (!again) {
+        a->stuckT = a->bestDist = 0.0f;
+        a->waySet = false;
+    }
     x->wait |= WAIT_ARRIVE;
     x->phase = 0;
     x->chans |= CH_LOCO;
@@ -4267,6 +4264,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
             a->goalAct = -1;
             a->arrived = -1;
             a->stuckT = a->bestDist = 0.0f;
+            a->waySet = false;
             break;
         }
     }
@@ -4282,6 +4280,27 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
         } else {
             Vector3 d = flatv(vsub(a->goal, c->position));
             float dist = vlen(d);
+            /* round the furniture: the corners first (worked out again now and then, as things
+             * and people move). On the knees it's a step or two, straight there. */
+            if (dist > 0.3f && !shuffle) {
+                a->wayT += dt;
+                if (!a->waySet || flat_dist(a->wayGoal, a->goal) > 0.05f || a->wayT > 0.8f) {
+                    a->wayCount = stage_find_way(s, ai, a->goalAct >= 0 ? s->acts[a->goalAct].tactor : -1, a->goal, a->way, EMOTE_STAGE_MAX_WAY);
+                    a->wayNext = 0;
+                    a->wayGoal = a->goal;
+                    a->waySet = true;
+                    a->wayT = 0.0f;
+                }
+                while (a->wayNext < a->wayCount && flat_dist(a->way[a->wayNext], c->position) < 0.15f) a->wayNext++;
+                if (a->wayNext < a->wayCount) {
+                    /* `dist` stays how far there is to go, corners and all */
+                    d = flatv(vsub(a->way[a->wayNext], c->position));
+                    dist = vlen(d);
+                    d = vmul(d, 1.0f / fmaxf(dist, 1e-4f));
+                    for (int i = a->wayNext; i < a->wayCount; i++) dist += flat_dist(a->way[i], i + 1 < a->wayCount ? a->way[i + 1] : a->goal);
+                    d = vmul(d, dist);
+                }
+            }
             if (dist > 0.035f) {
                 /* (backing off or stepping aside: already turning the way they'll face there) */
                 float head = !a->goalKeepFacing ? atan2f(d.x, d.z) : a->goalFace ? a->goalYaw : c->yaw;
@@ -4291,6 +4310,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                 float maxSp = (crawl || shuffle ? CRAWL_SPEED : WALK_SPEED) * (a->speedMul > 0 ? a->speedMul : 1.0f);
                 if (a->goalKeepFacing) maxSp *= 0.55f;
                 float want = (!a->goalKeepFacing && fabsf(diff) > 1.4f) ? 0.0f : fminf(maxSp, dist * 2.4f + 0.12f);
+                if (!a->goalKeepFacing) want *= 1.0f - 0.55f * clampf(fabsf(diff) / 1.4f, 0.0f, 1.0f);   /* slower round a corner */
                 a->speed += clampf(want - a->speed, -4.0f * dt, 3.0f * dt);
                 Vector3 dir = vmul(d, 1.0f / dist);
                 /* keep clear of the others and of solid props */
@@ -4309,9 +4329,11 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                     const EmoteStageProp *p = &s->props[i];
                     if (!(p->flags & EMOTE_PROP_SOLID) || p->holder >= 0 || (i == ignore && dist < 0.8f)) continue;
                     float pd = prop_dist(p, c->position);
-                    if (pd < 0.32f) {
+                    /* (a corner on the way round is as near as it should be) */
+                    float keep = a->wayNext < a->wayCount ? 0.18f : 0.32f;
+                    if (pd < keep) {
                         Vector3 o = flatv(vsub(c->position, p->pos));
-                        if (vlen(o) > 1e-3f) push = vadd(push, vmul(vnorm(o), (0.32f - pd) * 3.0f));
+                        if (vlen(o) > 1e-3f) push = vadd(push, vmul(vnorm(o), (keep - pd) * 3.0f));
                     }
                 }
                 Vector3 mv = vnorm(vadd(dir, push));
