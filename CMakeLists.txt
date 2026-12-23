@@ -83,6 +83,7 @@ endfunction()
 add_library(bonneteer STATIC
     src/emote/emote_parse.c
     src/emote/emote_lexicon.c
+    src/emote/emote_tree.c
     src/emote/emote_vocab.c
     src/emote/emote_format.c
     src/emote/emote_corpus.c

@@ -208,6 +208,26 @@ typedef enum EmoteClauseStatus {
     ECS_UNREAL,        /* not happening now: "if he moves", "she could hug him", "wants to", a question */
 } EmoteClauseStatus;
 
+/* How a clause hangs from another: a sentence is a tree of them ("The woman who had hugged William
+ * tells him that she will wait": what's told, and who she is, are clauses inside the main one). */
+typedef enum EmoteLink {
+    EL_MAIN,           /* it doesn't: the sentence's own */
+    EL_AND,            /* beside it: and, or, but, then, a comma */
+    EL_ON,             /* the rest of the same clause, after one inside it ("The woman who ... | sits down") */
+    EL_BIT,            /* a few words without a verb, set off by commas ("arms crossed") */
+    EL_WHILE,          /* at the same time: as, while, when, an -ing clause */
+    EL_BEFORE, EL_AFTER, EL_UNTIL,
+    EL_IF,             /* if, unless */
+    EL_WHY,            /* because, though, "for forgetting" */
+    EL_WITHOUT,        /* without, instead of, rather than: isn't done */
+    EL_AS_IF,          /* as if, like: how, not what */
+    EL_WHO,            /* about someone or something in it: who, whom, which, that */
+    EL_WHERE,          /* where, how, what: a place, a way or a thing told by what goes on there */
+    EL_THAT,           /* what's said, seen, thought ("says that he sat") */
+    EL_TO,             /* what's wanted, tried, avoided ("refuses to kneel", "avoids touching him") */
+} EmoteLink;
+const char *emote_link_name(EmoteLink l);   /* "main", "and", "before", ... */
+
 typedef struct EmoteClause {
     int start, len;            /* bytes in the parsed text */
     EmoteClauseStatus status;
@@ -216,6 +236,8 @@ typedef struct EmoteClause {
     int group;                 /* said words: the group they come before (== groups: after the last) */
     bool said;                 /* ECS_SPEECH: the words themselves (a quote), not a clause about
                                 * speaking ("she says") */
+    int parent;                /* the clause it hangs from, -1: none (EL_MAIN) */
+    EmoteLink link;
 } EmoteClause;
 
 /* A sentence of description: the prose around the words, for telling it (a narrator's voice).

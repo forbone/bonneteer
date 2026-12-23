@@ -67,7 +67,8 @@ The stage tests open a hidden window, so they need OpenGL 3.3 (on a headless Lin
 ```
 src/emote/           the parser (and the stage, emote_stage*.c)
   emote.h            the API: the cast, the commands, parse, format
-  emote_parse.c      clauses, noun phrases, references, pattern matching
+  emote_parse.c      noun phrases, clauses, references, pattern matching
+  emote_tree.c       a sentence's clauses as a tree: what each hangs from, whether it happens, who does it, when
   emote_lexicon.c    word lists: body parts, people, directions, adverbs
   emote_vocab.c      phrases, pieces and behaviours from .emote files
   emote_mods.c       finds and loads data/ and mods/ from disk

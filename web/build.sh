@@ -11,7 +11,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 emcc -O3 -std=c11 -Isrc \
-  src/emote/emote_parse.c src/emote/emote_lexicon.c src/emote/emote_vocab.c src/emote/emote_format.c \
+  src/emote/emote_parse.c src/emote/emote_tree.c src/emote/emote_lexicon.c src/emote/emote_vocab.c src/emote/emote_format.c \
   src/emote/emote_corpus.c src/emote/emote_mods.c src/emote/emote_json.c web/emote_wasm.c \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web \
   -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=2MB \
