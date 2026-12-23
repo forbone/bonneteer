@@ -1319,6 +1319,7 @@ phrase reach|grope ?blindly|slowly|lazily behind|down|around|over|across|between
 phrase reach|grope ?blindly|slowly|lazily back  =>  offer_hand i=0.6 once
 
 # ---- postures
+phrase help|assist|bring|coax @A ?up|back to @P  =>  pull gaze once
 phrase push|pull|haul|heave|lever|hoist|drag|pick|lift ?#{SELFW} ?up|upright|off|to #foot|feet  =>  stand hold
 phrase push|haul|heave|lever|hoist ?#{SELFW} up|upright|off ?@O  =>  stand hold
 phrase rise|get|get_up|stand_up|climb|clamber|scramble|leap|spring|jump|stagger|struggle|lurch|haul|push|come|surge|shoot ?up ?to|onto|upon #foot|feet  =>  stand hold

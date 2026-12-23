@@ -219,7 +219,7 @@ const char *const LEX_JOINS[][2] = {
     { "again and again", "again_and_again" }, { "three times", "three_times" }, { "upper arm", "upper_arm" },
     { "shoulder blade", "shoulder_blade" }, { "small of her back", "small_of_back" }, { "small of his back", "small_of_back" },
     { "small of their back", "small_of_back" }, { "small of your back", "small_of_back" }, { "small of my back", "small_of_back" }, { "cross legged", "cross-legged" },
-    { "eye contact", "eye_contact" }, { "instead of", "instead_of" }, { "as soon as", "as_soon_as" }, { "rather than", "rather_than" },
+    { "eye contact", "eye_contact" }, { "instead of", "instead_of" }, { "as soon as", "as_soon_as" }, { "so much as", "even" }, { "rather than", "rather_than" },
     { "to stand beside", "to_stand_beside" }, { "to stand next to", "to_stand_next_to" }, { "to stand by", "to_stand_by" },
     { "to stand near", "to_stand_near" }, { "to face", "to_face" }, { "out of the way", "out_of_the_way" },
     { "to the side", "to_the_side" }, { "slow clap", "slow_clap" }, { "at attention", "at_attention" },

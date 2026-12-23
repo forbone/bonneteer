@@ -3255,3 +3255,75 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira offer_hand eff=hand t=William once
 [1] Mira look t=William hold +
 @end
+
+@case tree-sitting-woman-stands
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The woman sitting on the crate stands and bows.*
+@expect
+[1] Mira sit t=crate hold
+[2] Mira stand hold
+[2] Mira bow t=You once
+[2] Mira look t=You hold +
+@end
+
+@case tree-lets-her-pull-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Laughing, he lets her pull him to his feet.*
+@expect
+[1] William laugh once
+[1] Mira pull t=William.hand once
+[1] Mira look t=William hold +
+[1] William stand hold
+@end
+
+@case tree-helps-him-sit
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She helps him sit.*
+@expect
+[1] William sit hold
+@end
+
+@case tree-so-much-as
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She doesn't so much as look at him.*
+@expect
+@end
+
+@case tree-the-book-he-gave
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She tucks the book that he gave her under her arm and bows.*
+@expect
+[1] Mira bow t=You once
+[1] Mira look t=You hold +
+@end
+
+@case tree-drinks-from-it
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She picks up the mug, drinks from it, and hands it back to William.*
+@expect
+[1] Mira hold t=mug hold
+[1] Mira drink t=mug once
+[1] Mira give t=William obj=mug once
+[1] Mira look t=William hold +
+@end
+
+@case tree-noise-makes-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The noise makes her smile.*
+@expect
+[1] Mira express smile once
+@end

@@ -167,6 +167,9 @@ static void attach(SynSeg *s, int n, int i, int k)
     if (c->form == SV_FINITE)
         for (int a = at; a >= 0; a = s[a].parent) {
             if (s[a].link == EL_THAT && s[a].parent >= 0 && s[s[a].parent].past == c->past) at = verb_of(s, i, s[a].parent);
+            /* ("tucks away the book that he gave her and bows": he only gave it) */
+            if (s[a].link == EL_WHO && s[a].parent >= 0 && (s[a].gap || (s[a].past != c->past && s[verb_of(s, i, s[a].parent)].past == c->past)))
+                at = verb_of(s, i, s[a].parent);
             if (s[a].link != EL_AND && s[a].link != EL_THAT) break;
         }
     if (at < 0) at = top;
@@ -195,6 +198,7 @@ static SynFate placed(const SynSeg *s, int n, int i)
     case EL_AS_IF: case EL_WHERE: return SF_TOLD;
     case EL_WITHOUT: return up == SF_HAPPENS ? SF_NOT : up;
     case EL_THAT: case EL_TO:
+        if (up == SF_HAPPENS && c->frame == SF_HAPPENS && c->link == EL_TO && s[c->parent].neg) return SF_TOLD;
         if (up == SF_HAPPENS) return c->frame;
         return c->frame == SF_NOT || up != SF_NOT ? SF_TOLD : SF_NOT;
     default:

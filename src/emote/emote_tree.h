@@ -32,7 +32,9 @@ typedef struct SynSeg {
     bool then;          /* "then": what comes next */
     bool subject;       /* says who does it */
     SynForm form;
+    bool gap;            /* someone else does it, to the one it's about ("the woman | he hugged") */
     bool with;           /* it's a "with a smile" */
+    bool neg;            /* it says not, itself: "doesn't see | him kneel" */
     bool past;           /* the verb's in the past tense */
     bool modal;         /* could, will, might; wants to */
     bool had;           /* had hugged, having hugged */

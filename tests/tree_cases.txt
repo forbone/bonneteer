@@ -300,3 +300,27 @@ main: the more she smiles  (ok 1)
 main: She reminds William  (ok 1)
   to: bow  (unreal 1)
   and: which he does  (ok 1)
+
+# ---- described, and made to
+
+> The woman sitting on the crate stands and offers him her hand.
+main: The woman  (ok 1)
+  who: sitting on the crate  (ok 1)
+  on: stands  (ok 2)
+    and: offers him her hand  (ok 2)
+
+> He says nothing, but the way he looks at her makes her smile.
+main: He says nothing  (speech 1)
+  and: the way  (no actor 1)
+    who: he looks at her  (ok 1)
+    on: makes her  (no actor 1)
+    to: smile  (ok 1)
+
+> She tucks the book that he gave her under her arm and bows.
+main: She tucks the book  (UNKNOWN 1)
+  who: he gave her under her arm  (UNKNOWN 1)
+  and: bows  (ok 1)
+
+> He lets her pull him to his feet.
+main: He lets her  (ok 1)
+  to: pull him to his feet  (ok 1)
