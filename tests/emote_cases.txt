@@ -2997,6 +2997,15 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] William sit hold
 @end
 
+@case tree-hand-which-drops
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her hand, which had been resting on his shoulder, drops.*
+@expect
+[1] Mira release once
+@end
+
 @case tree-remembers-hugging
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
@@ -3033,12 +3042,33 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira wave t=William once
 @end
 
+@case tree-asked-and-he-does
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She asks him to sit, and he does.*
+@expect
+[1] William sit hold
+@end
+
 @case tree-asked-but-he-doesnt
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
 *She asks him to sit, but he doesn't.*
 @expect
+@end
+
+@case tree-so-does-william
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She bows, and so does William.*
+@expect
+[1] Mira bow t=You once
+[1] Mira look t=You hold +
+[1] William bow t=You once
+[1] William look t=You hold +
 @end
 
 @case tree-waits-until-he-has

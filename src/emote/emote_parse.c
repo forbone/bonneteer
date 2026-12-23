@@ -540,6 +540,7 @@ typedef struct Clause {
     bool acts;                   /* it's something done, in a word or two ("but stays") */
     bool governs;                /* its verb is about the clause under it ("remembers | hugging him") */
     bool described;              /* its subject is the person just before it, as the clause before had them */
+    bool again;                  /* "he does": the words are another clause's, done by someone else */
     int saidFrom, saidTo;        /* where its own words are, when they aren't its chunks (bytes), or -1 */
     bool does;                   /* it began after a does put in front: "so does she", "not once does she" */
 } Clause;
@@ -603,7 +604,10 @@ typedef struct Ctx {
     int thingsClause;           /* when some things were last named: "the laces..., working them loose" */
     int sentC0;                 /* the sentence being read: its first chunk */
     int sentCmd0;               /* ... and its first command */
+    int joinC, joinT;           /* where clauses put together again go (chunks, tokens) */
     bool noLook;                /* it says someone isn't looked at: no look at anyone goes in on its own */
+    int askedC0, askedC1;       /* what was last asked for or wanted ("asks him to sit"), for "he does" */
+    int didC0, didC1, didBy;    /* what was last done, and by whom, for "so does he" */
     int ownPartActor;           /* someone's own pair of parts, last named ("closes her eyes"), */
     EmotePart ownPart;          /* for "them" ("...then opens them") */
     EmoteSide ownPartSide;
@@ -4157,6 +4161,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         }
     }
     if (cl->how == 'a' || cl->how == 'p' || cl->how == 'n') ns = subject_actors(x, cl, subj);
+    if (cl->again) ns = cl->nsubj, memcpy(subj, cl->subj, sizeof subj);
     /* "He fists a hand in the adventurer's hair": a "he" isn't someone the same clause goes on
      * to name (they'd be "himself"), so it's whoever else fits, the latest doer first */
     if (ns == 1 && cl->nsk == 1 && (cl->how == 'a' || cl->how == 'p')) {
@@ -5639,6 +5644,104 @@ static void read_verbs(Ctx *x, const Clause *cls, SynSeg *seg, int n)
     }
 }
 
+/* The clause piece i goes on with: "The woman | who hugged him | sits down" */
+static int whole_of(const SynSeg *seg, int i)
+{
+    while (seg[i].link == EL_ON && seg[i].parent >= 0) i = seg[i].parent;
+    return i;
+}
+
+/* "Her hand, which had been resting on his shoulder, | drops": puts the clause's two halves together
+ * again ("Her hand drops"), past the sentence's own words, so that it reads as if nothing had come
+ * between them. */
+static void join_on(Ctx *x, const Clause *first, Clause *cl)
+{
+    const Clause *half[2] = { first, cl };
+    int c0 = x->nch > x->joinC ? x->nch : x->joinC, c = c0, t = x->ntok > x->joinT ? x->ntok : x->joinT;
+    int said = x->tok[x->ch[cl->c0].t0].start;
+    for (int h = 0; h < 2; h++)
+        for (int k = half[h]->c0; k < half[h]->c1; k++) {
+            int len = x->ch[k].t1 - x->ch[k].t0;
+            if (c >= MAX_CHUNK || t + len > MAX_TOK) return;
+            x->ch[c] = x->ch[k];
+            memcpy(&x->tok[t], &x->tok[x->ch[k].t0], (size_t)len * sizeof *x->tok);
+            x->ch[c].t0 = t;
+            x->ch[c].t1 = t + len;
+            x->ch[c].head = t + x->ch[k].head - x->ch[k].t0;
+            t += len;
+            c++;
+        }
+    x->joinC = c;
+    x->joinT = t;
+    cl->c0 = c0;
+    cl->c1 = c;
+    if (cl->saidFrom < 0) cl->saidFrom = said;
+    detect_subject(x, cl);
+}
+
+/* "He does", "so does Mira", "and William does too": the words are the ones just before it, done by
+ * them. Makes the clause that one, with its own doer. */
+static void does_so(Ctx *x, Clause *cls, const SynSeg *seg, int i)
+{
+    static const char *const JUST[] = { "does", "did", "do", "so", "too", "just", "that", "exactly", "obeys", "complies", "and", "as_well", "likewise", NULL };
+    Clause *cl = &cls[i];
+    if (cl->how != 'a' || seg[i].fate != SF_HAPPENS) return;
+    bool does = false, too = false;
+    for (int k = cl->c0 - 1; k < cl->c1; k++) {   /* (the "does" of "so does he" is what cut it) */
+        if (k < 0) continue;
+        const Chunk *c = &x->ch[k];
+        if (k == cl->c0 - 1 && !(c->kind == 'w' && k == cl->sw)) continue;
+        if (c->kind == 'n' && c->nk == NK_ACTOR) continue;
+        if (c->kind != 'w' || !in_list(chunk_word(x, k), JUST)) {
+            if (k == cl->c0 - 1) continue;
+            return;
+        }
+        if (x->tok[c->head].neg) return;
+        does |= !strncmp(chunk_word(x, k), "d", 1) || !strcmp(chunk_word(x, k), "obeys") || !strcmp(chunk_word(x, k), "complies");
+        too |= !strcmp(chunk_word(x, k), "too") || !strcmp(chunk_word(x, k), "so") || !strcmp(chunk_word(x, k), "as_well") ||
+               !strcmp(chunk_word(x, k), "likewise");
+    }
+    if (!does) return;
+    for (int k = cl->c0 - 1; k >= x->sentC0 && x->ch[k].kind == 'w'; k--) too |= !strcmp(chunk_word(x, k), "so");
+    int subj[MAX_SUBJ], ns = subject_actors(x, cl, subj);
+    if (!ns) return;
+    int a0 = x->askedC0, a1 = x->askedC1;
+    if (too || a1 <= a0) {
+        a0 = x->didC0, a1 = x->didC1;
+        if (ns == 1 && subj[0] == x->didBy) return;
+    }
+    if (a1 <= a0) return;
+    Clause was = *cl;
+    cl->c0 = a0;
+    cl->c1 = a1;
+    cl->how = 0;
+    cl->nsk = 0;
+    cl->sw = cl->about = cl->from = -1;
+    cl->nsubj = ns;
+    memcpy(cl->subj, subj, sizeof cl->subj);
+    cl->again = true;
+    if (cl->saidFrom < 0) cl->saidFrom = x->tok[x->ch[was.c0].t0].start;
+    cl->saidTo = x->tok[x->ch[was.c1 - 1].t1 - 1].end;
+    x->askedC0 = x->askedC1 = 0;
+}
+
+/* after clause cl: what "he does" would mean now */
+static void note_done(Ctx *x, const Clause *cl, const SynSeg *g)
+{
+    int k = cl->c0;
+    if (cl->how == 'a') k = cl->sk[cl->nsk - 1] + 1;
+    while (k < cl->c1 && (skip_lead(x, &x->ch[k]) || (x->ch[k].kind == 'w' && in_list(chunk_word(x, k), MODALS)))) k++;
+    if (k >= cl->c1 || g->form == SV_NONE || cl->again) return;
+    if (cl->unreal && (g->link == EL_TO || g->modal)) {
+        x->askedC0 = k;
+        x->askedC1 = cl->c1;
+    } else if (!cl->unreal && !cl->undone && !cl->governs && cl->nsubj > 0) {
+        x->didC0 = k;
+        x->didC1 = cl->c1;
+        x->didBy = cl->subj[0];
+    }
+}
+
 /* does it say somebody doesn't look at someone? "without looking at him", "never meets his eyes"
  * (but "not looking up" is still looking at what they're doing) */
 static bool says_no_look(Ctx *x, const Clause *cls, const SynSeg *seg, int n)
@@ -5726,11 +5829,13 @@ static void process_sentence(Ctx *x, int c0, int c1)
         cls[i].acts = seg[i].form == SV_FINITE && cls[i].sw >= 0 &&
                       (word_at(x, cls[i].sw, c1, "but") ||
                        (word_at(x, cls[i].sw, c1, "then") && set_has_lem(&g_stay, &x->tok[x->ch[cls[i].c0].head].lem)));
+        if (seg[i].link == EL_ON) join_on(x, &cls[whole_of(seg, i)], &cls[i]);
     }
     x->noLook = says_no_look(x, cls, seg, n);
     int rec[MAX_CLAUSE_PER_SENT], g0[MAX_CLAUSE_PER_SENT], g1[MAX_CLAUSE_PER_SENT];
     for (int i = 0; i < n; i++) {
         flush_quotes(x, x->tok[x->ch[cls[i].c0].t0].start);
+        does_so(x, cls, seg, i);
         if (i > 0 && seg[i].step != seg[i - 1].step) boundary(x);
         int before = x->out->count, clausesBefore = x->out->clauseCount;
         g0[i] = x->group;
@@ -5743,6 +5848,7 @@ static void process_sentence(Ctx *x, int c0, int c1)
         x->addressee = was;
         g1[i] = x->groupUsed ? x->group : x->group - 1;
         rec[i] = x->out->clauseCount > clausesBefore ? x->out->clauseCount - 1 : -1;
+        note_done(x, &cls[i], &seg[i]);
         int on = i > 0 ? fronted_place(x, &cls[i - 1]) : -1;
         /* "On one, Brann lies back", "On the bench, she curls up": the posture is on that */
         for (int j = before; j < x->out->count && on >= 0; j++) {
@@ -5819,6 +5925,8 @@ static void process_action(Ctx *x, int s, int e)
     for (int i = 0; i < x->ntok; i++) lemmas(x->tok[i].w, &x->tok[i].lem);
     mark_entities(x);
     build_chunks(x);
+    x->joinC = x->joinT = 0;
+    x->askedC0 = x->askedC1 = x->didC0 = x->didC1 = 0;   /* (chunks of the last action) */
     boundary(x);
     int c = 0;
     while (c < x->nch) {
@@ -6667,6 +6775,7 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
     x->clauseIdx = -1;
     for (int i = 0; i < EMOTE_MAX_ACTORS; i++) x->held[i] = x->partner[i] = x->handOn[i] = -1;
     x->ownPartActor = -1;
+    x->didBy = -1;
     x->lastSubj = -1;
     x->youNamedClause = -9;
     x->thingsClause = -9;

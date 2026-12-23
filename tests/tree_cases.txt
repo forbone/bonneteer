@@ -102,6 +102,11 @@ main: She looks at William  (ok 1)
   who: who nods  (ok 1)
     and: sits down  (ok 1)
 
+> Her hand, which had been resting on his shoulder, drops.
+main: Her hand  (ok 1)
+  who: had been resting on his shoulder  (unreal 1)
+  on: drops  (ok 1)
+
 > Her eyes, which had been fixed on the door, meet his.
 main: Her eyes  (ok 1)
   who: had been fixed on the door  (unreal 1)
@@ -201,6 +206,11 @@ main: She doesn't want  (ok 1)
   and: she kneels  (ok 1)
 
 # ---- said over again
+
+> She asks him to sit, and he does.
+main: She asks him  (speech 1)
+  to: sit  (unreal 1)
+  and: he does  (ok 1)
 
 > She asks him to sit, but he doesn't.
 main: She asks him  (speech 1)
