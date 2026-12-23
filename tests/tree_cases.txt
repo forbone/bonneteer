@@ -220,3 +220,35 @@ main: She asks him  (speech 1)
 > She bows, and so does William.
 main: She bows  (ok 1)
   and: so does William  (ok 1)
+
+# ---- left out, and filled in
+
+> She opens the chest that William is pointing at.
+main: She opens the chest  (ok 1)
+  who: that William is pointing at  (ok 2)
+
+> The woman he is kissing smiles.
+main: The woman  (ok 1)
+  who: he is kissing  (ok 1)
+  on: smiles  (ok 1)
+
+> She waves to William, whose arms are crossed.
+main: She waves to William  (ok 1)
+  who: arms are crossed  (ok 1)
+
+> She tells William, who had fallen, to stand.
+main: She tells William  (speech 1)
+  who: who had fallen  (unreal 1)
+  to: stand  (unreal 1)
+
+> She stands as soon as William sits.
+main: She stands  (ok 2)
+  after: William sits  (ok 1)
+
+> She can't help but laugh.
+main: She can't help  (ok 1)
+  to: laugh  (ok 1)
+
+> She imagines him kneeling.
+main: She imagines him  (ok 1)
+  to: kneeling  (unreal 1)

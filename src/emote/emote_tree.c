@@ -102,6 +102,8 @@ static void attach(SynSeg *s, int n, int i, int k)
          * said, wanted or about someone always goes with what it follows.) */
         at = k;
         while (at >= 0 && s[at].link == EL_BIT && s[at].parent >= 0) at = s[at].parent;
+        /* ("tells William, | who had fallen, | to stand": told, not fallen) */
+        if (c->lead == EL_TO && c->comma && at >= 0 && s[at].link == EL_WHO) at = s[at].parent;
         if (adjunct(c->lead)) {
             if (c->comma) at = top;
             /* ("waits for William to sit before sitting down herself": no one new, so not him) */
@@ -224,12 +226,15 @@ void syn_tree(SynSeg *s, int n)
 {
     /* What's put in front ("Before leaving, she waves") waits for the clause it belongs to. */
     int front[16], nf = 0, k = -1;
+    /* ("With a wave, she leaves": hers) */
+    bool bit = n > 1 && s[0].form == SV_NONE && !s[0].subject && s[0].lead == EL_MAIN && s[1].comma && s[1].subject &&
+               s[1].lead == EL_MAIN;
     for (int i = 0; i < n; i++) {
         s[i].parent = -1;
         s[i].link = EL_MAIN;
         s[i].from = -1;
         s[i].step = 0;
-        bool lead = adjunct(s[i].lead) || (s[i].lead == EL_MAIN && s[i].form == SV_ING && !s[i].subject);
+        bool lead = adjunct(s[i].lead) || (bit && i == 0) || (s[i].lead == EL_MAIN && s[i].form == SV_ING && !s[i].subject);
         int first = nf ? front[0] : i;
         /* (in front of the sentence, or of the next part of it: "she smiles, and as he sits, she ...") */
         if (nf < 16 && lead && (k < 0 || (s[i].conj && adjunct(s[i].lead)))) {
@@ -238,7 +243,7 @@ void syn_tree(SynSeg *s, int n)
                 main = s[j].lead == EL_MAIN && ((s[j].form == SV_FINITE && (s[j].comma || s[j].subject)) || named_first(s, n, j));
             if (main) {
                 front[nf++] = i;
-                s[i].link = s[i].lead == EL_MAIN ? EL_WHILE : s[i].lead;
+                s[i].link = bit && i == 0 ? EL_BIT : s[i].lead == EL_MAIN ? EL_WHILE : s[i].lead;
                 continue;
             }
         }
@@ -255,6 +260,10 @@ void syn_tree(SynSeg *s, int n)
         attach(s, n, i, k);
         for (int j = 0; j < nf; j++) {
             s[front[j]].parent = i;
+            if (s[front[j]].link == EL_BIT) {   /* ("Then, slowly, he stands": then he stands) */
+                s[i].then |= s[front[j]].then;
+                s[front[j]].then = false;
+            }
             if (!s[front[j]].subject) s[front[j]].from = i;
         }
         nf = 0;

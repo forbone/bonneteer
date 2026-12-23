@@ -285,6 +285,7 @@ const LexFrame LEX_FRAMES[] = {
     { "keep", VT_FROM, SF_NOT }, { "stop", VT_FROM, SF_NOT }, { "prevent", VT_FROM, SF_NOT }, { "restrain", VT_FROM, SF_NOT },
     { "hold", VT_FROM, SF_NOT }, { "save", VT_FROM, SF_NOT }, { "discourage", VT_FROM, SF_NOT }, { "abstain", VT_FROM, SF_NOT },
     { "shrink", VT_FROM, SF_NOT }, { "deny", VT_ING | VT_THAT, SF_TOLD },
+    { "help", VT_ING, SF_HAPPENS },   /* ("can't help laughing") */
     /* done once, not now */
     { "remember", VT_ING, SF_PAST }, { "recall", VT_ING | VT_THAT, SF_PAST }, { "regret", VT_ING, SF_PAST },
     { "admit", VT_ING | VT_THAT, SF_PAST }, { "mention", VT_ING | VT_THAT, SF_PAST }, { "describe", VT_ING, SF_PAST },

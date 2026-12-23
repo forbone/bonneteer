@@ -3092,3 +3092,92 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira look t=You hold +
 [2] Mira retreat i=2 once
 @end
+
+@case tree-then-his-neck
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She kisses his cheek, his jaw, and then his neck.*
+@expect
+[1] Mira kiss t=William.cheek once
+[1] Mira look t=William hold +
+[1] Mira kiss t=William.chin once
+[2] Mira kiss t=William.neck once
+[2] Mira look t=William hold +
+@end
+
+@case tree-you-a-book
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She gives William a mug and you a book.*
+@expect
+[1] Mira give t=William obj=mug once
+[1] Mira look t=William hold +
+[1] Mira give t=You obj=book once
+[1] Mira look t=You hold +
+@end
+
+@case tree-then-to-you
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She bows to William, then to you.*
+@expect
+[1] Mira bow t=William once
+[1] Mira look t=William hold +
+[2] Mira bow t=You once
+[2] Mira look t=You hold +
+@end
+
+@case tree-then-mira
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William bows, then Mira.*
+@expect
+[1] William bow t=You once
+[1] William look t=You hold +
+[2] Mira bow t=You once
+[2] Mira look t=You hold +
+@end
+
+@case tree-does-the-same
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William kneels, and Mira does the same.*
+@expect
+[1] William kneel hold
+[1] Mira kneel hold
+@end
+
+@case tree-gap-in-relative
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*It is William that she hugs.*
+@expect
+[1] Mira hug t=William once
+@end
+
+@case tree-almost-hugs
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She almost hugs him, then waves instead.*
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+@end
+
+@case tree-sits-stands-sits
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sits down, stands up again, and then sits down.*
+@expect
+[1] Mira sit hold
+[2] Mira stand hold
+[3] Mira sit hold
+@end

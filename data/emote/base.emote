@@ -1002,7 +1002,8 @@ phrase wave @A over|closer|forward|in|inside|on|nearer  =>  beckon gaze once
 phrase wave @A off|away|aside  =>  wave i=0.6 gaze once
 phrase wave #hand|arm|palm ?dismissively|lazily|vaguely|airily|idly|toward|towards|at|in_the_direction_of ?@T  =>  wave gaze once
 phrase wave ?goodbye|farewell|hello|cheerfully|enthusiastically|frantically|back ?at|to|toward|towards ?@T  =>  wave gaze once
-phrase beckon|summon|motion|gesture|signal|wave|crook|curl for|to @A ?to ?come|follow|approach  =>  beckon gaze once
+phrase beckon|summon|motion|gesture|signal|crook|curl for|to @A ?to ?come|follow|approach  =>  beckon gaze once
+phrase wave for|to @A to come|follow|approach  =>  beckon gaze once
 phrase beckon|motion|gesture|signal @A closer|forward|over|in|nearer|on|inside  =>  beckon gaze once
 phrase crook|curl|hook #finger at|to|toward|towards @A  =>  beckon gaze once
 phrase crook|curl|hook #finger  =>  beckon once
