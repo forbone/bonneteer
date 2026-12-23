@@ -11,6 +11,10 @@
 
 # ---- in front, and in the middle
 
+> Before leaving, she waves.
+main: she waves  (ok 1)
+  before: leaving  (ok 2)
+
 > She waves before leaving.
 main: She waves  (ok 1)
   before: leaving  (ok 2)
@@ -21,6 +25,10 @@ main: the woman  (ok 2)
   who: who had hugged William  (unreal 2)
   on: tells you  (speech 2)
   that: that she will wait  (unreal 2)
+
+> She sits down after closing the door.
+main: She sits down  (ok 2)
+  after: closing the door  (ok 1)
 
 > After William leaves, she sits down.
 main: she sits down  (ok 2)

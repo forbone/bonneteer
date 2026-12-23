@@ -2946,6 +2946,27 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 
 # ---- clauses in clauses (what each sentence makes of them is in tree_cases.txt)
 
+@case tree-before-leaving
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Before leaving, she waves.*
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+[2] Mira retreat i=2 once
+@end
+
+@case tree-sits-after-closing
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sits down after closing the door.*
+@expect
+[1] Mira close t=door once
+[2] Mira sit hold
+@end
+
 @case tree-who-had-hugged
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
@@ -3029,4 +3050,15 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] William sit hold
 [2] Mira kneel t=William rel=front hold
 [2] Mira look t=William hold +
+@end
+
+@case tree-nested-three-deep
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Before leaving, the woman who had hugged William tells him that she will wait, and waves.*
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+[2] Mira retreat i=2 once
 @end

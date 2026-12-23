@@ -5658,6 +5658,49 @@ static bool says_no_look(Ctx *x, const Clause *cls, const SynSeg *seg, int n)
     return false;
 }
 
+/* Puts what's written in another order than it's done into the order it's done: "Before leaving, she
+ * waves" is a wave, then the leaving. g0/g1: the groups each clause's commands went in. */
+static void in_order(Ctx *x, const SynSeg *seg, const int *g0, const int *g1, int n, int cmd0, int clause0)
+{
+    bool turned = false;
+    for (int i = 1; i < n; i++) turned |= seg[i].step < seg[i - 1].step;
+    if (!turned) return;
+    EmoteScript *o = x->out;
+    int map[EMOTE_MAX_CLAUSES], base = g0[0], top = 0, last = base;
+    for (int g = 0; g < EMOTE_MAX_CLAUSES; g++) map[g] = g;
+    for (int i = 0; i < n; i++) top = seg[i].step > top ? seg[i].step : top;
+    for (int s = 0; s <= top; s++) {
+        int len = 0;
+        for (int i = 0; i < n;) {
+            if (seg[i].step != s) { i++; continue; }
+            int from = g0[i], to = g1[i];
+            for (i++; i < n && seg[i].step == s; i++) to = g1[i];
+            if (to < from) continue;   /* (nothing done in it) */
+            for (int g = from; g <= to && g < EMOTE_MAX_CLAUSES; g++) map[g] = base + g - from;
+            if (to - from + 1 > len) len = to - from + 1;
+        }
+        base += len;
+        if (len) last = base - 1;
+    }
+    float delay[EMOTE_MAX_CLAUSES];
+    memcpy(delay, o->delay, sizeof delay);
+    for (int g = g0[0]; g <= last && g < EMOTE_MAX_CLAUSES; g++) delay[g] = 0.0f;
+    for (int g = g0[0]; g <= x->group && g < EMOTE_MAX_CLAUSES; g++)
+        if (o->delay[g] > 0.0f) delay[map[g]] = o->delay[g];
+    memcpy(o->delay, delay, sizeof delay);
+    for (int i = cmd0; i < o->count; i++) o->cmds[i].group = map[o->cmds[i].group];
+    for (int i = clause0; i < o->clauseCount; i++) o->clauses[i].group = map[o->clauses[i].group];
+    for (int i = cmd0 + 1; i < o->count; i++) {
+        EmoteCmd c = o->cmds[i];
+        int j = i;
+        for (; j > cmd0 && o->cmds[j - 1].group > c.group; j--) o->cmds[j] = o->cmds[j - 1];
+        o->cmds[j] = c;
+    }
+    x->group = last;
+    o->groups = last + 1;
+    x->groupUsed = true;
+}
+
 static void process_sentence(Ctx *x, int c0, int c1)
 {
     if (emote_debug_chunks) dump_chunks(x, c0, c1);
@@ -5685,11 +5728,12 @@ static void process_sentence(Ctx *x, int c0, int c1)
                        (word_at(x, cls[i].sw, c1, "then") && set_has_lem(&g_stay, &x->tok[x->ch[cls[i].c0].head].lem)));
     }
     x->noLook = says_no_look(x, cls, seg, n);
-    int rec[MAX_CLAUSE_PER_SENT];
+    int rec[MAX_CLAUSE_PER_SENT], g0[MAX_CLAUSE_PER_SENT], g1[MAX_CLAUSE_PER_SENT];
     for (int i = 0; i < n; i++) {
         flush_quotes(x, x->tok[x->ch[cls[i].c0].t0].start);
         if (i > 0 && seg[i].step != seg[i - 1].step) boundary(x);
         int before = x->out->count, clausesBefore = x->out->clauseCount;
+        g0[i] = x->group;
         /* "She looks at William, who nods": to her */
         int was = x->addressee, over = i;
         while (over >= 0 && seg[over].link != EL_WHO) over = seg[over].link == EL_AND ? seg[over].parent : -1;
@@ -5697,6 +5741,7 @@ static void process_sentence(Ctx *x, int c0, int c1)
         if (was < 0 && over >= 0 && over < i && cls[over].nsubj == 1) x->addressee = cls[over].subj[0];
         process_clause(x, cls, n, i);
         x->addressee = was;
+        g1[i] = x->groupUsed ? x->group : x->group - 1;
         rec[i] = x->out->clauseCount > clausesBefore ? x->out->clauseCount - 1 : -1;
         int on = i > 0 ? fronted_place(x, &cls[i - 1]) : -1;
         /* "On one, Brann lies back", "On the bench, she curls up": the posture is on that */
@@ -5716,6 +5761,7 @@ static void process_sentence(Ctx *x, int c0, int c1)
         x->out->clauses[rec[i]].parent = p >= 0 ? rec[p] : -1;
         x->out->clauses[rec[i]].link = p >= 0 ? seg[i].link : EL_MAIN;
     }
+    in_order(x, seg, g0, g1, n, cmd0, clause0);
     /* "reaches out, pressing her boot against him", "reaches out to cup his face": the reach is
      * the hand (or foot) going to it, not a hand held out on its own first */
     for (int i = cmd0; i < x->out->count; i++) {
