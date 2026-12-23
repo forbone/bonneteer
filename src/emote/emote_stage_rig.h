@@ -70,4 +70,8 @@ void rig_face_target(int expr, const FaceParams *rest, FaceParams *out);
 void rig_face_mix(FaceParams *f, const FaceParams *target, float w);
 void rig_face_clamp(FaceParams *f);
 
+/* A piece from the data files as a clip, played once or looping, built the first time it's asked
+ * for (emote_stage.c). */
+const AnimClip *emote_stage_piece_clip(int piece, bool loop);
+
 #endif

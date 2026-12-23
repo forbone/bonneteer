@@ -2392,31 +2392,33 @@ static unsigned mirror_mask(unsigned m)
     return o;
 }
 
-/* each piece as an AnimClip, built the first time it plays (and again when the vocabulary changes) */
-static const AnimClip *piece_clip(int i)
+/* each piece as an AnimClip, built the first time it plays (and again when the vocabulary
+ * changes): one that ends where it ends, and one whose end runs on into its start */
+const AnimClip *emote_stage_piece_clip(int i, bool loop)
 {
-    static AnimClip *clips;
+    static AnimClip *clips;   /* two to a piece: once, loop */
     static bool *built;
     static int count, gen = -1;
     if (gen != emote_vocab_generation()) {
         free(clips);
         free(built);
         count = emote_piece_count();
-        clips = calloc((size_t)(count ? count : 1), sizeof *clips);
-        built = calloc((size_t)(count ? count : 1), sizeof *built);
+        clips = calloc((size_t)(count ? count * 2 : 1), sizeof *clips);
+        built = calloc((size_t)(count ? count * 2 : 1), sizeof *built);
         gen = emote_vocab_generation();
     }
     const EmotePiece *pc = emote_piece_get(i);
     if (!pc || i >= count || !clips || !built) return NULL;
-    if (!built[i]) {
-        built[i] = true;
-        clip_init(&clips[i], pc->name, pc->length, false);
+    AnimClip *c = &clips[i * 2 + (loop ? 1 : 0)];
+    if (!built[i * 2 + (loop ? 1 : 0)]) {
+        built[i * 2 + (loop ? 1 : 0)] = true;
+        clip_init(c, pc->name, pc->length, loop);
         for (int k = 0; k < pc->keyCount; k++) {
             const EmotePieceKey *q = &pc->keys[k];
-            clip_key_rot(&clips[i], q->bone, q->t, q->x, q->y, q->z);
+            clip_key_rot(c, q->bone, q->t, q->x, q->y, q->z);
         }
     }
-    return &clips[i];
+    return c;
 }
 
 /* the channels a piece takes: the bones it keys (none if it only adds on top) and the face */
@@ -2440,7 +2442,7 @@ static void suppress(StageActor *a, int side, float w);
 static void apply_piece(StageActor *a, StageAct *x, Pose *p, unsigned which)
 {
     const EmotePiece *pc = emote_piece_get(x->cmd.ext);
-    const AnimClip *clip = piece_clip(x->cmd.ext);
+    const AnimClip *clip = emote_stage_piece_clip(x->cmd.ext, x->cmd.mode == EM_LOOP);
     if (!pc || !clip || x->phase == 0 || x->w <= 0.0f) return;
     float t = x->t * act_sp(x), len = pc->length;
     int n = act_count(x, 1);

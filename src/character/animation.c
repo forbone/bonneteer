@@ -72,8 +72,26 @@ static void key_at(const GKey *k, int n, int i, bool loop, float dur, float *tim
     memcpy(v, k[i].v, sizeof(float) * 4);
 }
 
+/* the slope of the curve at key b, between a and c: the two segments' own slopes, each weighted by
+ * how near it is in time (Catmull-Rom for keys that aren't evenly spaced). Flat where either side
+ * is a hold: a pose keyed twice stays put, instead of drifting off and back between the two. */
+static void key_slope(const float *a, float ta, const float *b, float tb, const float *c, float tc, float *m)
+{
+    float d0 = tb - ta, d1 = tc - tb, in = 0.0f, out = 0.0f;
+    for (int j = 0; j < 4; j++) {
+        m[j] = 0.0f;
+        in += (b[j] - a[j]) * (b[j] - a[j]);
+        out += (c[j] - b[j]) * (c[j] - b[j]);
+    }
+    const float still = 1e-7f;   /* about 0.04 degrees */
+    if (d0 < 1e-6f || d1 < 1e-6f || in < still || out < still) return;
+    for (int j = 0; j < 4; j++) m[j] = ((b[j] - a[j]) / d0 * d1 + (c[j] - b[j]) / d1 * d0) / (d0 + d1);
+}
+
 static void sample_keys(const GKey *k, int n, bool isQuat, float time, float dur, bool loop, float *out)
 {
+    /* a loop written with its first key again at the end: that's one moment, not two */
+    if (loop && n > 1 && k[n - 1].t >= dur - 1e-4f) n--;
     if (n == 1) { memcpy(out, k[0].v, sizeof(float) * 4); return; }
 
     int i1 = -1;
@@ -93,7 +111,6 @@ static void sample_keys(const GKey *k, int n, bool isQuat, float time, float dur
     key_at(k, n, i1,     loop, dur, &t1, p1);
     key_at(k, n, i1 + 1, loop, dur, &t2, p2);
     key_at(k, n, i1 + 2, loop, dur, &t3, p3);
-    (void)t0; (void)t3;
 
     float seg = t2 - t1;
     float u = seg > 1e-6f ? (time - t1) / seg : 0.0f;
@@ -110,13 +127,14 @@ static void sample_keys(const GKey *k, int n, bool isQuat, float time, float dur
         if (d < 0.0f) for (int j = 0; j < 4; j++) p3[j] = -p3[j];
     }
 
+    /* cubic Hermite from p1 to p2 (the ends of a clip that doesn't loop start and stop at rest) */
+    float m1[4], m2[4];
+    key_slope(p0, t0, p1, t1, p2, t2, m1);
+    key_slope(p1, t1, p2, t2, p3, t3, m2);
     float u2 = u * u, u3 = u2 * u;
-    for (int j = 0; j < 4; j++) {
-        out[j] = 0.5f * ((2.0f * p1[j]) +
-                         (-p0[j] + p2[j]) * u +
-                         (2.0f * p0[j] - 5.0f * p1[j] + 4.0f * p2[j] - p3[j]) * u2 +
-                         (-p0[j] + 3.0f * p1[j] - 3.0f * p2[j] + p3[j]) * u3);
-    }
+    for (int j = 0; j < 4; j++)
+        out[j] = (2.0f * u3 - 3.0f * u2 + 1.0f) * p1[j] + (u3 - 2.0f * u2 + u) * seg * m1[j] +
+                 (3.0f * u2 - 2.0f * u3) * p2[j] + (u3 - u2) * seg * m2[j];
     if (isQuat) {
         float len = sqrtf(out[0]*out[0] + out[1]*out[1] + out[2]*out[2] + out[3]*out[3]);
         if (len > 1e-8f) for (int j = 0; j < 4; j++) out[j] /= len;

@@ -239,6 +239,11 @@ if(BONNETEER_STAGE)
         endif()
         add_test(NAME stage_test COMMAND stage_test tests/stage_bed.txt --check WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
         set_tests_properties(stage_test PROPERTIES LABELS stage)
+        # How people move on the way there: feet that slide, joints that snap, bodies through the
+        # furniture, loops that jerk (stage_test only sees where everyone ends up).
+        bonneteer_stage_tool(motion_test tests/motion_test.c)
+        add_test(NAME motion_test COMMAND motion_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+        set_tests_properties(motion_test PROPERTIES LABELS stage)
         # tests/scenes: what should be true after each message, scored; the floor keeps the score
         # from silently falling (it's a measure of what's still wrong, not a list that must pass)
         file(GLOB BONNETEER_SCENES ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenes/*.txt)

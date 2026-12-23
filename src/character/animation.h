@@ -1,7 +1,8 @@
 /* animation.h - keyframed skeletal animation clips and a small layered animator.
  *
  * Clips store per-bone rotation (and optional translation) keys relative to the bind pose.
- * Sampling uses Catmull-Rom interpolation so motion flows smoothly through keys.
+ * Sampling uses Catmull-Rom interpolation (for keys any time apart), so motion flows smoothly
+ * through keys and holds still between two that are the same.
  *
  * The Animator has two layers:
  *   base   - a looping clip (idle, later walk/run...) with crossfades between clips.
