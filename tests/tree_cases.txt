@@ -252,3 +252,51 @@ main: She can't help  (ok 1)
 > She imagines him kneeling.
 main: She imagines him  (ok 1)
   to: kneeling  (unreal 1)
+
+# ---- more ways in
+
+> With a wave, the woman who had been sitting on the crate stands and leaves.
+main: the woman  (ok 1)
+  bit: With a wave  (ok 1)
+  who: who had been sitting on the crate  (unreal 1)
+  on: stands  (ok 1)
+    and: leaves  (ok 1)
+
+> She laughs when William, who is kneeling, waves.
+main: She laughs  (ok 1)
+  while: William  (ok 1)
+    who: who is kneeling  (ok 1)
+    on: waves  (ok 1)
+
+> She says she is tired and sits down.
+main: She says  (speech 1)
+  that: she is tired  (unreal 1)
+  and: sits down  (ok 1)
+
+> She sees that William is kneeling and kneels too.
+main: She sees  (ok 1)
+  that: that William is kneeling  (ok 1)
+  and: kneels too  (ok 1)
+
+> She watches William leave with a smile.
+main: She watches William  (ok 1)
+  to: leave  (ok 1)
+  bit: with a smile  (ok 1)
+
+> It is only when he bows that she smiles.
+main: It is only  (no actor 1)
+  while: he bows  (ok 1)
+  and: she smiles  (ok 1)
+
+> What William does is laugh.
+main: What William does is  (ok 1)
+  to: laugh  (ok 1)
+
+> The harder he laughs, the more she smiles.
+main: the more she smiles  (ok 1)
+  while: The harder he laughs  (ok 1)
+
+> She reminds William to bow, which he does.
+main: She reminds William  (ok 1)
+  to: bow  (unreal 1)
+  and: which he does  (ok 1)

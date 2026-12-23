@@ -1045,6 +1045,7 @@ phrase raise|brandish|lift|wave #fist ?at|toward|towards ?@T  =>  fist gaze hold
 phrase offer|extend|hold|stretch|reach|put|thrust|stick ?out #hand|arm|palm ?out to|toward|towards|for @A  =>  offer_hand need_target gaze once
 phrase offer|extend|hold|stretch|thrust|stick out #hand|arm|palm  =>  offer_hand once
 phrase offer|extend #hand|arm|palm  =>  offer_hand once
+phrase offer|extend @A #hand|arm|palm  =>  offer_hand need_target gaze once
 phrase reach out|forward  =>  offer_hand once
 phrase reach up|upward  =>  raise_hand i=0.6 once
 phrase #hand|arm lift|rise|come|float|drift|go up|upward  =>  raise_hand i=0.5 once
@@ -1371,6 +1372,7 @@ phrase sit|settle|plop|perch|drop|sink ?down next_to|beside|by|near|alongside|cl
 phrase sit|drop|sink|collapse|plop|slide|slump|settle ?down ?to|on|onto #floor|ground  =>  sit hold
 phrase sit ?down|up ?cross-legged|crosslegged  =>  sit hold
 phrase sit back  =>  lean dir=back hold
+phrase sit|settle back down  =>  sit hold
 phrase sit|seat  =>  sit hold
 phrase genuflect ?before|beside|next_to|by|in_front_of|at|near|to ?@T  =>  kneel gaze one hold
 phrase kneel|genuflect ?down ?before|beside|next_to|by|in_front_of|at|near|over ?@T  =>  kneel gaze hold

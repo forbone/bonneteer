@@ -117,16 +117,23 @@ static void attach(SynSeg *s, int n, int i, int k)
         hang(s, i, -1, EL_MAIN, -1);
         return;
     }
+    /* "watches him go with a smile": the one watching smiles */
+    if (c->with && s[k].link == EL_TO && s[k].ofObject && s[k].parent >= 0) {
+        hang(s, i, s[k].parent, EL_BIT, s[k].parent);
+        return;
+    }
     if (c->form == SV_NONE) {
         bool own = named_first(s, n, i);
         hang(s, i, own ? top : k, own ? EL_AND : EL_BIT, k);
         return;
     }
     /* "William, whom she had slapped, | rubs his cheek": the verb he was waiting for */
-    if (!c->subject && c->form != SV_ING && !c->conj && open_subject(s, i, top)) {
-        hang(s, i, top, EL_ON, top);
-        return;
-    }
+    if (!c->subject && c->form != SV_ING && !c->conj)
+        for (int a = k; a >= 0; a = s[a].parent)
+            if (open_subject(s, i, a)) {
+                hang(s, i, a, EL_ON, a);
+                return;
+            }
     if (c->subject) {
         /* someone else's clause: beside the main one, unless it goes on inside an adjunct or what's
          * said ("if he sits and she stands"). A name with an -ing goes with it ("Mira smiling"). */
@@ -155,6 +162,13 @@ static void attach(SynSeg *s, int n, int i, int k)
     }
     /* "stays where he had sat and reaches for her": where's done, so the reaching is the staying one's */
     while (at >= 0 && s[at].link == EL_WHERE) at = same_form(s, s[at].parent, c->form);
+    /* "says she's tired and sits down", "sees that he's kneeling and kneels": in the tense it's told in,
+     * what's done next is the teller's, not a part of what's said */
+    if (c->form == SV_FINITE)
+        for (int a = at; a >= 0; a = s[a].parent) {
+            if (s[a].link == EL_THAT && s[a].parent >= 0 && s[s[a].parent].past == c->past) at = verb_of(s, i, s[a].parent);
+            if (s[a].link != EL_AND && s[a].link != EL_THAT) break;
+        }
     if (at < 0) at = top;
     hang(s, i, at, EL_AND, at);
 }

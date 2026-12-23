@@ -3181,3 +3181,77 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [2] Mira stand hold
 [3] Mira sit hold
 @end
+
+@case tree-with-a-wave
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*With a wave, she leaves.*
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+[1] Mira retreat i=2 once
+@end
+
+@case tree-sees-him-kneel
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She notices William kneeling by the chest.*
+@expect
+[1] William kneel t=chest rel=next_to hold
+[1] William look t=chest hold +
+@end
+
+@case tree-says-tired-and-sits
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She says she is tired and sits down.*
+@expect
+[1] Mira sit hold
+@end
+
+@case tree-split-in-when
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She laughs when William, who is kneeling, waves.*
+@expect
+[1] Mira laugh once
+[1] William kneel hold
+[1] William wave t=You once
+[1] William look t=You hold +
+@end
+
+@case tree-to-her-surprise
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She dares him to kneel, and to her surprise he does.*
+@expect
+[1] William kneel hold
+@end
+
+@case tree-shake-of-her-head
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*With a shake of her head, she stands and walks to the door.*
+@expect
+[1] Mira shake_head once
+[1] Mira stand hold
+[1] Mira move t=door rel=to hold
+@end
+
+@case tree-offers-him-her-hand
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira, bowing, offers William her hand.*
+@expect
+[1] Mira bow t=You once
+[1] Mira look t=You hold +
+[1] Mira offer_hand eff=hand t=William once
+[1] Mira look t=William hold +
+@end
