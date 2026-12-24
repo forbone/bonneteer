@@ -775,6 +775,16 @@ piece rude_gesture length=1.8 once face=smirk fade=0.18
 end
 
 # the hand out flat, patting the air down: sit, down, calm
+# a hand up, palm out: stop
+piece halt_hand length=0.4 hold fade=0.25
+    key 0.00 upperarm.r    -2    0    0
+    key 0.40 upperarm.r   -58    0   -4
+    key 0.00 forearm.r     -9    0    0
+    key 0.40 forearm.r   -100  -10    0
+    key 0.00 hand.r         0    0    0
+    key 0.40 hand.r        -8  -78    0
+end
+
 piece press_down length=1.7 once fade=0.2
     key 0.00 upperarm.r    -2    0    0
     key 0.35 upperarm.r   -58    0   -8
@@ -1227,14 +1237,20 @@ phrase rock ?#{SELFW} ?gently|slowly back_and_forth|side_to_side ?in|on|where ?@
 phrase rock ?gently|slowly in #place  =>  rock_body loop
 phrase jump|hop|leap ?once|twice|a_little  =>  jump i=0.7 once
 phrase jump|leap ?up for #joy  =>  jump n=2 once + express grin
+phrase jump|start|startle at #sound|noise  =>  flinch i=1.2 once
 phrase jump|startle|start at @T  =>  flinch i=1.2 once
 phrase scan|survey|sweep|search #room|hall|area|crowd|surroundings|chamber|horizon|shadow|street|place|clearing ?for ?@T  =>  look dir=around once
 phrase notice|spot|spy ?@A  =>  look need_target hold + express brow
 phrase ogle|leer|gawk ?at @A  =>  look need_target hold + express smirk
+# "spins the mug on the table": the mug, not herself
+phrase spin|twirl|rotate|roll {HELD} ?around|idly|slowly|absently ?on|across ?@O  =>  stroke loop
 phrase twirl|spin|roll|flip|flick|toss #key|coin|knife|dagger|quill|pen|ring|ribbon|blade|staff ?around|between|over|across|in|through ?#finger|hand|knuckle  =>  nothing
 phrase spin|twirl|whirl|pirouette ?around|round|once ?in|on|about ?#circle|heel|toe|spot|place  =>  turn dir=around n=2 once
 phrase curl up ?tight|tightly|small ?in|into|on|against|with ?@O  =>  cower hold
+phrase roll|slide|crawl|dive|duck|scramble|wriggle|squeeze under|beneath|underneath @O  =>  crawl need_target hold
 phrase curl up ?in|into #ball  =>  cower hold
+phrase hug|draw|pull|bring|gather|hold|tuck #knee|leg ?up ?in to|against|under #chest|chin|body  =>  cower own hold
+phrase hug #knee  =>  cower own hold
 phrase faint|swoon|pass_out|black_out|keel_over ?dead|clean ?away|over|on|onto|to|in ?@O  =>  lie hold + express closed
 phrase fall|drift|doze|nod ?back asleep|off|to_sleep  =>  express closed hold + lower_head
 phrase doze|snooze|nap|slumber|snore ?softly|loudly|off|lightly  =>  express closed hold + lower_head
@@ -1468,8 +1484,8 @@ phrase wipe|dab|swipe ?at #mouth|lip|chin  =>  place part=mouth self once
 phrase wipe|mop|dab|swipe ?at #brow|forehead|sweat|tear|eye|cheek|face|nose  =>  place part=forehead self once
 phrase drag|rub|scrub|pass|run #hand|palm down|over|across #face  =>  facepalm once
 phrase facepalm  =>  facepalm once
-phrase press|put|lay|hold|raise #finger|fingertip to #lip|mouth  =>  place part=mouth self once
-phrase cover|clap|slap #hand|palm over #mouth  =>  place part=mouth self once
+phrase press|put|lay|hold|raise #finger|fingertip to #lip|mouth  =>  place part=mouth self own once
+phrase cover|clap|slap #hand|palm over #mouth  =>  place part=mouth self own once
 phrase cover #mouth  =>  place part=mouth self once
 
 # thumbs hooked in the belt: hands at the hips
@@ -1531,6 +1547,8 @@ phrase #eye|gaze|stare dart|flick|shift|wander|roam|search|drift|drop|fall|lower
 phrase #eye|gaze|stare drop|fall|lower  =>  look dir=down hold
 phrase #eye|gaze|stare dart|flick|shift|wander|roam|search|flit  =>  look dir=around once
 phrase glance|peek|peep at|toward|towards|to|over_at|over|across_at|back_at|up_at|down_at|sideways_at @T  =>  glance need_target once
+phrase peek|peer|look|glance ?out from behind|around @O  =>  move rel=behind need_target hold + look dir=forward
+phrase peek|peer|look|glance ?out|around from behind|around @O at|to|toward|towards @T  =>  glance need_target once
 phrase glance|peek @D  =>  glance once
 phrase glance|peek  =>  glance dir=around once
 phrase look|peer|gaze around|about  =>  look dir=around once
@@ -1538,6 +1556,8 @@ phrase look|stare|gaze|peer  =>  look hold
 
 phrase ignore|disregard @T  =>  look_away hold
 phrase rake|sweep|run|drag|trail|slide|travel|roam|wander #gaze|eye ?slowly|lazily|deliberately over|across|down|up|along @T  =>  look need_target hold
+phrase take|hold|clasp|enclose @P in|between both  =>  hold need_target gaze hold
+phrase follow #gaze|eye|look|stare|glance to|toward|towards|over_to @T  =>  look need_target hold
 phrase drink|take in ?#sight|view ?of @T  =>  look need_target hold
 # "drinks it all in": taking it in with the eyes, not a drink
 phrase drink_in  =>  look hold
@@ -1546,7 +1566,9 @@ phrase keep|hold|fix #eye|gaze @D  =>  look hold
 phrase watch|observe|look_on ?quietly|silently|intently|closely|calmly|carefully|openly|warily|avidly  =>  look context hold
 
 # ---- turning
-phrase turn #back on|to @T  =>  turn_away need_target hold
+phrase turn back ?around to|toward|towards ?face|look_at @T  =>  turn need_target gaze hold
+phrase turn #back on @T  =>  turn_away need_target hold
+phrase turn #back to @T  =>  turn_away own need_target hold
 phrase #back turn ?to|toward|towards|on @T  =>  turn_away need_target hold
 phrase with #back to|toward|towards @T  =>  turn_away need_target hold
 phrase turn|spin|whirl|swing|swivel|wheel|pivot away_from @T  =>  turn_away need_target hold
@@ -1562,6 +1584,7 @@ phrase face|confront @A  =>  turn need_target gaze hold
 phrase face|turn|look|stare|gaze forward|ahead|front  =>  turn dir=forward hold
 phrase turn #head|face|gaze|eye @D  =>  look hold
 phrase turn|swing|spin|pivot|twist|whirl|wheel away  =>  turn_away hold
+phrase turn #key|knob|page  =>  nothing
 phrase turn  =>  turn dir=around once
 
 # ---- head
@@ -1575,6 +1598,7 @@ phrase #head tilt|cock|tip|cant  =>  tilt_head once
 phrase throw|toss|fling|tip #head back  =>  raise_head i=1.5 once
 phrase raise|lift|tilt|tip|jut|stick|thrust|set #chin|head ?up|upward|out|high|defiantly|proudly  =>  raise_head own hold
 phrase #chin raise|lift|jut|tilt|tip ?up|upward|high  =>  raise_head hold
+phrase lower|bow|hang|drop|duck|tuck|dip #head|chin|face ?in #shame|defeat|sorrow|despair|grief|embarrassment|respect|prayer|thought  =>  lower_head own hold
 phrase lower|bow|hang|drop|duck|tuck|dip #head|chin|face  =>  lower_head own hold
 phrase #head|chin bow|hang|lower|droop|sink|drop|dip  =>  lower_head hold
 
@@ -1623,9 +1647,9 @@ phrase #eye light|sparkle|glint|gleam|twinkle|shine|dance|crinkle|brighten|softe
 phrase #eye glisten|well|water|fill|brim|shimmer  =>  express sad hold
 phrase raise|arch|lift|quirk|cock|hike #brow|eyebrow ?at ?@T  =>  express brow gaze once
 phrase #brow|eyebrow rise|arch|lift|quirk|shoot|climb|go|raise|disappear|vanish|hitch ?up|upward  =>  express brow once
-phrase furrow|knit|draw|pinch|crease|lower|scrunch|wrinkle #brow|eyebrow|forehead|nose  =>  express frown hold
-phrase #brow|eyebrow|forehead furrow|knit|draw|crease|pinch|lower|dip|scrunch|wrinkle|crinkle|bunch  =>  express frown hold
 phrase wrinkle|scrunch|crinkle #nose  =>  express disgust once
+phrase furrow|knit|draw|pinch|crease|lower|scrunch|wrinkle #brow|eyebrow|forehead  =>  express frown hold
+phrase #brow|eyebrow|forehead furrow|knit|draw|crease|pinch|lower|dip|scrunch|wrinkle|crinkle|bunch  =>  express frown hold
 # teeth and tongue on someone else: a kiss there
 phrase nip|bite|nibble|lick|suck|graze|mouth|taste|tongue ?at|along|on|down|up|into|gently @P  =>  kiss others need_target gaze once
 phrase bite|chew|worry|nibble #lip|cheek|nail|thumbnail  =>  express pout hold
@@ -1787,7 +1811,9 @@ phrase sigh|exhale|huff|groan|deflate|grumble|harrumph|breathe ?out|heavily|deep
 phrase take|draw|suck|steal|heave|let #breath  =>  sigh i=0.8 once
 phrase puff #cheek  =>  sigh once
 phrase puff|thrust|stick|swell ?out #chest  =>  raise_head i=0.8 once
-phrase jump|start|leap|jerk|spring|hop back|away|backward|backwards  =>  flinch i=1.2 once
+phrase leap|spring|hop|scramble|dart|skip back|away|backward|backwards  =>  retreat spd=1.6 once
+phrase push|press|shove|strain|heave against @P  =>  push others need_target gaze once
+phrase jump|start|jerk back|away|backward|backwards  =>  flinch i=1.2 once
 # "starts a slow walk", "begins to pace": the start of what follows, not a startle ("starts back" is)
 phrase start|begin|commence  =>  nothing
 phrase flinch|recoil|jerk|cringe|startle|jolt|shy|jump|start ?back|away|backward ?from ?@T  =>  flinch once
@@ -1810,6 +1836,8 @@ phrase motion|gesture|signal|wave for|to @A ?to sit|sit_down|kneel|settle|calm|l
 phrase motion|gesture|signal|wave @A ?back down  =>  press_down gaze once
 phrase motion|gesture|signal|wave @A ?back into|onto @O  =>  press_down gaze once
 phrase point|gesture|motion|jab|jerk|thrust|stab|flick|sweep|indicate|aim|level|swing ?#finger|thumb|hand|arm|chin|pipe|mug at|to|toward|towards|in_the_direction_of|over_at|across_at|down_at|up_at|out_at @T  =>  point need_target gaze once
+phrase jab|stab|thrust|poke #finger|thumb|fingertip into|against @P  =>  poke others need_target gaze once
+phrase jab|stab|thrust|jerk|wag|shake #finger|thumb  =>  point once
 phrase indicate|point_out @T  =>  point need_target gaze once
 phrase point|gesture|motion @D  =>  point once
 phrase point  =>  point once
@@ -1842,6 +1870,7 @@ phrase hold|put up #hand|palm|finger  =>  raise_hand own once
 phrase hold|clasp|join #hand  =>  hold tpart=hand each_other need_target hold
 phrase hold up #hand|palm|finger  =>  raise_hand once
 phrase hold out #hand|palm  =>  offer_hand once
+phrase hold|put|throw|raise|lift|fling ?up|out #hand|palm ?up to stop|halt|silence|still|quiet|interrupt|forestall|ward_off|stay ?@A  =>  halt_hand gaze hold
 phrase hold out #finger  =>  point once
 phrase pat|press|push|smooth|tamp ?down ?at|on|against #air ?down|gently  =>  press_down once
 phrase shake #fist ?at|toward|towards ?@T  =>  fist gaze once
@@ -1869,6 +1898,7 @@ phrase dust|brush #{SELFW} ?off|down  =>  clap i=0.4 once
 phrase dig|rummage|fish|root|search|feel|fumble|reach|grope|delve ?around|about in|into|through #pouch|purse|bag|pocket|satchel|pack|belt|coat|cloak|robe|sleeve|vest|jacket|apron|tunic  =>  place part=hip self once
 # "stretching her", "filling him": what's done to someone, not a stretch of one's own
 phrase stretch|fill|spread @A ?wide|open|full|out  =>  nothing
+phrase stretch #arm ?up|out ?high over|above #head  =>  stretch once
 phrase stretch ?#arm ?overhead|out|lazily|languidly|luxuriously|up|wide  =>  stretch once
 phrase yawn  =>  stretch i=0.7 once + express closed
 phrase stomp|stamp #foot|boot|heel  =>  stomp once
@@ -2108,6 +2138,8 @@ phrase knock|rap|tap ?#knuckle on|at|against|upon @O  =>  knock need_target once
 phrase knock|rap|tap|bang|clink|thump {HELD} ?once|twice|lightly|idly on|against|upon @O  =>  knock need_target once
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip @A {HELD}  =>  give need_target gaze once
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip {HELD} to|toward|towards|across_to|over_to @A  =>  give need_target gaze once
+phrase hold|reach|stretch {HELD} out to|toward|towards|for @A  =>  give need_target gaze once
+phrase hold|reach|stretch out {HELD} to|toward|towards|for @A  =>  give need_target gaze once
 phrase hand {HELD} over  =>  give once
 phrase bring|fetch|get|carry|take @A {HELD}  =>  hold carry once
 phrase pick|scoop|snatch|lift|grab|take|fetch|hoist|heft|pluck|wrest|prise ?up {HELD} ?up ?from|off ?@O  =>  hold need_target hold
@@ -2123,8 +2155,10 @@ phrase lace|interlace|twine|entwine|thread|link|knit|weave|tangle|lock #finger|h
 phrase grab|seize|grip|grasp|clutch|clasp|take|hold|catch|snatch|cradle|cling|hang|latch|collect|retrieve|fetch|lift|heft|hoist|steady|support|cup|capture|trap|pin @T ?by|with|in ?@Q  =>  hold need_target gaze hold
 phrase cling|hang|hold|latch on|onto|to @T  =>  hold need_target gaze hold
 phrase reach out ?to|toward|towards|for @T  =>  touch need_target gaze once
+phrase pull|take|fish|dig|draw|drag|haul out {HELD} ?from ?@O  =>  hold gaze hold
 phrase reach for @T  =>  hold need_target gaze hold
 # reaching across the table for the bottle (or for her hand): that, the table only the way there
+phrase reach|stretch|lean ?out across|over|past|around @A for|to @O  =>  hold need_target gaze hold
 phrase reach|stretch|lean ?out across|over|past @O ?blindly|slowly|lazily for @T  =>  hold need_target gaze hold
 phrase reach|stretch|grope ?out ?eagerly|hungrily|greedily|quickly for|toward|towards  =>  offer_hand once
 phrase reach|stretch|grope back|behind|down|around|over|across|up|between|under|beneath ?blindly|slowly|lazily ?for|to|toward|towards @T  =>  touch need_target gaze once
@@ -2201,7 +2235,7 @@ phrase genuflect ?before|beside|next_to|by|in_front_of|at|near|to ?@T  =>  kneel
 phrase kneel|genuflect ?down ?before|beside|next_to|by|in_front_of|at|near|over ?@T  =>  kneel gaze hold
 phrase drop|fall|sink|go|get|bend|lower|crash|collapse|slump|kneel ?down ?to|on|onto|upon #knee ?before|beside|next_to|by|in_front_of|at ?@T  =>  kneel gaze hold
 # up onto the knees (on a bed, where one sits): "shifts onto her knees", "rises to her knees behind him"
-phrase shift|rise|get|come|push|climb|clamber|scramble|roll|settle|ease|move ?#{SELFW} ?up|back onto|to|upon #knee ?before|beside|next_to|by|in_front_of|at|behind|over|between ?@T  =>  kneel own gaze hold
+phrase shift|rise|get|come|push|climb|clamber|scramble|roll|settle|ease|lower|drop|move ?#{SELFW} ?up|back onto|to|upon #knee ?before|beside|next_to|by|in_front_of|at|behind|over|between ?@T  =>  kneel own gaze hold
 phrase shift|move|turn|scoot|slide|rise|come|go|settle to kneel ?down ?before|beside|next_to|by|in_front_of|at|near|over|behind|between ?@T  =>  kneel gaze hold
 phrase take|bend #knee  =>  kneel one hold
 phrase on #knee  =>  kneel hold
@@ -2211,6 +2245,7 @@ phrase crawl|creep ?to|toward|towards|under|over|across|along|out_of|away_from|i
 phrase crawl|creep|scramble|scuttle ?#{SELFW} ?forward|closer|over|back in_front_of|before|between|up_to|over_to|close_to|nearer_to|right_up_to @T  =>  crawl need_target hold
 phrase drop|get|go|fall|sink|lower|crouch ?down ?onto|to|on #all_fours|hands_and_knees  =>  crawl hold
 phrase on #all_fours|hands_and_knees  =>  crawl hold
+phrase drop|sink|fall|settle|ease|lower|slide|go ?#{SELFW} ?down into|to #crouch|squat  =>  crouch hold
 phrase crouch|squat|hunker|stoop|duck|bend|kneel ?down ?beside|next_to|by|in_front_of|before|near|over|low|behind ?@T  =>  crouch gaze hold
 # laying something on someone: "lays a cool cloth on his forehead", "drapes a cloak around her shoulders"
 define CLOTHS cloth|blanket|bandage|compress|cloak|hat|crown|towel|rag|scarf|shawl|coat|sheet|quilt|fur|kerchief|handkerchief|necklace|pendant|wreath|jacket|cape|poultice|garland
@@ -2334,6 +2369,7 @@ phrase approach|advance|close_in|draw_near|come_closer|step_up  =>  approach onc
 phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|pull|draw|ease|sidle away|back|off|up|backward|backwards ?from ?@T  =>  retreat once weak
 phrase retreat|withdraw|backpedal|back_off  =>  retreat once
 phrase step|pull|slip|ease|twist|wriggle|squirm|tug|break|wrench free|clear|loose|away ?of|from ?@T  =>  retreat once
+phrase step|climb|hop|leap|jump|stride ?carefully|gingerly over @O  =>  move rel=past need_target once
 phrase step|move|shift|slide|edge|sidle|shuffle|hop aside|sideways|out_of_the_way|to_the_side|to_one_side  =>  move dir=aside once
 phrase step|move|shift|slide|edge|sidle|shuffle|hop left|to_the_left|to_her_left|to_his_left|to_their_left  =>  move dir=left once
 phrase step|move|shift|slide|edge|sidle|shuffle|hop right|to_the_right|to_her_right|to_his_right|to_their_right  =>  move dir=right once

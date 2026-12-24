@@ -2627,6 +2627,7 @@ static bool slot_ok(const Ctx *x, char slot, const Chunk *c, int subj)
                c->nk == NK_SURFACE || (c->nk == NK_IT && c->prop >= 0) ||
                (c->nk == NK_GROUP && !strcmp(t->w, "each_other"));
     case 'A':
+        if (c->pc == PC_REFL) return false;   /* ("pushes himself up from the table" is getting up) */
         return (c->nk == NK_ACTOR && c->actor >= 0) || (c->nk == NK_GROUP && !strcmp(t->w, "each_other"));
     case 'P':
         return c->nk == NK_PART;
@@ -2662,6 +2663,8 @@ static bool el_match(const Search *s, const PEl *el, const Chunk *c)
                 if (!strcmp(x->tok[c->head].w, el->alt[i])) return true;
             return false;
         }
+        /* ("turns back to her": not her back) */
+        if (c->kind == 'w' && !strcmp(x->tok[c->head].w, "back") && c > x->ch && c[-1].kind == 'w' && is_verbish(&x->tok[c[-1].head])) return false;
         for (int i = 0; i < el->nalt; i++)
             if (lem_has(l, el->alt[i])) return true;
         /* "the lid of the chest" is the chest, and its lid */
@@ -2984,7 +2987,9 @@ static bool infinitive(const Ctx *x, const Clause *cl, const Match *m)
         int k = m->first - 2;   /* before the "to" */
         if (k >= cl->c0) {
             const Chunk *o = &x->ch[k];
-            if (o->kind == 'n' && (o->nk == NK_ACTOR || o->nk == NK_IT || o->nk == NK_PART) && o->t1 == c->t0 - 1) return false;
+            /* ("stands on her toes to kiss him": her own toes, so it's still her) */
+            bool own = o->nk == NK_PART && o->actor >= 0 && cl->nsubj > 0 && o->actor == cl->subj[0];
+            if (o->kind == 'n' && (o->nk == NK_ACTOR || o->nk == NK_IT || (o->nk == NK_PART && !own)) && o->t1 == c->t0 - 1) return false;
         }
         return true;
     }
@@ -3424,6 +3429,10 @@ static void emit(Ctx *x, EmoteCmd *c)
                               p->target.part == c->target.part;
             if (sameTarget && p->expr == c->expr && p->arms == c->arms && p->mode == c->mode) return;
             if (posture(c->action) && c->target.kind == ER_NONE) return;
+            /* ("Her hands settle over his, pressing them harder against her": still on his hands) */
+            if (c->action == EA_PLACE && c->target.kind == ER_ACTOR && c->target.part == EP_NONE && p->target.kind == ER_ACTOR &&
+                p->target.id == c->target.id && p->target.part == EP_HAND)
+                return;
         }
         /* "lowers herself onto the mattress, moving carefully": how she sat down, not a step on */
         if (c->action == EA_MOVE && c->target.kind == ER_DIR && c->target.id == ED_FORWARD && c->mode == EM_ONCE)
@@ -4443,6 +4452,16 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         /* ("one hand flat on his own knee": his hand, on himself) */
         for (int k = hk + 1; k < cl->c1 && !whose; k++)
             for (int t = x->ch[k].t0; t < x->ch[k].t1 && x->ch[k].kind == 'n'; t++) whose |= !strcmp(x->tok[t].w, "own");
+        /* "Mira paces, hands clasped behind her back", "Mira smiles, one hand on her hip": hung on what
+         * she does with nothing of its own going on, it's how she does it ("One hand drifts over her
+         * ribs" is somebody's doing) */
+        if (!whose && ci > 0 && hk == cl->c0 && hk > 0 && x->tok[x->ch[hk - 1].t0].punct == ',' && cls[ci - 1].how == 'a' &&
+            cls[ci - 1].nsubj == 1 && cls[ci - 1].subj[0] == was) {
+            static const char *const HELD[] = { "clasped", "folded", "laced", "linked", "crossed", "joined", "planted", "propped", NULL };
+            bool goes = false;
+            for (int k = hk + 1; k < cl->c1; k++) goes |= x->ch[k].kind == 'w' && !in_list(chunk_word(x, k), HELD) && verb_at(x, k, hk + 1) != SV_NONE;
+            whose = !goes;
+        }
         for (int k = hk + 1; k < cl->c1 && !pg && !whose; k++) {
             const Chunk *d = &x->ch[k];
             if (d->nk == NK_PART && (d->ownerPg == PG_HE || d->ownerPg == PG_SHE) && was >= 0 &&
