@@ -216,6 +216,7 @@ typedef struct StageActor {
     float talkT, talkPhase;
     float flinchT;               /* a hit or a shove: a short recoil */
     int flinchFrom;
+    float spin;                  /* still to turn, spinning on the spot (radians) */
     int putCmd[4], putN;             /* pushed onto something: their sitting (lying) down waits for the push */
     int putAct, putSerial;
     Vector3 shove;               /* world velocity from a push */

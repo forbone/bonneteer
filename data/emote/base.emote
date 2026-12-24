@@ -73,6 +73,7 @@
 #   + ...   a second command from the same words: "glare" is look + express angry
 #
 # Behaviour lines also take the command keys of the text form (t= eff= side= n= spd=), where
+# t=~.mouth is that part of the one doing it, and
 # t=@ is whatever the behaviour itself was aimed at (when it isn't aimed at anything, the key is
 # left out, and so are looks and turns that needed it). The behaviour's own i= and spd= scale
 # its lines', and "stop" stops them all.
@@ -84,7 +85,7 @@
 #
 #   gaze, head   look glance look_away turn turn_away nod shake_head tilt_head lower_head raise_head
 #   the face     express (neutral smile grin laugh smirk frown angry sad surprised scared disgust
-#                blush narrow wide brow closed wink eyeroll pout pain)
+#                blush narrow wide brow closed wink eyeroll pout pain bite_lip tongue lick_lips)
 #   gestures     wave point beckon shrug bow curtsy salute clap facepalm cheer raise_hand sigh laugh
 #                flinch tremble stretch stomp tap_foot think scratch_head offer_hand fist jump sway
 #                drink, and arms (crossed hips behind clasped heart hilt raised spread fists
@@ -342,11 +343,11 @@ end
 # hands laced behind the head, elbows out: easy, unbothered
 piece hands_behind_head length=1.0 hold fade=0.4
     key 0.00 upperarm      -2    0    0
-    key 1.00 upperarm     -10    0  -150
+    key 1.00 upperarm    -110   37  -79
     key 0.00 forearm       -9    0    0
-    key 1.00 forearm     -140    0    0
+    key 1.00 forearm     -142    0    0
     key 0.00 hand           0    0    0
-    key 1.00 hand          10    0    0
+    key 1.00 hand           0    0    0
     key 0.00 head           0    0    0
     key 1.00 head          -6    0    0
 end
@@ -538,6 +539,430 @@ piece skip length=1 walk=skip|prance|frolic|gambol fade=0.3
     key 1.00 upperarm.l   -36    0   10
 end
 
+# a foot catching: pitching forward, the arms out to catch the balance, and back up
+piece stumble length=1.3 once face=surprised fade=0.1 add
+    key 0.00 spine          0    0    0
+    key 0.18 spine         24    4    6
+    key 0.45 spine         17   -3   -5
+    key 1.30 spine          0    0    0
+    key 0.00 chest          0    0    0
+    key 0.18 chest         12    0    0
+    key 0.50 chest          8    0    0
+    key 1.30 chest          0    0    0
+    key 0.00 head           0    0    0
+    key 0.18 head         -16    0    0
+    key 1.30 head           0    0    0
+    key 0.00 upperarm       0    0    0
+    key 0.16 upperarm     -52    0  -38
+    key 0.50 upperarm     -30    0  -50
+    key 1.30 upperarm       0    0    0
+    key 0.00 forearm        0    0    0
+    key 0.16 forearm      -28    0    0
+    key 0.50 forearm      -36    0    0
+    key 1.30 forearm        0    0    0
+end
+
+# out of the way of something: the whole upper body slipping aside and back
+piece dodge length=0.95 once fade=0.08 add
+    key 0.00 pelvis         0    0    0
+    key 0.16 pelvis         0    0    7
+    key 0.45 pelvis         0    0    6
+    key 0.95 pelvis         0    0    0
+    key 0.00 spine          0    0    0
+    key 0.16 spine          5   12   20
+    key 0.45 spine          5   10   18
+    key 0.95 spine          0    0    0
+    key 0.00 chest          0    0    0
+    key 0.16 chest          4    8   10
+    key 0.45 chest          4    8    9
+    key 0.95 chest          0    0    0
+    key 0.00 head           0    0    0
+    key 0.16 head           4  -12  -14
+    key 0.45 head           2  -12  -12
+    key 0.95 head           0    0    0
+end
+
+# the forearms crossed up in front of the face, braced
+piece block length=1.3 once fade=0.12
+    key 0.00 upperarm      -2    0    0
+    key 0.18 upperarm     -48   52    0
+    key 0.90 upperarm     -46   52    0
+    key 1.30 upperarm      -2    0    0
+    key 0.00 forearm       -9    0    0
+    key 0.18 forearm     -112    0    0
+    key 0.90 forearm     -112    0    0
+    key 1.30 forearm       -9    0    0
+    key 0.00 spine          0    0    0
+    key 0.18 spine         -5    0    0
+    key 0.90 spine         -4    0    0
+    key 1.30 spine          0    0    0
+    key 0.00 head           0    0    0
+    key 0.18 head           9    0    0
+    key 0.90 head           7    0    0
+    key 1.30 head           0    0    0
+end
+
+# ---- breath and body
+
+piece blink length=0.32 once add face=closed fade=0.07
+    key 0.00 head           0    0    0
+    key 0.10 head           2    0    0
+    key 0.32 head           0    0    0
+end
+
+# crying: the shoulders jerking with it, the head down
+piece sobbing length=1.5 loop add face=sad fade=0.4
+    key 0.00 spine          6    0    0
+    key 0.75 spine          8    0    0
+    key 1.50 spine          6    0    0
+    key 0.00 chest          7    0    0
+    key 0.15 chest          2    0    0
+    key 0.32 chest          8    0    0
+    key 0.50 chest          3    0    0
+    key 0.70 chest          9    0    0
+    key 0.88 chest          4    0    0
+    key 1.10 chest          8    0    0
+    key 1.50 chest          7    0    0
+    key 0.00 shoulder       0    0   -3
+    key 0.15 shoulder       0    0   -9
+    key 0.32 shoulder       0    0   -3
+    key 0.50 shoulder       0    0   -8
+    key 0.70 shoulder       0    0   -2
+    key 0.88 shoulder       0    0   -6
+    key 1.10 shoulder       0    0   -3
+    key 1.50 shoulder       0    0   -3
+    key 0.00 neck           8    0    0
+    key 1.50 neck           8    0    0
+    key 0.00 head          12    0    0
+    key 0.32 head          14    0    0
+    key 0.70 head          11    0    0
+    key 1.10 head          14    0    0
+    key 1.50 head          12    0    0
+end
+
+# letting go of it: a breath in, and the shoulders and the chest come down with it
+piece ease_down length=2.2 once add fade=0.3
+    key 0.00 chest          0    0    0
+    key 0.55 chest         -4    0    0
+    key 1.20 chest          5    0    0
+    key 1.70 chest          4    0    0
+    key 2.20 chest          0    0    0
+    key 0.00 shoulder       0    0    0
+    key 0.55 shoulder       0    0   -6
+    key 1.20 shoulder       0    0    7
+    key 1.70 shoulder       0    0    6
+    key 2.20 shoulder       0    0    0
+    key 0.00 head           0    0    0
+    key 0.55 head          -3    0    0
+    key 1.20 head           6    0    3
+    key 1.70 head           5    0    3
+    key 2.20 head           0    0    0
+end
+
+# rocking back and forth, the whole back going
+piece rock_body length=2.0 loop add fade=0.5
+    key 0.00 pelvis        -3    0    0
+    key 1.00 pelvis         4    0    0
+    key 2.00 pelvis        -3    0    0
+    key 0.00 spine         -5    0    0
+    key 1.00 spine         11    0    0
+    key 2.00 spine         -5    0    0
+    key 0.00 chest         -2    0    0
+    key 1.00 chest          6    0    0
+    key 2.00 chest         -2    0    0
+    key 0.00 head           3    0    0
+    key 1.00 head           3    0    0
+    key 2.00 head           3    0    0
+end
+
+piece hiccup length=0.55 once add face=surprised fade=0.05
+    key 0.00 chest          0    0    0
+    key 0.07 chest         -7    0    0
+    key 0.55 chest          0    0    0
+    key 0.00 shoulder       0    0    0
+    key 0.07 shoulder       0    0   -8
+    key 0.55 shoulder       0    0    0
+    key 0.00 head           0    0    0
+    key 0.07 head          -7    0    0
+    key 0.55 head           0    0    0
+end
+
+# back, back, and then the whole of it at once, into the hand
+piece sneezing length=1.7 once add face=closed fade=0.15
+    key 0.00 spine          0    0    0
+    key 0.55 spine         -4    0    0
+    key 0.72 spine         13    0    0
+    key 1.10 spine          7    0    0
+    key 1.70 spine          0    0    0
+    key 0.00 chest          0    0    0
+    key 0.30 chest         -4    0    0
+    key 0.55 chest         -9    0    0
+    key 0.72 chest         14    0    0
+    key 1.10 chest          7    0    0
+    key 1.70 chest          0    0    0
+    key 0.00 head           0    0    0
+    key 0.30 head          -7    0    0
+    key 0.55 head         -17    0    0
+    key 0.72 head          20    0    0
+    key 1.10 head          10    0    0
+    key 1.70 head           0    0    0
+end
+
+# a cough into the fist
+piece coughing length=1.5 once add face=closed fade=0.15
+    key 0.00 chest          0    0    0
+    key 0.40 chest         10    0    0
+    key 0.58 chest          3    0    0
+    key 0.72 chest         11    0    0
+    key 0.95 chest          4    0    0
+    key 1.50 chest          0    0    0
+    key 0.00 head           0    0    0
+    key 0.40 head          12    0    0
+    key 0.58 head           5    0    0
+    key 0.72 head          13    0    0
+    key 0.95 head           6    0    0
+    key 1.50 head           0    0    0
+end
+
+# to the full height: the chest out, the shoulders back, the chin up
+piece stand_tall length=0.7 hold add fade=0.4
+    key 0.00 spine          0    0    0
+    key 0.70 spine         -4    0    0
+    key 0.00 chest          0    0    0
+    key 0.70 chest         -9    0    0
+    key 0.00 shoulder       0    0    0
+    key 0.70 shoulder       0  -10    2
+    key 0.00 head           0    0    0
+    key 0.70 head          -4    0    0
+end
+
+# ---- hands
+
+piece snap_fingers length=0.95 once fade=0.12
+    key 0.00 upperarm.r    -2    0    0
+    key 0.28 upperarm.r   -44    0  -16
+    key 0.60 upperarm.r   -44    0  -16
+    key 0.95 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.28 forearm.r   -108    0    0
+    key 0.36 forearm.r    -92    0    0
+    key 0.60 forearm.r    -96    0    0
+    key 0.95 forearm.r     -9    0    0
+    key 0.00 hand.r         0    0    0
+    key 0.28 hand.r       -34    0    0
+    key 0.36 hand.r        24    0    0
+    key 0.60 hand.r        16    0    0
+    key 0.95 hand.r         0    0    0
+end
+
+# the back of the hand to them, held up a moment
+piece rude_gesture length=1.8 once face=smirk fade=0.18
+    key 0.00 upperarm.r    -2    0    0
+    key 0.30 upperarm.r   -58    0  -10
+    key 1.35 upperarm.r   -58    0  -10
+    key 1.80 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.30 forearm.r  -100    70    0
+    key 1.35 forearm.r  -100    70    0
+    key 1.80 forearm.r     -9    0    0
+    key 0.00 hand.r         0    0    0
+    key 0.30 hand.r       -12    0    0
+    key 0.42 hand.r        -4    0    0
+    key 1.35 hand.r        -4    0    0
+    key 1.80 hand.r         0    0    0
+end
+
+# the hand out flat, patting the air down: sit, down, calm
+piece press_down length=1.7 once fade=0.2
+    key 0.00 upperarm.r    -2    0    0
+    key 0.35 upperarm.r   -58    0   -8
+    key 0.62 upperarm.r   -40    0   -8
+    key 0.88 upperarm.r   -56    0   -8
+    key 1.15 upperarm.r   -40    0   -8
+    key 1.70 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.35 forearm.r    -38  -80    0
+    key 0.62 forearm.r    -30  -80    0
+    key 0.88 forearm.r    -38  -80    0
+    key 1.15 forearm.r    -30  -80    0
+    key 1.70 forearm.r     -9    0    0
+    key 0.00 hand.r         0    0    0
+    key 0.35 hand.r        10    0   10
+    key 1.15 hand.r        10    0   10
+    key 1.70 hand.r         0    0    0
+end
+
+# hand to mouth, a bite, and chewing it over
+piece eating length=2.8 once add fade=0.25
+    key 0.00 head           0    0    0
+    key 0.45 head           8    0    0
+    key 0.75 head           6    0    0
+    key 0.90 head          -2    0    0
+    key 1.20 head           3    0    0
+    key 1.45 head           0    0    2
+    key 1.70 head           3    0    0
+    key 1.95 head           0    0   -2
+    key 2.20 head           3    0    0
+    key 2.80 head           0    0    0
+end
+
+piece chew length=0.75 loop add fade=0.3
+    key 0.00 head           0    0    0
+    key 0.20 head           3    0    1
+    key 0.40 head           0    0    0
+    key 0.58 head           3    0   -1
+    key 0.75 head           0    0    0
+end
+
+# writing: one hand low in front, going along the line and back, the head bent to it
+piece writing length=1.6 loop fade=0.35
+    key 0.00 upperarm.r    12   35  -10
+    key 1.30 upperarm.r    10   17  -10
+    key 1.60 upperarm.r    12   35  -10
+    key 0.00 forearm.r    -92    0    0
+    key 1.60 forearm.r    -92    0    0
+    key 0.00 hand.r         6    0    0
+    key 0.20 hand.r        -6    0    0
+    key 0.40 hand.r         6    0    0
+    key 0.60 hand.r        -6    0    0
+    key 0.80 hand.r         6    0    0
+    key 1.00 hand.r        -6    0    0
+    key 1.20 hand.r         6    0    0
+    key 1.60 hand.r         6    0    0
+    key 0.00 upperarm.l    12  -37   11
+    key 1.60 upperarm.l    12  -37   11
+    key 0.00 forearm.l    -86    0    0
+    key 1.60 forearm.l    -86    0    0
+    key 0.00 head          18    3    0
+    key 1.30 head          18   -5    0
+    key 1.60 head          18    3    0
+end
+
+# a broom, or a mop: both hands low on it, the body turning with each stroke
+piece sweeping length=1.8 loop fade=0.4
+    key 0.00 spine         10   16    0
+    key 0.90 spine         10  -16    0
+    key 1.80 spine         10   16    0
+    key 0.00 upperarm.r   -44   20    0
+    key 0.90 upperarm.r   -30   -6   -6
+    key 1.80 upperarm.r   -44   20    0
+    key 0.00 forearm.r    -46    0    0
+    key 0.90 forearm.r    -52    0    0
+    key 1.80 forearm.r    -46    0    0
+    key 0.00 upperarm.l   -30  -16    0
+    key 0.90 upperarm.l   -44  -30    0
+    key 1.80 upperarm.l   -30  -16    0
+    key 0.00 forearm.l    -88    0    0
+    key 0.90 forearm.l    -80    0    0
+    key 1.80 forearm.l    -88    0    0
+    key 0.00 head          12    0    0
+    key 1.80 head          12    0    0
+end
+
+# the palms out to a fire
+piece warm_hands length=2.4 loop fade=0.4
+    key 0.00 upperarm     -48    8    0
+    key 2.40 upperarm     -48    8    0
+    key 0.00 forearm      -42    0    0
+    key 2.40 forearm      -42    0    0
+    key 0.00 hand         -46    0    0
+    key 0.80 hand         -46    0    8
+    key 1.60 hand         -40    0   -6
+    key 2.40 hand         -46    0    0
+    key 0.00 spine          5    0    0
+    key 2.40 spine          5    0    0
+end
+
+# a lute (or nothing at all) held across the body, the right hand strumming it
+piece strumming length=1.0 loop fade=0.4
+    key 0.00 upperarm.r    56   54  -47
+    key 1.00 upperarm.r    56   54  -47
+    key 0.00 forearm.r   -111    0    0
+    key 0.25 forearm.r    -98    0    0
+    key 0.50 forearm.r   -111    0    0
+    key 0.75 forearm.r   -100    0    0
+    key 1.00 forearm.r   -111    0    0
+    key 0.00 upperarm.l   -10   23   13
+    key 1.00 upperarm.l   -10   23   13
+    key 0.00 forearm.l   -103    0    0
+    key 1.00 forearm.l   -103    0    0
+    key 0.00 head           8    6    4
+    key 0.50 head          10    6    0
+    key 1.00 head           8    6    4
+end
+
+# singing out: a hand to the heart, then opening out from it, the head back
+piece singing length=3.2 loop face=laugh fade=0.4
+    key 0.00 upperarm.r   -30   36    6
+    key 0.90 upperarm.r   -30   36    6
+    key 1.70 upperarm.r   -58  -10  -26
+    key 2.50 upperarm.r   -58  -10  -26
+    key 3.20 upperarm.r   -30   36    6
+    key 0.00 forearm.r   -106    0    0
+    key 0.90 forearm.r   -106    0    0
+    key 1.70 forearm.r    -34    0    0
+    key 2.50 forearm.r    -34    0    0
+    key 3.20 forearm.r   -106    0    0
+    key 0.00 chest         -2    0    0
+    key 1.70 chest         -7    0    0
+    key 3.20 chest         -2    0    0
+    key 0.00 head          -3    0    3
+    key 1.70 head         -11    0   -3
+    key 3.20 head          -3    0    3
+end
+
+# a hand to the brim, and a nod under it
+piece tip_hat length=1.5 once fade=0.18
+    key 0.00 upperarm.r    -2    0    0
+    key 0.38 upperarm.r   -29   39  -67
+    key 0.95 upperarm.r   -29   39  -67
+    key 1.50 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.38 forearm.r   -133    0    0
+    key 0.95 forearm.r   -128    0    0
+    key 1.50 forearm.r     -9    0    0
+    key 0.00 head           0    0    0
+    key 0.38 head           0    0    0
+    key 0.65 head          15    0    0
+    key 0.95 head           8    0    0
+    key 1.50 head           0    0    0
+end
+
+# the hair tossed back over the shoulder, the hand going with it
+piece hair_flip length=1.3 once fade=0.15
+    key 0.00 head           0    0    0
+    key 0.28 head           6   14    8
+    key 0.55 head         -10  -20  -10
+    key 1.30 head           0    0    0
+    key 0.00 upperarm.r    -2    0    0
+    key 0.28 upperarm.r   -50   12  -50
+    key 0.60 upperarm.r   -30    0  -88
+    key 1.30 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.28 forearm.r   -138    0    0
+    key 0.60 forearm.r    -92    0    0
+    key 1.30 forearm.r     -9    0    0
+end
+
+# both hands busy at the back of the head
+piece tie_hair length=2.4 once fade=0.3
+    key 0.00 upperarm      -2    0    0
+    key 0.50 upperarm    -116   33  -83
+    key 1.90 upperarm    -116   33  -83
+    key 2.40 upperarm      -2    0    0
+    key 0.00 forearm       -9    0    0
+    key 0.50 forearm     -143    0    0
+    key 0.85 forearm     -133    0    0
+    key 1.20 forearm     -143    0    0
+    key 1.55 forearm     -133    0    0
+    key 1.90 forearm     -143    0    0
+    key 2.40 forearm       -9    0    0
+    key 0.00 head           0    0    0
+    key 0.50 head          13    0    0
+    key 1.90 head          13    0    0
+    key 2.40 head           0    0    0
+end
+
 # ------------------------------------------------------------------ the base behaviours
 
 # nerves: the hands wringing, the eyes dropping away, a swallow
@@ -582,6 +1007,80 @@ behaviour peak
     & shudder once
     & express closed hold
     moan once
+end
+
+# rousing someone: a hand on the shoulder, shaking them
+behaviour wake_them
+    shake t=@.shoulder i=0.6 once
+    look t=@ hold
+    & @: express closed stop
+end
+
+# up you get: a hand out, a pull, and they're standing
+behaviour help_up
+    pull t=@.hand once
+    & @: stand hold
+end
+
+behaviour turn_them
+    push t=@.shoulder i=0.4 once
+    & @: turn t=dir:around once
+end
+
+# the hand gets to the mouth by reaching, whoever's arm it is
+behaviour sneeze
+    sneezing once
+    & place eff=hand t=~.mouth spd=1.3 once
+end
+
+behaviour eat
+    eating once
+    & place eff=hand t=~.mouth once
+end
+
+behaviour pray
+    arms clasped hold
+    & lower_head hold
+    & express closed hold
+end
+
+behaviour cough
+    coughing once
+    & place eff=fist t=~.mouth spd=1.4 once
+end
+
+behaviour shush
+    look t=@ hold
+    & place eff=finger t=~.mouth once
+end
+
+behaviour high_five
+    raise_hand once
+    & @: raise_hand once
+    touch eff=hand.r t=@.hand.r once
+end
+
+behaviour bump_fists
+    poke eff=fist t=@.hand once
+    & @: offer_hand once
+end
+
+behaviour press_close
+    approach t=@ near=0.34 hold
+    & place eff=hand t=@.chest hold
+end
+
+behaviour leave_by
+    move t=@ rel=to hold
+end
+
+# the two of them: a hand on the shoulder, one on the waist, swaying together
+behaviour dancing
+    move t=@ rel=front near=0.42 hold
+    place eff=hand.l t=@.shoulder hold
+    & sway i=0.8 loop
+    & @: place eff=hand.r t=@.waist hold
+    & @: sway i=0.8 loop
 end
 
 # ------------------------------------------------------------------ positions
@@ -646,6 +1145,134 @@ define SELFW herself|himself|themselves|themself|myself|yourself|itself
 define WEAPON hilt|sword|blade|weapon|dagger|knife|pommel|axe|mace|scabbard|sheath|rapier|saber|sabre|longsword|staff|wand|club|hammer|spear|crossbow|bow
 define HELD @H
 define GROIN cock|shaft|dick|penis|member|erection|manhood|groin|crotch|bulge|pussy|cunt|clit|clitoris|length|tip
+
+# ---- small things people do, one phrase each
+phrase blink ?hard|slowly|rapidly|again|away|back|up ?at ?@A  =>  blink once
+phrase blink twice|repeatedly|several|rapidly|furiously  =>  blink n=2 once
+phrase sob|weep|bawl|blubber ?openly|quietly|softly|uncontrollably|hysterically|helplessly ?into|against|on|over ?@T  =>  sobbing loop
+phrase break|dissolve|burst down|into|out ?in|into #tear|sob  =>  sobbing loop
+phrase break down crying|sobbing|weeping  =>  sobbing loop
+phrase bite|chew|worry|catch|gnaw ?at|on|down ?on #lip ?between|with|in ?#tooth|teeth  =>  express bite_lip hold
+phrase #tooth|teeth catch|sink|dig|worry|tug|press ?into|at|on|against #lip  =>  express bite_lip hold
+phrase lick|wet|moisten #lip  =>  express lick_lips once
+phrase #tongue dart|flick|sweep|slide|run|swipe|trace ?out ?over|across|along|to #lip  =>  express lick_lips once
+phrase run|drag|slide|sweep|flick #tongue over|across|along #lip  =>  express lick_lips once
+phrase stick|poke ?out #tongue ?out ?at ?@A  =>  express tongue gaze once
+phrase puff ?out #cheek ?out  =>  express pout once
+phrase squint|peer ?hard|suspiciously ?at|into|through|toward|towards ?@T  =>  look gaze hold + express narrow
+phrase squint  =>  express narrow hold
+phrase relax|unwind|loosen|ease ?up ?completely|visibly|a_little|a_bit|slightly|finally  =>  ease_down once + express neutral
+phrase hiccup|hiccough ?softly|loudly  =>  hiccup once
+phrase sneeze ?loudly|violently|into|on ?#hand|sleeve|elbow|arm  =>  sneeze once
+phrase cough|splutter|sputter ?hard|loudly|violently|weakly|roughly ?up|into|on|behind ?#fist|hand|sleeve|elbow|arm  =>  cough once
+phrase choke|gag on @T  =>  cough once
+phrase choke  =>  cough once
+phrase cover|shield|hide #eye ?with ?#hand|palm|arm  =>  arms cover_face hold
+phrase stumble|trip|falter|stagger ?over|on|against ?@T  =>  stumble once
+phrase lose #balance|footing|step  =>  stumble once
+phrase dodge|sidestep|duck_aside|swerve|evade ?aside|back|left|right|away|out_of_the_way ?@T  =>  dodge once
+phrase block|parry|deflect ?@T  =>  block once
+phrase shield|guard #{SELFW}|face|head  =>  block once
+phrase snap|click #finger ?at ?@A  =>  snap_fingers gaze once
+phrase flip ?@A off  =>  rude_gesture gaze once
+phrase give|flash|show @A #finger|middle_finger  =>  rude_gesture need_target gaze once
+phrase give|flash|flip #finger|middle_finger  =>  rude_gesture gaze once
+phrase pray ?quietly|silently|fervently  =>  pray hold
+phrase say|mutter|murmur|whisper|offer|recite #prayer ?to|for|over|under ?@T  =>  pray hold
+phrase press|put|clasp|fold|bring #hand|palm together in #prayer  =>  pray hold
+phrase eat ?hungrily|quickly|slowly|in_silence|heartily|greedily  =>  eat once
+phrase eat|devour|munch|nibble|snack|gnaw|taste|sample ?on|at #bread|food|meal|cheese|apple|fruit|meat|stew|soup|cake|pie|biscuit|berry|breakfast|dinner|supper|lunch|crust|loaf|sandwich|roll|chunk|morsel|pastry  =>  eat once
+phrase take|steal|have #bite|mouthful|nibble|taste ?of|from ?#bread|food|meal|cheese|apple|fruit|meat|stew|soup|cake|pie|biscuit|berry  =>  eat once
+phrase chew ?thoughtfully|slowly|loudly ?on ?#bread|food|meat|apple|crust|straw|mouthful  =>  chew loop
+phrase write|scribble|scrawl|sketch|draw|doodle|jot|note ?down|something ?in|on|into|across|with ?@O  =>  writing loop
+phrase write|sign|draft|pen #letter|name|note|message|list|word|line|report  =>  writing loop
+phrase sweep|mop #floor|room|hall|step|kitchen  =>  sweeping loop
+phrase scrub|wipe|clean|polish|dust|mop|wax ?down|off @O ?with|clean|down  =>  stroke need_target gaze loop
+phrase read ?from|through|over|in|aloud ?from @H  =>  hold need_target gaze hold
+phrase sniff|smell ?at @T  =>  look need_target once + breath_catch
+phrase sniff ?loudly|softly|quietly  =>  breath_catch i=0.6 once
+phrase sniff|smell|inhale|breathe ?in #flower|rose|bouquet|scent|perfume|smell|aroma  =>  breath_catch once
+phrase sag|slump|melt ?back with|in #relief  =>  ease_down once
+phrase sing ?softly|quietly|loudly|along|out ?to ?@A  =>  singing loop
+phrase play|strum|pluck #lute|harp|guitar|mandolin|lyre|string|chord|tune|fiddle|ukulele  =>  strumming loop
+phrase warm #hand|finger|palm ?by|at|over|before|near|against ?@T  =>  warm_hands loop
+phrase hold #hand|palm ?out to|over|toward|towards #fire|flame|hearth|brazier|heat|stove  =>  warm_hands loop
+phrase tip|doff|touch #hat|cap|brim|hood ?at|to|toward|towards ?@A  =>  tip_hat gaze once
+phrase adjust|straighten|settle|fix|push|pull #hat|cap|brim|hood|crown|tiara|helmet|helm ?back|up|down|low  =>  tip_hat i=0.7 once
+phrase flip|toss|whip|fling #hair ?back|over|aside|behind ?#shoulder  =>  hair_flip once
+phrase toss #head|mane ?back  =>  hair_flip once
+phrase tie|pull|gather|pin|twist|put|sweep|braid|bind #hair ?back|up|into|in ?#bun|knot|ponytail|braid|tail  =>  tie_hair once
+phrase square|throw_back|set|straighten #shoulder ?back  =>  stand_tall hold
+phrase puff|push|stick|thrust|throw ?out #chest ?out|forward  =>  stand_tall hold
+phrase draw|pull #{SELFW} up  =>  stand_tall hold
+phrase hold|catch #breath  =>  tense once
+phrase roll|push|shove|hitch|tug ?up|back #sleeve ?up|back  =>  stroke part=forearm self n=2 once
+phrase count ?off|out|up|along ?on #finger  =>  raise_hand part=finger once
+phrase tick ?off|@T on|off ?#finger  =>  raise_hand part=finger once
+phrase rock ?#{SELFW} ?gently|slowly back_and_forth|side_to_side ?in|on|where ?@T  =>  rock_body loop
+phrase rock ?gently|slowly in #place  =>  rock_body loop
+phrase jump|hop|leap ?once|twice|a_little  =>  jump i=0.7 once
+phrase jump|leap ?up for #joy  =>  jump n=2 once + express grin
+phrase jump|startle|start at @T  =>  flinch i=1.2 once
+phrase scan|survey|sweep|search #room|hall|area|crowd|surroundings|chamber|horizon|shadow|street|place|clearing ?for ?@T  =>  look dir=around once
+phrase notice|spot|spy ?@A  =>  look need_target hold + express brow
+phrase ogle|leer|gawk ?at @A  =>  look need_target hold + express smirk
+phrase twirl|spin|roll|flip|flick|toss #key|coin|knife|dagger|quill|pen|ring|ribbon|blade|staff ?around|between|over|across|in|through ?#finger|hand|knuckle  =>  nothing
+phrase spin|twirl|whirl|pirouette ?around|round|once ?in|on|about ?#circle|heel|toe|spot|place  =>  turn dir=around n=2 once
+phrase curl up ?tight|tightly|small ?in|into|on|against|with ?@O  =>  cower hold
+phrase curl up ?in|into #ball  =>  cower hold
+phrase faint|swoon|pass_out|black_out|keel_over ?dead|clean ?away|over|on|onto|to|in ?@O  =>  lie hold + express closed
+phrase fall|drift|doze|nod ?back asleep|off|to_sleep  =>  express closed hold + lower_head
+phrase doze|snooze|nap|slumber|snore ?softly|loudly|off|lightly  =>  express closed hold + lower_head
+phrase sleep ?soundly|peacefully|fitfully|deeply  =>  express closed hold
+phrase wake|awaken|stir ?up ?slowly|suddenly|with|from|to  =>  express closed stop + raise_head
+phrase wake|awaken|rouse @A ?up ?gently|roughly  =>  wake_them need_target
+phrase shake|nudge|prod|jostle|kiss|poke @A ?gently|roughly awake  =>  wake_them need_target
+phrase get|climb|crawl|roll|slide|slip|tumble ?up out_of|from #bed|bedroll|chair|seat|tub|bath  =>  stand hold
+phrase roll over ?in|on|to|away ?@O  =>  lie hold
+phrase help @A ?back up|to_stand|stand ?from|off ?@O  =>  help_up need_target
+phrase spin|turn|twirl|whirl|swing @A ?to_face|around|round|about ?to_face ?@T  =>  turn_them need_target
+
+# ---- things done to someone
+phrase tickle @A ?mercilessly|on|under|in|with ?@Q  =>  poke tpart=stomach n=5 need_target gaze + laugh
+phrase tickle @P  =>  poke n=5 need_target gaze once
+phrase pinch|tweak|flick|boop|bop|tap @P ?hard|lightly|gently|playfully  =>  poke i=0.7 need_target gaze once
+phrase pinch|flick|boop @A ?on|in ?@Q  =>  poke i=0.7 need_target gaze once
+phrase cup|frame @P ?gently|tenderly|softly ?in|with|between ?#hand|palm|finger  =>  hold part=hand need_target gaze hold
+phrase wipe|brush|dab|swipe|thumb|dry ?away|at|off #tear|blood|sweat|smudge|crumb|dirt|grime|smear|mud|sauce|rain ?away|off from|off|on|at @P ?with ?@E  =>  stroke part=finger others need_target gaze once
+phrase wipe|dab|dry @P ?clean|dry|off|gently ?with ?@E  =>  stroke part=hand others need_target gaze once
+phrase tug|pull|pluck|yank ?insistently|gently|lightly at|on @A ?#sleeve|cuff|cloak|coat|shirt|robe|arm  =>  pull tpart=arm i=0.6 need_target gaze once
+phrase straighten|adjust|fix|tidy|arrange|smooth|neaten ?down|out @P  =>  stroke others need_target gaze once
+phrase press|push|flatten|mold|mould|squeeze|snuggle #{SELFW}|body ?up|close|closer|flush|tight|bodily|back|full_length ?up against|into|to @A  =>  press_close need_target
+phrase whisper|murmur|breathe|hiss|mutter|purr ?softly|something|words ?in|into|against|at|by @P  =>  place part=mouth tpart=ear others need_target gaze once
+phrase lean ?in|over|close ?to|and ?to whisper|murmur|breathe ?to|in|into|at ?@T  =>  lean near=0.4 context gaze once
+phrase shush|hush|quiet @A ?gently|quickly|with ?@E  =>  shush need_target
+phrase high-five|high_five|highfive @A  =>  high_five need_target
+phrase fist-bump|fist_bump|fistbump @A  =>  bump_fists need_target
+phrase bump|knock #fist|knuckle with|against @A  =>  bump_fists need_target
+phrase choke|strangle|throttle @A ?hard|with ?@E  =>  hold tpart=neck both need_target gaze hold
+phrase bury|hide|press|nestle|tuck|nuzzle #face|nose ?deep|further into|in|against @P  =>  place part=forehead others need_target hold
+phrase check|feel|take|find ?for|at @P for #pulse  =>  touch others need_target gaze once
+phrase check|feel|take|find ?for #pulse ?at|on|in ?@P  =>  touch tpart=neck context gaze once
+phrase restrain|subdue|detain @A ?with|by ?@E  =>  hold tpart=arm both need_target gaze hold
+phrase trip @A ?up|over  =>  kick tpart=leg i=0.6 need_target gaze once
+phrase swing|slash|thrust|stab|hack|lunge|jab|cut ?#{WEAPON} ?hard|wildly|down ?at|toward|towards|into @T ?with ?#{WEAPON}  =>  strike need_target gaze once
+phrase stab|slash|run_through @A ?with|in|across|through ?@Q  =>  strike need_target gaze once
+phrase follow|trail|tail|shadow|accompany @A ?closely|silently|quietly|slowly|eagerly|out|in|inside|outside|along|down|up|around|over|back  =>  move rel=behind near=0.9 need_target gaze hold
+phrase dance|waltz|sway ?slowly|close|together|around with|against @A ?around|across ?@O  =>  dancing need_target
+
+# ---- over the table, and at it
+phrase hunch|stoop|double|huddle|curl|crouch ?low|down|forward over @O  =>  lean rel=front need_target hold
+phrase knock|tip|push|kick|bowl over @O  =>  push need_target gaze once
+phrase knock|tip|push|kick|bowl @O over  =>  push need_target gaze once
+phrase listen ?at|by|against|through @O  =>  place part=cheek need_target hold
+phrase press|put|lay #ear to|against|on @T  =>  place part=cheek need_target hold
+
+# ---- in and out
+phrase enter ?@O  =>  move dir=forward once
+phrase exit ?through|by|via|out ?@O  =>  leave_by need_target
+phrase raise|hoist {HELD} ?up|high|aloft|in ?greeting|salute|toast|triumph  =>  raise_hand once
+phrase hold|lift {HELD} high|aloft|in|overhead ?greeting|salute|toast|triumph  =>  raise_hand once
 
 # ---- two people together: positions (see above), and going on with them
 # a mouth on any part of someone is a kiss there (on the groin, a kiss starts "oral" by itself)
@@ -1043,6 +1670,7 @@ phrase #throat move|bob|work|jump|tighten|convulse|bob_once  =>  swallow once
 phrase shudder|shiver ?once|violently|hard|slightly|visibly|delicately|all_over|beneath|under|against|at  =>  shudder once
 phrase #body|shoulder|frame|whole_body|form shudder|shiver|quiver|shake|jolt|convulse|jerk|tremble  =>  shudder once
 phrase #knee|leg|thigh|hand|finger tremble|shake|quiver|quake  =>  tremble i=0.6 loop
+phrase #knee|leg ?still unsteady|shaky|weak|wobbly|watery  =>  sway i=0.5 once
 phrase #knee|leg buckle|give|give_way|fold|weaken|go_weak|wobble  =>  slump i=0.8 once
 
 # moans, whimpers
@@ -1140,6 +1768,9 @@ phrase beckon|motion|gesture|signal @A closer|forward|over|in|nearer|on|inside  
 phrase crook|curl|hook #finger at|to|toward|towards @A  =>  beckon gaze once
 phrase crook|curl|hook #finger  =>  beckon once
 phrase beckon ?to ?@T  =>  beckon gaze once
+phrase motion|gesture|signal|wave for|to @A ?to sit|sit_down|kneel|settle|calm|lower|relax|stay|wait|stop ?down  =>  press_down gaze once
+phrase motion|gesture|signal|wave @A ?back down  =>  press_down gaze once
+phrase motion|gesture|signal|wave @A ?back into|onto @O  =>  press_down gaze once
 phrase point|gesture|motion|jab|jerk|thrust|stab|flick|sweep|indicate|aim|level|swing ?#finger|thumb|hand|arm|chin|pipe|mug at|to|toward|towards|in_the_direction_of|over_at|across_at|down_at|up_at|out_at @T  =>  point need_target gaze once
 phrase indicate|point_out @T  =>  point need_target gaze once
 phrase point|gesture|motion @D  =>  point once
@@ -1205,6 +1836,7 @@ phrase drum|tap|rap|strum|thrum|click #finger|fingertip|nail|claw|hand on|agains
 phrase drum|tap #finger|fingertip|nail  =>  pat part=finger i=0.4 loop
 phrase ponder|consider|muse|mull|contemplate|weigh|wonder|reflect  =>  ponder once
 phrase think|hum|hmm|calculate  =>  think once
+phrase jump|hop|leap|spring|vault|bound|clamber|scramble ?#{SELFW} ?up onto|upon|atop|on_top_of @O  =>  sit need_target hold
 phrase jump|hop|leap|bounce|spring ?up|in_the_air|on_the_spot|into_the_air|up_and_down  =>  jump once
 phrase bounce|rock on #heel|toe|ball|foot  =>  sway axis=up_down i=0.6 loop
 phrase dance|twirl|spin|jig|sashay|shimmy|boogie|waltz  =>  sway i=1.4 loop
@@ -1434,6 +2066,7 @@ phrase knock|rap|tap|bang|clink|thump {HELD} ?once|twice|lightly|idly on|against
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip @A {HELD}  =>  give need_target gaze once
 phrase hand|give|pass|offer|toss|throw|slide|push|present|extend|proffer|thrust|lob|flip {HELD} to|toward|towards|across_to|over_to @A  =>  give need_target gaze once
 phrase hand {HELD} over  =>  give once
+phrase bring|fetch|get|carry|take @A {HELD}  =>  hold carry once
 phrase pick|scoop|snatch|lift|grab|take|fetch|hoist|heft|pluck|wrest|prise ?up {HELD} ?up ?from|off ?@O  =>  hold need_target hold
 phrase squeeze|press @T  =>  hold i=0.8 need_target gaze once
 phrase turn|roll|twist|spin|rotate @H over|around|about|in  =>  hold need_target gaze hold
@@ -1485,12 +2118,15 @@ phrase sit|climb|settle|slide|perch|lower|ease|drop|sink|shift|move|crawl|clambe
 phrase sit|climb|settle|slide|perch|lower|ease|drop|sink|shift|move|crawl|clamber|swing|nestle|curl|get|hop|scoot|straddle ?#{SELFW} ?back|down|up|over|backwards|sideways on|onto|into|in|upon|astride|across #lap  =>  sit rel=on need_target hold
 phrase sit|settle|press|nestle|lean|shift|scoot ?closer|close|in|tighter against|into|to @A  =>  lean dir=forward gaze once
 phrase sway|melt|sink|mold|mould|curve|arch|slump|sag ?#{SELFW} ?closer|close|in|forward|back|bodily into|against|toward|towards @A  =>  lean dir=forward gaze once
-phrase push|shove|press|pin|force|slam|back|crowd|drive|shoulder|walk @A ?back|backward|backwards|up|hard|firmly ?against|into|to @O  =>  push rel=against need_target gaze once
+phrase push|shove|press|pin|force|slam|back|crowd|drive|shoulder @A ?back|backward|backwards|up|hard|firmly ?against|into|to @O  =>  push rel=against need_target gaze once
+phrase walk @A back|backward|backwards|up ?against|into|to @O  =>  push rel=against need_target gaze once
+phrase walk @A against @O  =>  push rel=against need_target gaze once
 phrase pin @A ?down|back|in_place|there ?against|to|on|beneath|under ?@O  =>  push rel=against need_target gaze hold
 # "pulls you down onto the stool beside him", "shoves him onto the chest": onto that (they sit on
 # it, or lie on a bed: the parser's posture_props)
 phrase drag|pull|haul|tow @A across #floor|ground|room  =>  pull gaze once
 phrase push|shove|knock|pull|drag|throw|tug|draw|tumble|topple @A ?down|back|backward|backwards onto|upon|across @O  =>  push rel=down need_target gaze once
+phrase lay|set|put|place|lower|ease|drop|dump|seat|sit|settle|deposit|plop|perch @A ?gently|carefully|softly ?down|back ?gently|carefully|softly on|onto|upon|in|into|across @O  =>  push rel=down need_target gaze once
 phrase push|shove|knock|force|press|pull|pin|throw|drag|ease|lower|lay @A down|onto ?the ?#floor|ground  =>  push rel=down need_target gaze once
 phrase push|shove|knock|force|press|pull|pin|throw|drag|ease|lower|lay @A to ?the #floor|ground  =>  push rel=down need_target gaze once
 # making someone do something isn't pushing them: "forcing him to follow the motion"

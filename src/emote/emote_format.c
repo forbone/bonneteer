@@ -423,6 +423,7 @@ static bool behaviour_line(const char *line, const EmoteCmd *inv, const char *tg
         Out w = { me, sizeof me, 0 };
         put_name(&w, cast->actors[inv->actor].name);
     }
+    char own[64];            /* "~" is the one doing the line, for "=~.part" */
     if (line[0] == '@' && line[1] == ':') {
         if (!whom[0]) return false;   /* aimed at no one: nobody to do it */
         doer = inv->target.id;
@@ -431,6 +432,11 @@ static bool behaviour_line(const char *line, const EmoteCmd *inv, const char *tg
         snprintf(whom, sizeof whom, "%s", me);
     }
     put_name(&o, cast->actors[doer].name);
+    {
+        Out w = { own, sizeof own, 0 };
+        own[0] = 0;
+        put_name(&w, cast->actors[doer].name);
+    }
     const char *s = line;
     bool aimless = false;   /* a t=@ with nothing to aim at */
     while (*s) {
@@ -440,8 +446,11 @@ static bool behaviour_line(const char *line, const EmoteCmd *inv, const char *tg
         while (*e && *e != ' ' && *e != '	') e++;
         char tok[160];
         snprintf(tok, sizeof tok, "%.*s", (int)(e - s), s);
-        char *at = strstr(tok, "=@");
-        if (at) {
+        char *at = strstr(tok, "=@"), *self = strstr(tok, "=~.");
+        if (self) {
+            self[1] = 0;
+            put(&o, " %s%s%s", tok, own, self + 2);
+        } else if (at) {
             bool part = at[2] == '.';
             const char *who = part ? whom : tgt;
             if (!who[0]) { s = e; aimless = true; continue; }   /* aimed at nothing: leave the key out */

@@ -216,7 +216,9 @@ const char *const LEX_JOINS[][2] = {
     { "for a second", "for_a_moment" }, { "for a heartbeat", "for_a_moment" }, { "for a long moment", "for_a_long_moment" },
     { "after a moment", "after_a_moment" }, { "a moment later", "a_moment_later" }, { "after a beat", "after_a_beat" },
     { "a beat later", "a_beat_later" }, { "at last", "at_last" }, { "over and over", "over_and_over" },
-    { "again and again", "again_and_again" }, { "three times", "three_times" }, { "upper arm", "upper_arm" },
+    { "again and again", "again_and_again" }, { "three times", "three_times" }, { "have trouble", "have_trouble" }, { "has trouble", "have_trouble" },
+    { "had trouble", "have_trouble" }, { "having trouble", "have_trouble" }, { "have difficulty", "have_trouble" },
+    { "has difficulty", "have_trouble" }, { "had difficulty", "have_trouble" }, { "upper arm", "upper_arm" },
     { "shoulder blade", "shoulder_blade" }, { "small of her back", "small_of_back" }, { "small of his back", "small_of_back" },
     { "small of their back", "small_of_back" }, { "small of your back", "small_of_back" }, { "small of my back", "small_of_back" }, { "cross legged", "cross-legged" },
     { "eye contact", "eye_contact" }, { "instead of", "instead_of" }, { "as soon as", "as_soon_as" }, { "so much as", "even" }, { "rather than", "rather_than" },
@@ -284,7 +286,7 @@ const LexFrame LEX_FRAMES[] = {
     { "decline", VT_TO, SF_NOT }, { "avoid", VT_ING, SF_NOT }, { "resist", VT_ING, SF_NOT }, { "refrain", VT_FROM, SF_NOT },
     { "keep", VT_FROM, SF_NOT }, { "stop", VT_FROM, SF_NOT }, { "prevent", VT_FROM, SF_NOT }, { "restrain", VT_FROM, SF_NOT },
     { "hold", VT_FROM, SF_NOT }, { "save", VT_FROM, SF_NOT }, { "discourage", VT_FROM, SF_NOT }, { "abstain", VT_FROM, SF_NOT },
-    { "shrink", VT_FROM, SF_NOT }, { "deny", VT_ING | VT_THAT, SF_TOLD },
+    { "have_trouble", VT_ING, SF_NOT }, { "shrink", VT_FROM, SF_NOT }, { "deny", VT_ING | VT_THAT, SF_TOLD },
     { "help", VT_ING, SF_HAPPENS },   /* ("can't help laughing") */
     /* done once, not now */
     { "remember", VT_ING, SF_PAST }, { "recall", VT_ING | VT_THAT, SF_PAST }, { "regret", VT_ING, SF_PAST },

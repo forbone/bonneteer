@@ -4805,6 +4805,8 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                     if (c->action != EA_SIT && c->action != EA_LIE && c->action != EA_KNEEL && c->action != EA_STAND) c->intensity *= c2.intensity;
                     c->speed *= c2.speed;
                     if (c2.loop && repeatable(c->action) && c->mode == EM_ONCE) c->mode = EM_LOOP;
+                    /* ("knocks once, twice, three times") */
+                    if (c2.count > c->count && (c->count > 0 || repeatable(c->action)) && c->mode == EM_ONCE) c->count = c2.count;
                 }
         } else if (!cu.pause) {
             x->pendingCues = cu;
@@ -4997,6 +4999,18 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             up.clause = q->clause;
             emit(x, &up);
             break;
+        }
+    }
+    /* "motions for him to sit", "waves for her to stop": not come here, but the hand patting the
+     * air down */
+    if (made > 0 && t1 + 1 < x->ntok && !strcmp(x->tok[t1].w, "to")) {
+        static const char *const STAY[] = { "sit", "sit_down", "kneel", "settle", "calm", "calm_down", "lower", "relax", "stay", "wait", "stop", "lie", NULL };
+        int down = lem_in(&x->tok[t1 + 1].lem, STAY) ? emote_piece_find("press_down") : -1;
+        for (int i = x->clauseCmd0; i < x->out->count && down >= 0; i++) {
+            EmoteCmd *q = &x->out->cmds[i];
+            if (q->action != EA_BECKON || q->mode == EM_STOP) continue;
+            q->action = EA_PIECE;
+            q->ext = down;
         }
     }
     if (made > 0) manner_face(x, cl, subj, ns);

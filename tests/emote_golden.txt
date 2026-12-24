@@ -25,7 +25,8 @@ Mira peers over his shoulder. "That's a fine find. Could fetch a good price."
 [1] William approach spd=1.25 once
 [1] William open t=chest once
 [1] William look t=chest hold +
-[2] Mira look hold
+[2] Mira look t=William.shoulder hold
+[2] Mira express narrow hold
 @end
 
 @case harvest-1795205349-2
@@ -64,13 +65,15 @@ Mira peers over his shoulder. "That's a fine find. Could fetch a good price."
 @text
 William puffs out his chest, striding to the table. "Watch this, Mira." He snatches the bottle, takes a long swig, then chokes, sputtering. "*Cough*—that's... water."
 @expect
-[1] William raise_head i=0.8 once
+[1] William stand_tall hold
 [1] William move t=table rel=to spd=1.25 hold
 [1] William look t=table hold +
 [2] William hold t=bottle hold
 [2] William drink once
-[3] William express sad hold
-[4] William throat_clear once
+[3] William coughing once
+[3] William place eff=fist t=William.mouth spd=1.4 once
+[4] William coughing once
+[4] William place eff=fist t=William.mouth spd=1.4 once
 @end
 
 @case harvest-1795205349-6
@@ -92,7 +95,6 @@ William glances up from examining the skull on the floor. "Take care out there."
 @text
 *Mira twirls the key around her finger with a smirk.* "Not bad for a first try, eh?" *She tosses it gently to William.* "Your turn to do the honors—I wanna see if that chest's trapped."
 @expect
-[1] Mira sway i=1.4 loop
 [1] Mira express smirk once
 @end
 
@@ -157,6 +159,8 @@ Mira stifles a laugh behind her hand. "Poor William." *She nudges his shoulder g
 [2] Mira push t=William.shoulder i=0.29 once
 [2] Mira look t=William hold +
 [2] William sit i=0.5 hold
+[2] William express closed i=0.65 hold
+[2] William lower_head i=0.65 once
 @end
 
 @case harvest-1795205349-13
@@ -188,6 +192,8 @@ Mira stifles a laugh behind her hand. "Poor William." *She nudges his shoulder g
 @expect
 [1] Mira lean t=dir:forward spd=1.5 once
 [2] Mira hold t=bottle hold
+[2] Mira stroke t=bottle loop
+[2] Mira look t=bottle hold +
 @end
 
 @case harvest-1795205349-16
@@ -325,7 +331,6 @@ William walks over and kneels beside the chest, running a hand over its iron ban
 @text
 *She twirls the key between her fingers with a smirk.* "Nice work out there—I knew you'd find a way. Now let's see if this old thing fits that chest."
 @expect
-[1] Mira sway i=1.4 loop
 [1] Mira express smirk once
 @end
 
@@ -345,7 +350,7 @@ William walks over and kneels beside the chest, running a hand over its iron ban
 @text
 *William puffs out his chest and strides over to the chest.* "Watch this, Mira. I've got a knack for these locks." *He kneels down, fumbling with a pick.*
 @expect
-[1] William raise_head i=0.8 once
+[1] William stand_tall hold
 [1] William move t=chest rel=to spd=1.25 hold
 [1] William look t=chest hold +
 [2] William kneel hold
@@ -428,7 +433,7 @@ Mira crosses her arms, planting herself in front of the treasure chest. "We don'
 @text
 *William blinks, then lets out a surprised chuckle.* "Dance? In this dusty tomb?" *He gestures around the cramped room.* "There's hardly room for a jig, let alone a proper waltz."
 @expect
-[1] William express wide i=0.6 once
+[1] William blink once
 [2] William laugh once
 [3] William arms spread i=0.6 once
 @end
@@ -469,7 +474,8 @@ Mira crosses her arms, planting herself in front of the treasure chest. "We don'
 [1] William express brow t=Mira once
 [1] William look t=Mira hold +
 [2] William hold t=mug hold
-[3] William express sad spd=0.7 hold
+[3] William look t=mug spd=0.7 once
+[3] William breath_catch spd=0.7 once
 [4] William drink i=0.6 once
 [4] William express pain once
 [4] William flinch once

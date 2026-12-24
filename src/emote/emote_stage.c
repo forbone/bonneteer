@@ -3774,6 +3774,9 @@ static void on_run(EmoteStage *s, StageAct *x)
             }
             a->turnTo = yaw;
             a->turning = true;
+            /* "spins", "twirls" (n=2): all the way round, back to where they faced */
+            if (x->cmd.target.kind == ER_DIR && x->cmd.target.id == ED_AROUND && x->cmd.count > 1)
+                a->spin = PI * (float)x->cmd.count * (x->seed < 0.5f ? 1.0f : -1.0f);
         }
         break;
     }
@@ -4389,7 +4392,13 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
         }
     } else {
         a->speed += clampf(-a->speed, -4.0f * dt, 4.0f * dt);
-        if (a->turning) {
+        if (a->spin != 0.0f) {
+            float step = fminf(fabsf(a->spin), (2.2f + 2.6f * fminf(fabsf(a->spin), 2.0f)) * dt) * (a->spin > 0.0f ? 1.0f : -1.0f);
+            c->yaw = wrapf(c->yaw + step);
+            a->spin -= step;
+            if (fabsf(a->spin) < 1e-3f) a->spin = 0.0f;
+            a->turnTo = c->yaw;
+        } else if (a->turning) {
             float diff = wrapf(a->turnTo - c->yaw);
             float step = clampf(diff, -TURN_RATE * 0.75f * dt, TURN_RATE * 0.75f * dt);
             c->yaw = wrapf(c->yaw + step);
