@@ -6,13 +6,13 @@ What's measured, how, and how to reproduce it. Every number in the README comes 
 
 | File | What it is | Size |
 |---|---|---|
-| `tests/emote_cases.txt` | Hand-written texts with the exact commands they must give. Each pins down one piece of grammar. | 553 cases |
+| `tests/emote_cases.txt` | Hand-written texts with the exact commands they must give. Each pins down one piece of grammar. | 660 cases |
 | `tests/tree_cases.txt` | Sentences with the tree of clauses they must be read as: what hangs from what, and what happens. | 92 |
 | `tests/emote_corpus.txt` | Real replies recorded from a cheap model (deepseek/deepseek-v4-flash), prompted the way a game would. No expected output. | 48 replies |
 | `tests/emote_golden.txt` | Snapshots of how the parser reads every corpus reply, so a grammar change shows exactly what it changed. | 48 |
 | `tests/emote_key_cases.txt` | Whole scenes paraphrased from play logs, read as conversations. Each lists the key clauses that must be acted (`+ Mira kneel t=William`) and what mustn't be (`- Mira hold t=Nyra`), checked by hand. The adult scenes are in `emote_key_cases_nsfw.txt`, kept out of the repository; `emote_test` scores it too when it's there. | 53 cases, 132 checks (20 cases and 44 checks in the repository) |
 | `tests/emote_mod_cases.txt` | The example mod on top of the base vocabulary. | 10 |
-| `tests/scenes/*.txt` | Conversations in a furnished room, with what should be true on the stage after each message: postures, distances, readings. Written for this repository to catch the failures seen in real play. | 35 scenes, 223 messages, 555 checks |
+| `tests/scenes/*.txt` | Conversations in a furnished room, with what should be true on the stage after each message: postures, distances, readings. Written for this repository to catch the failures seen in real play. | 47 scenes, 316 messages, 820 checks |
 | `tests/scenes/realplay.txt` | Counts from a hand grading of real play (the conversations themselves are private). | 40 messages |
 | `tests/chats/*.txt` | Whole chats played with the SillyTavern plug-in, imported with `tools/st_chat.py`, with checks written after the messages. Your own go in `tests/chats/local/`, which git ignores, and are scored the same way. See [tests/chats](../tests/chats/README.md). | none shared yet |
 
@@ -43,7 +43,9 @@ After those fixes, confident wrong readings (1) are most of what's left, each it
 ./build/stage_test tests/scenes/*.txt --score
 ```
 
-Currently 551 of 555 checks hold (99%), and 219 of 223 messages have all their checks holding (98%). (The first ten scenes began at 92 of 138 checks and 25 of 59 messages.) The ctest `stage_scenes` fails below a floor of 85%.
+Currently 815 of 820 checks hold (99%), and 311 of 316 messages have all their checks holding (98%). (The first ten scenes began at 92 of 138 checks and 25 of 59 messages.) The ctest `stage_scenes` fails below a floor of 85%.
+
+Distances are allowed 1 cm of rounding. After the checks, `stage_test` counts three things nobody has to write a check for: messages in which bodies went into each other, heads that jerked, and **jumps** (a hip, chest, head or limb that is somewhere else in the next frame; the scenes have 6).
 
 **Chats.** A chat played with the SillyTavern plug-in is real play too, and a long run of it: the cast, the furniture and everyone's posture carry through dozens of messages, and the plug-in's Fix bar and flags mark where the stage got it wrong. `tools/st_chat.py import` turns one into a `stage_test` case (speech left out), and checks are written under the messages, as in the scenes. Chats are personal, so they're kept in `tests/chats/local/`, out of the repository, and scored there; one shared with invented names goes in `tests/chats/` and counts for everyone. `run` keeps a history of the scores, run by run, with the commit each ran on:
 
@@ -60,7 +62,7 @@ The ctest `stage_chats` scores the shared chats against a floor; `stage_chats_lo
 ./build/emote_test
 ```
 
-Runs the cases, the trees, the snapshots and the mod cases (all must pass: currently 703), then scores the key clauses: **98%** (130 of 132; the 44 in the repository all hold). That score has a floor in the file (85%) below which the test fails, so it can rise but not silently fall. A wrong reading counts against it as much as a missed one: for a game, a character doing the wrong thing is worse than one standing still.
+Runs the cases, the trees, the snapshots and the mod cases (all must pass: currently 810), then scores the key clauses: **98%** (130 of 132; the 44 in the repository all hold). That score has a floor in the file (85%) below which the test fails, so it can rise but not silently fall. A wrong reading counts against it as much as a missed one: for a game, a character doing the wrong thing is worse than one standing still.
 
 ## Coverage of real model output
 
@@ -117,8 +119,8 @@ Parses every text in the test files 30 times, timing each parse (the cast is bui
 | | |
 |---|---|
 | Vocabulary load + pattern compile | 9 ms, once |
-| Per message: mean / median / p99 / max | 0.33 / 0.25 / 1.3 / 4.0 ms |
-| Throughput | ~3,000 messages per second on one thread |
+| Per message: mean / median / p99 / max | 0.37 / 0.29 / 1.4 / 3.0 ms |
+| Throughput | ~2,700 messages per second on one thread |
 
 ## Robustness
 
@@ -134,6 +136,6 @@ A mutation fuzzer that runs anywhere: it takes every test text and feeds the par
 ./build/emote_test --phrases          # --list prints the phrases no test reaches
 ```
 
-How many of the vocabulary's phrases the test texts actually make the parser use: **40%** (454 of 1,122; 38%, 427, from the tests in the repository). A phrase no test reaches can break without anything noticing, so this is a number to raise: one short case per unreached phrase in `emote_cases.txt`.
+How many of the vocabulary's phrases the test texts actually make the parser use: **43%** (513 of 1,197; 41%, 487, from the tests in the repository). A phrase no test reaches can break without anything noticing, so this is a number to raise: one short case per unreached phrase in `emote_cases.txt`.
 
 A phrase that is reached can still be reached with words nobody tested: its verbs and prepositions are a cross product. `tools/lint_pairs.py --logs DIR` lists, phrase by phrase, the verb + preposition pairs real conversations use that no test text does. On the recorded conversations of a game built on it (December 2026) it found 478 pairs in use, 364 untested; reviewing them turned up a dozen wrong readings (a hand slid into someone's hair read as stroking their groin, "forcing him to follow" as a push to the floor, "her voice drops near his ear" as sitting down beside him), now fixed and tested.

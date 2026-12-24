@@ -26,7 +26,7 @@ Who does what, aimed at whom or what (down to "his left shoulder" or "the edge o
 - **Reads a conversation, not single lines.** "Her", "him", "the elf" and "keeps going" resolve against what earlier messages said. "William is hugged by Mira" is Mira hugging William.
 - **Knows what isn't happening.** "She wants to hug him", "if you touch that chest", "doesn't smile", "tells him to sit": none of these are acted out.
 - **Reads clauses inside clauses, as deep as they go.** In "The woman who hugged William before he left smiles", he leaves and she smiles ([how](#sentences-are-trees)).
-- **Moddable.** The vocabulary is nearly 900 readable patterns in a text file (`"place|put|rest|lay @E on|upon|onto @T"`). Mods add phrases, keyframed animations and combinations without touching C.
+- **Moddable.** The vocabulary is nearly 1,200 readable patterns in a text file (`"place|put|rest|lay @E on|upon|onto @T"`). Mods add phrases, keyframed animations and combinations without touching C.
 - **Use the parser anywhere.** It's plain C11 with no dependencies: a static library, JSON output, a CLI, or WebAssembly. Your engine plays the commands, or you use the stage.
 
 Batteries included kinda stuff:
@@ -52,14 +52,14 @@ So **contributions are very welcome**, from one phrase to a new behaviour on the
 
 **Short version: single sentences mostly read right; whole scenes mostly don't, yet.** The numbers that matter are measured on the stage, by what happens to the bodies, a whole message at a time. [docs/EVALUATION.md](docs/EVALUATION.md) has the method and how to reproduce every number.
 
-![Stacked bars of messages played on the stage. Real play, narrator messages: 7 fully right, 4 small misses, 11 wrong of 22. Player messages: 11 right, 2 small misses, 5 wrong of 18. All real play: 18 right, 6 small misses, 16 wrong of 40 (45%). Stage scenes: 219 fully right, 4 with something wrong, of 223 (98%)](docs/img/stage-results.svg)
+![Stacked bars of messages played on the stage. Real play, narrator messages: 7 fully right, 4 small misses, 11 wrong of 22. Player messages: 11 right, 2 small misses, 5 wrong of 18. All real play: 18 right, 6 small misses, 16 wrong of 40 (45%). Stage scenes: 311 fully right, 5 with something wrong, of 316 (98%)](docs/img/stage-results.svg)
 
 | What you see | |
 |---|---|
 | Real play: 40 messages drawn at random from a game built on bonneteer, replayed on the stage and graded by hand | **45%** fully right, 15% small misses, **40% something visibly wrong** |
 | ...narrator messages (long, several people, told to "you") | 7 of 22 fully right |
 | ...player messages (short, first person) | 11 of 18 fully right |
-| Stage scenes ([tests/scenes](tests/scenes/)): 223 messages with 555 checks of posture, distance and reading | 98% of messages fully right; 99% of checks |
+| Stage scenes ([tests/scenes](tests/scenes/)): 316 messages with 820 checks of posture, distance and reading | 98% of messages fully right; 99% of checks |
 
 The scenes score far higher than real play because they were written from real play's failures and those failures were then fixed: they show the fixes hold, not how often a new message plays right. Real play is the honest number. It was graded on 2026-12-09, before sentences were read as trees of clauses, before feet took steps and before the fixes since, so it says nothing yet about any of them.
 
@@ -102,10 +102,10 @@ The graded sentences are re-read every time the charts are rebuilt, and any that
 
 | | |
 |---|---|
-| Regression cases | 703, all passing |
-| Time per message (mean / median / p99, one thread, Release build) | 0.33 / 0.25 / 1.3 ms |
+| Regression cases | 810, all passing |
+| Time per message (mean / median / p99, one thread, Release build) | 0.37 / 0.29 / 1.4 ms |
 | Mutated inputs fuzzed without a crash (portable fuzzer, no sanitizers; CI adds ASan + UBSan) | 200,000 |
-| Vocabulary phrases the tests reach | 40% (454 of 1,122; 38% from the tests in the repository) |
+| Vocabulary phrases the tests reach | 43% (513 of 1,197; 41% from the tests in the repository) |
 
 The tools for a held-out comparison across models, and against an LLM doing the same translation job, are ready ([tools/eval_models.py](tools/eval_models.py), [tools/llm_baseline.py](tools/llm_baseline.py)); their results will go here.
 

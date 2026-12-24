@@ -22,7 +22,7 @@ The parser turns text into an `EmoteScript`: a list of `EmoteCmd`s, plus how eac
 | `action` | second word | What they do: a built-in action (below), or a piece or behaviour from the vocabulary files (`EA_PIECE` / `EA_BEHAVIOUR`, with `ext` saying which). |
 | `expr` | after `express` | The face, for `express`. |
 | `arms` | after `arms` | The arm pose, for `arms`. |
-| `target` | `t=` | What it's aimed at: a person (optionally a part of them, and a side), a prop, a surface (wall, floor, door, ceiling) or a direction. `t=William.shoulder.l`, `t=crate`, `t=wall`, `t=dir:up`. |
+| `target` | `t=` | What it's aimed at: a person (optionally a part of them, and a side), a prop, a surface (wall, floor, door, ceiling) or a direction. `t=William.shoulder.l`, `t=crate`, `t=wall`, `t=dir:up`. A side of the whole body is a place beside them: `move t=William.body.l rel=next_to` stands at his left. `t=bench.other` is "the other bench", not the one somebody is at. |
 | `obj` | `obj=` | The thing involved when it isn't the target: what's handed over (`give`), put down (`release`), thrown (`throw`), poured from (`pour`), or sat on next to someone (`sit t=William obj=bench rel=next_to`). |
 | `eff`, `effSide` | `eff=hand.r`, `side=l` | What does it: a hand, a foot, the head... and which side. None means the realizer picks. |
 | `rel` | `rel=` | Where, relative to the target: `to`, `next_to`, `behind`, `front`, `away`, `around`, `between`, `past`, `on` (sit on someone), `against` (push against the wall behind them), `down`, `up`. |
@@ -57,7 +57,7 @@ These are what a realizer implements in code. Everything else (pieces, behaviour
 What each one means for a body, in short:
 
 - **Looks** turn the eyes, then head, neck and chest toward the target. `look ... hold` keeps watching; `glance` comes back.
-- **Touches** reach a hand (or `eff`) to the target: a part of a person, a prop, a wall. If it's out of reach, walk to it first. `hold` grips and keeps holding; holding a part of someone and moving it (`rel=up`, `rel=down`, `rel=behind` for an arm behind their back, `axis=`) moves them. `hug`, `kiss` and `handshake` involve the other person: a hug is hugged back, a handshake taken.
+- **Touches** reach a hand (or `eff`) to the target: a part of a person, a prop, a wall. If it's out of reach, walk to it first. `hold` grips and keeps holding; holding a part of someone and moving it (`rel=up`, `rel=down`, `rel=behind` for an arm behind their back, `axis=`) moves them. `hug`, `kiss` and `handshake` involve the other person: a hug is hugged back, a handshake taken, and a free hand that's held or covered comes up to meet the other. `release` with nobody named lets go of whoever is held.
 - **Props:** `hold t=mug` picks it up; `release obj=mug t=table` puts it down there; `give obj=mug t=William` hands it over; `push t=crate axis=side` slides it aside.
 - **Postures** hold until replaced. `sit t=crate` sits on it; `sit t=William rel=next_to obj=bench` sits beside him on the bench; `sit t=William rel=on` sits astride him; `kneel eff=knee.r` (from "takes a knee") is on one knee, a plain `kneel` on both. With no target, sit, kneel or lie where they are, or on the prop they just walked to.
 - **Moving:** `move t=X rel=behind` walks to that spot; `approach` closes in on a person (to `near`); `retreat` backs away; `pace` and `circle` loop.
