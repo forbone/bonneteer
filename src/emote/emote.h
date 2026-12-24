@@ -173,6 +173,7 @@ typedef struct EmoteRef {
     int id;              /* actor index, prop index, EmoteSurface or EmoteDir */
     EmotePart part;      /* actors: which part (EP_NONE = the whole person) */
     EmoteSide side;
+    bool other;          /* props: "the other bench", not the one someone's at */
 } EmoteRef;
 
 typedef struct EmoteCmd {

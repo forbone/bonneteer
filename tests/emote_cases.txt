@@ -2723,6 +2723,7 @@ Dorran catches Sela's grin with a cool glance. Then he returns Sela's smile.
 *She pushes William to his knees.*
 @expect
 [1] Mira push t=William rel=down once
+[1] William kneel hold
 [1] Mira look t=William hold +
 @end
 
@@ -5671,4 +5672,42 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 @expect
 [1] Mira place eff=finger t=William.shoulder hold
 [1] Mira look t=William hold +
+@end
+
+@case other-bench
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She plants herself on the other bench.*
+@expect
+[1] Mira sit t=bench.other hold
+@end
+
+@case to-her-knees-in-front-of
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William pushes Mira down to her knees in front of you.*
+@expect
+[1] William push t=Mira rel=down once
+[1] Mira kneel t=You rel=front hold
+[1] William look t=Mira hold +
+@end
+
+@case bars-then-slide
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira waves a hand toward the doorway, and the iron bars rattle, then slide smoothly back into the floor.*
+@expect
+[1] Mira wave eff=hand t=door once
+@end
+
+@case cant-not-look
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+I can't not take a quick glance at William.
+@expect
+[1] Mira look t=William spd=1.4 once
 @end

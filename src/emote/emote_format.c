@@ -139,6 +139,7 @@ static void put_ref(Out *o, const EmoteRef *r, const EmoteCast *cast)
     case ER_PROP:
         if (r->id >= 0 && r->id < cast->propCount) put_name(o, cast->props[r->id].name);
         else put(o, "prop%d", r->id);
+        if (r->other) put(o, ".other");
         break;
     case ER_SURFACE: put(o, "%s", emote_surface_name(r->id) ? emote_surface_name(r->id) : "?"); break;
     case ER_DIR: put(o, "dir:%s", emote_dir_name(r->id) ? emote_dir_name(r->id) : "?"); break;
@@ -252,6 +253,10 @@ static bool read_ref(const char *v, const EmoteCast *cast, EmoteRef *r)
     if (p >= 0) {
         r->kind = ER_PROP;
         r->id = p;
+        for (int i = 1; i < np; i++) {
+            lower(parts[i]);
+            if (!strcmp(parts[i], "other")) r->other = true;
+        }
         return true;
     }
     lower(parts[0]);

@@ -170,6 +170,26 @@ static Vector3 lid_edge(const EmoteStageProp *p, float open, float lat, Vector3 
     return prop_to_world(p, l);
 }
 
+static int find_prop(const EmoteStage *s, int kind, int ai, bool preferHeld);
+/* "the other bench": the nearest one of them that no one's sitting at (nor standing by, for the one
+ * who goes to it), or the nearest but one */
+static int other_prop(const EmoteStage *s, int kind, int ai)
+{
+    const StageActor *a = &s->actors[ai];
+    int first = find_prop(s, kind, ai, false), best = -1;
+    float bd = 1e9f;
+    for (int i = 0; i < s->propCount; i++) {
+        const EmoteStageProp *p = &s->props[i];
+        if (p->castProp != kind) continue;
+        float d = flat_dist(p->pos, a->ch->position);
+        bool taken = false;
+        for (int k = 0; k < s->actorCount; k++) taken |= s->actors[k].post.prop == i;
+        if (taken) d += 100.0f;
+        else if (i == first) d += 50.0f;
+        if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+}
 static int find_prop(const EmoteStage *s, int kind, int ai, bool preferHeld)
 {
     const StageActor *a = &s->actors[ai];
@@ -2939,7 +2959,7 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     }
     if (r->kind == ER_PROP) {
         bool preferHeld = cmd->action == EA_DRINK || cmd->action == EA_SHAKE || cmd->action == EA_GIVE || cmd->action == EA_RELEASE;
-        x->prop = find_prop(s, r->id, ai, preferHeld);
+        x->prop = r->other ? other_prop(s, r->id, ai) : find_prop(s, r->id, ai, preferHeld);
         x->prop = shelf_book(s, x->prop, ai, act_on_shelf_book(cmd->action));
     }
     if (x->tactor >= 0 && x->tactor != ai) a->addressee = x->tactor;
@@ -6715,7 +6735,7 @@ static void start_line(EmoteStage *s, const StageLine *L)
 static bool waits_for_push(EmoteStage *s, int idx)
 {
     const EmoteCmd *c = &s->script.cmds[idx];
-    if (c->action != EA_SIT && c->action != EA_LIE && c->action != EA_LEAN) return false;
+    if (c->action != EA_SIT && c->action != EA_LIE && c->action != EA_LEAN && c->action != EA_KNEEL) return false;
     for (int i = 0; i < s->actorCount; i++) {
         StageActor *b = &s->actors[i];
         if (b->cast != c->actor) continue;
@@ -6727,7 +6747,7 @@ static bool waits_for_push(EmoteStage *s, int idx)
         for (int k = 0; k < EMOTE_STAGE_MAX_ACTS; k++) {
             const StageAct *x = &s->acts[k];
             if (!x->live || x->ending || x->reacted || x->play != s->playId || x->tactor != i || x->cmd.group != c->group ||
-                (x->cmd.action != EA_PUSH && x->cmd.action != EA_PULL) || x->cmd.rel != EREL_DOWN || x->cmd.obj.kind != ER_PROP)
+                (x->cmd.action != EA_PUSH && x->cmd.action != EA_PULL) || x->cmd.rel != EREL_DOWN || (x->cmd.obj.kind != ER_PROP && c->action != EA_KNEEL))
                 continue;
             b->putCmd[0] = idx;
             b->putN = 1;

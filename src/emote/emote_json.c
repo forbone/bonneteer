@@ -83,6 +83,7 @@ static void put_ref(Out *o, const EmoteRef *r, const EmoteCast *cast)
         put(o, "{\"kind\":\"prop\",\"name\":");
         if (r->id >= 0 && r->id < cast->propCount) put_str(o, cast->props[r->id].name);
         else put(o, "null");
+        if (r->other) put(o, ",\"other\":true");
         break;
     case ER_SURFACE:
         put(o, "{\"kind\":\"surface\",\"name\":\"%s\"", emote_surface_name(r->id) ? emote_surface_name(r->id) : "none");

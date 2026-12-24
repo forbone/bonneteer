@@ -2582,6 +2582,8 @@ static void scan_cues(Ctx *x, int t0, int t1, Cues *cu)
                 break;
             }
             case CUE_NEG:
+                /* "I can't not look": they look */
+                if (i > t0 && cu->nneg > 0 && x->tok[i - 1].neg) { cu->nneg--; break; }
                 if (cu->nneg < 8 && !not_only(x, i)) cu->neg[cu->nneg++] = i;
                 break;
             case CUE_STOP:
@@ -3372,7 +3374,11 @@ static EmoteRef ref_of(Ctx *x, const Chunk *c, int actor)
     }
     case NK_PROP:
     case NK_IT:
-        if (c->prop >= 0) { r.kind = ER_PROP; r.id = c->prop; }
+        if (c->prop >= 0) {
+            r.kind = ER_PROP;
+            r.id = c->prop;
+            for (int i = c->t0; i < c->head && c->nk == NK_PROP; i++) r.other |= !strcmp(x->tok[i].w, "other");
+        }
         break;
     case NK_SURFACE:
         r.kind = ER_SURFACE;
@@ -4059,6 +4065,13 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         }
     }
     if (c.target.kind == ER_ACTOR && c.target.part == EP_NONE && lp->tpart) c.target.part = lp->tpart;
+    /* "forces her to her knees in front of you": where she kneels (posture_props) */
+    if ((c.action == EA_PUSH || c.action == EA_PULL) && c.rel == EREL_DOWN && c.target.kind == ER_ACTOR && c.obj.kind == ER_NONE)
+        for (int k = m->first; k + 2 < cl->c1; k++)
+            if (x->ch[k].kind == 'n' && x->ch[k].nk == NK_PART && x->ch[k].part == EP_KNEE && x->ch[k + 1].kind == 'w' &&
+                (word_at(x, k + 1, cl->c1, "in_front_of") || word_at(x, k + 1, cl->c1, "before")) && x->ch[k + 2].kind == 'n' &&
+                x->ch[k + 2].nk == NK_ACTOR && x->ch[k + 2].actor >= 0 && x->ch[k + 2].actor != c.target.id)
+                c.obj = ref_of(x, &x->ch[k + 2], actor);
     /* "lifts the lid", "slams the lid shut": the lid's thing (a chest's) is what opens */
     if ((c.action == EA_OPEN || c.action == EA_CLOSE) && c.target.kind == ER_NONE)
         for (int e = 0; e < pp->n; e++) {
@@ -4684,7 +4697,12 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
      * (but "he steps back, mug in hand, and turns" is still him) */
     if (ns == 0 && !cl->how && ci > 0 && cls[ci - 1].how == 'x' && cl->about < 0) {
         bool someone = false, verb = false;
-        for (int j = 0; j < ci; j++) someone |= cls[j].how == 'a' || cls[j].how == 'p' || cls[j].how == 'n';
+        /* (someone else's doings before "and" are over: "she waves at the door, and the bars rattle,
+         * then slide down": the bars again) */
+        int from = 0;
+        for (int j = 1; j < ci; j++)
+            if (cls[j].how == 'x' && cls[j - 1].how != 'x' && word_at(x, cls[j].c0 - 1, cls[j].c0, "and")) from = j;
+        for (int j = from; j < ci; j++) someone |= cls[j].how == 'a' || cls[j].how == 'p' || cls[j].how == 'n';
         for (int k = cls[ci - 1].c0 + 1; k < cls[ci - 1].c1; k++) verb |= x->ch[k].kind == 'w';   /* not just "The cool," */
         if (!someone && verb) cl->how = 'x';
     }
@@ -7819,6 +7837,30 @@ static void posture_props(EmoteScript *out, const EmoteCast *cast, const char *t
         if (c->action == EA_PUSH && c->rel == EREL_DOWN && c->obj.kind == ER_SURFACE && c->obj.id == EMS_FLOOR) {
             c->obj.kind = ER_NONE;
             c->obj.id = -1;
+        }
+        /* "pulls her down to her knees (in front of you)": kneeling is where it puts them */
+        if ((c->action == EA_PUSH || c->action == EA_PULL) && c->rel == EREL_DOWN && c->mode != EM_STOP &&
+            c->target.kind == ER_ACTOR && c->target.id != c->actor && c->obj.kind != ER_PROP && c->clause >= 0 &&
+            c->clause < out->clauseCount && clause_has(text, &out->clauses[c->clause], (const char *const[]){ "knees", "knee", NULL }) &&
+            out->count < EMOTE_MAX_CMDS) {
+            int who = c->target.id;
+            EmoteRef by = c->obj;
+            memset(&c->obj, 0, sizeof c->obj);
+            c->obj.id = -1;
+            memmove(&out->cmds[i + 1], &out->cmds[i], sizeof out->cmds[0] * (size_t)(out->count - i));
+            out->count++;
+            c = &out->cmds[++i];
+            *c = (EmoteCmd){ .actor = who, .action = EA_KNEEL, .mode = EM_HOLD, .group = c->group, .clause = c->clause,
+                             .intensity = 1.0f, .speed = 1.0f };
+            c->obj.id = -1;
+            c->target.id = -1;
+            if (by.kind == ER_ACTOR && by.id != who) {
+                c->target = by;
+                c->target.part = EP_NONE;
+                c->target.side = ES_ANY;
+                c->rel = EREL_FRONT;
+            }
+            continue;
         }
         /* "pulls herself onto the crate": up onto it, sitting */
         if ((c->action == EA_PUSH || c->action == EA_PULL) && c->mode != EM_STOP && c->target.kind == ER_PROP &&
