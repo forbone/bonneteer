@@ -923,6 +923,7 @@ static void apply_joins(Ctx *x)
 
 static bool is_func(const char *w);
 static bool is_det(const char *w);
+static bool is_verbish(const Tok *t);
 
 /* tokens [i, i+n) become the one word `to` */
 static void one_word(Ctx *x, int i, int n, const char *to)
@@ -1061,6 +1062,12 @@ static void thing_in_hand(Ctx *x)
     }
 }
 
+static bool subject_word(const char *w)
+{
+    static const char *const SUBJ[] = { "he", "she", "they", "i", "we", "you", "it", NULL };
+    return in_list(w, SUBJ);
+}
+
 /* A few ways to say something plainer, put the plain way before anything is read:
  *   "the moment he sits", "the instant that he sits"  as soon as he sits
  *   "every time he bows"                              whenever he bows
@@ -1073,9 +1080,30 @@ static void reword(Ctx *x)
     static const char *const WHO[] = { "he", "she", "they", "you", "i", "we", "it", "the", "his", "her", "their", "your", "my", NULL };
     static const char *const BEFORE[] = { "and", "or", "but", "as", "while", "when", "whenever", "until", "till", "before", "after",
                                           "then", "that", "if", "so", "because", NULL };
+    /* "a small, knowing smile tugs at her mouth": one thing described twice, not two clauses */
+    for (int i = 2; i + 2 < x->ntok; i++) {
+        const Tok *t = &x->tok[i];
+        if (t->punct != ',' || !ends_with(t[1].w, "ing") || t[-1].punct || !(is_det(t[-2].w) || in_list(t[-2].w, WHO))) continue;
+        bool noun = false, thing = false;
+        for (int p = 0; LEX_ACTNOUNS[p].w && !noun; p++) noun = !strcmp(t[2].w, LEX_ACTNOUNS[p].w);
+        for (int p = 0; LEX_PARTS[p].w && !thing; p++) thing = !strcmp(t[-1].w, LEX_PARTS[p].w);
+        if (!noun || thing || t[-1].entEnd || is_func(t[-1].w)) continue;
+        memmove(&x->tok[i], &x->tok[i + 1], (size_t)(x->ntok - i - 1) * sizeof x->tok[0]);
+        x->ntok--;
+    }
     for (int i = 0; i + 2 < x->ntok; i++) {
         Tok *t = &x->tok[i];
         if (t->punct || t->poss) continue;
+        /* "she looks at him like she's weighing a blade": as if she were */
+        static const char *const SEEMS[] = { "look", "looks", "looked", "feel", "feels", "felt", "seem", "seems", "sound", "sounds", NULL };
+        if (!strcmp(t->w, "like") && i > 0 && !in_list(t[-1].w, SEEMS) && x->ntok < MAX_TOK - 1 && subject_word(t[1].w) && !t[1].poss &&
+            (t[1].be || t[1].modal || is_func(t[2].w) || is_verbish(&t[2]))) {
+            memmove(&t[1], &t[0], (size_t)(x->ntok - i) * sizeof *t);
+            x->ntok++;
+            snprintf(t[0].w, WLEN, "as");
+            snprintf(t[1].w, WLEN, "if");
+            continue;
+        }
         const Tok *was = i > 0 && !t[-1].punct ? &t[-1] : NULL;
         int that = i + 3 < x->ntok && !strcmp(t[2].w, "that") ? 1 : 0;
         const Tok *who = &t[2 + that];
@@ -1178,6 +1206,7 @@ static void add_ent_list(Ctx *x, char kind, int id, const char *list)
 }
 
 static bool is_det(const char *w);
+static bool is_verbish(const Tok *t);
 static bool is_func(const char *w);
 
 /* "Dor" for Dorian: a capitalised word that starts exactly one name (and isn't a word the
@@ -1527,6 +1556,17 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             Chunk t2;
             chunk_clear(&t2);
             if (noun_info(x, k + 3, &t2)) {
+                if (firstMod < 0) firstMod = k;
+                lastMod = k;
+                mods++;
+                continue;
+            }
+        }
+        /* "a small knowing smile": what the smile's like */
+        if (det && mods > 0 && ends_with(u->w, "ing") && k + 1 < b && !u->punct && !x->tok[k + 1].punct) {
+            bool what = false;
+            for (int p = 0; LEX_ACTNOUNS[p].w && !what; p++) what = !strcmp(x->tok[k + 1].w, LEX_ACTNOUNS[p].w);
+            if (what) {
                 if (firstMod < 0) firstMod = k;
                 lastMod = k;
                 mods++;
@@ -4842,6 +4882,21 @@ static bool negated(const Cues *cu, int fromTok, int toTok)
     return false;
 }
 
+/* "her smile doesn't falter", "his hand never rests on her arm": the "not" comes after the part
+ * the phrase opens on, before what it does */
+static bool part_doesnt(const Ctx *x, const Match *m, const Cues *cu)
+{
+    if (!cu->nneg || x->ch[m->first].kind != 'n') return false;
+    for (int k = m->first + 1; k <= m->last; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->kind != 'w') return false;
+        if (negated(cu, c->t0, c->t1)) return true;
+        const char *w = x->tok[c->head].w;
+        if (!is_func(w) && !ends_with(w, "ly")) return false;
+    }
+    return false;
+}
+
 /* "her hands shoot out, one grabs your arm, the other slaps against the wall": one hand,
  * then the other, of whoever's hands came up */
 static void hand_subject(Ctx *x, Clause *cl)
@@ -4905,6 +4960,11 @@ static bool repeat_elliptic(Ctx *x, const Clause *cl, int s0, const Cues *cu, in
 {
     int tk;
     if (s0 < 0 || !elliptic(x, cl, &tk)) return false;
+    /* "her eyes drop, not to his face, but to his chest" */
+    if (tk >= 0 && negated(cu, x->ch[cl->c0].t0 - 1, x->ch[tk].t0)) {
+        x->clauseIdx = record_clause(x, start, end, ECS_NEGATED, s0);
+        return true;
+    }
     /* the last thing they did, said in full */
     const EmoteCmd *pc = NULL;
     for (int i = x->out->count - 1; i >= 0 && !pc; i--)
@@ -5193,6 +5253,25 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                 goes |= x->ch[k].kind == 'w' && !in_list(chunk_word(x, k), HELD) && !(rests && !strcmp(chunk_word(x, k), "resting")) &&
                         verb_at(x, k, hk + 1) != SV_NONE;
             whose = !goes;
+        }
+        /* "Mira stops there. One hand rests on her sash", "she waits, arms folding under her chest":
+         * where one's own hand rests and one's own arms fold, unless the other one is holding her */
+        if (!whose && was >= 0) {
+            static const char *const FOLDS[] = { "fold", "folds", "folding", "folded", "cross", "crosses", "crossing", "crossed", NULL };
+            static const char *const RESTS[] = { "rest", "rests", "resting", "settle", "settles", "settling", NULL };
+            bool on = false, rests = false, held = false;
+            for (int k = hk + 1; k < cl->c1; k++) {
+                const Chunk *d = &x->ch[k];
+                on |= d->nk == NK_PART && (d->weapon || d->part == EP_HIP || d->part == EP_WAIST);
+                if (d->kind != 'w') continue;
+                whose |= sc->part == EP_ARM && in_list(chunk_word(x, k), FOLDS);
+                rests |= in_list(chunk_word(x, k), RESTS);
+            }
+            for (int i = 0; i < x->out->count && !held; i++) {
+                const EmoteCmd *q = &x->out->cmds[i];
+                held = q->actor != was && q->target.kind == ER_ACTOR && q->target.id == was && q->action != EA_LOOK && q->action != EA_GLANCE;
+            }
+            whose |= on && rests && !held;
         }
         for (int k = hk + 1; k < cl->c1 && !pg && !whose; k++) {
             const Chunk *d = &x->ch[k];
@@ -5737,9 +5816,21 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                 nearly = true;
                 break;
             }
-        if (nearly || negated(&cu, prevEnd, mt0) || almost(x, m)) {
+        if (nearly || negated(&cu, prevEnd, mt0) || almost(x, m) || part_doesnt(x, m, &cu)) {
             negs++;
             prevEnd = x->ch[m->last].t1;
+            /* "her eyes never leave his face", "doesn't look away from him": on him they stay */
+            if (LEX_PATTERNS[m->pat].action == EA_LOOK_AWAY && x->ch[m->last].kind == 'n' && ns > 0) {
+                EmoteRef r = ref_of(x, &x->ch[m->last], subj[0]);
+                if ((r.kind == ER_ACTOR && r.id != subj[0] && r.part != EP_EYES) || r.kind == ER_PROP || r.kind == ER_SURFACE)
+                    for (int s = 0; s < ns; s++) {
+                        EmoteCmd c;
+                        cmd_init(&c, subj[s], EA_LOOK, EM_HOLD);
+                        c.target = r;
+                        finish_cmd(x, &c, &cu, false, false);
+                        matched++;
+                    }
+            }
             continue;
         }
         prevEnd = x->ch[m->last].t1;
@@ -6086,6 +6177,8 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     else {
         for (int k = cl->c0; k < cl->c1; k++)
             if (x->ch[k].kind == 'w' && set_has_lem(&g_speech, &x->tok[x->ch[k].head].lem)) st = ECS_SPEECH;
+        /* ("she whispers nervously": the face she says it with) */
+        if (st == ECS_SPEECH && ns > 0 && !cu.nneg && !cl->unreal) manner_face(x, cl, subj, ns, false);
         /* "I step closer as she tells me, taking her hand": the one taking is still me */
         if (st == ECS_SPEECH && cl->sw >= 0 && nkept > 0) {
             const char *w = x->tok[x->ch[cl->sw].head].w;
