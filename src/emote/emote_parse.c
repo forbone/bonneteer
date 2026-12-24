@@ -2785,6 +2785,15 @@ static void detect_subject(Ctx *x, Clause *cl)
             }
         return;
     }
+    /* "a low sound escapes her, half a laugh": hers */
+    /* (but "as the words leave him" isn't him leaving) */
+    if (c->nk == NK_OTHER && (!strcmp(x->tok[c->head].w, "sound") || !strcmp(x->tok[c->head].w, "noise")) && k + 2 < cl->c1 &&
+        x->ch[k + 1].kind == 'w' && lem_has(&x->tok[x->ch[k + 1].head].lem, "escape") &&
+        x->ch[k + 2].kind == 'n' && x->ch[k + 2].nk == NK_ACTOR) {
+        cl->how = 'n';
+        cl->sk[cl->nsk++] = k + 2;
+        return;
+    }
     /* "a faint crease appears between his brows": his doing */
     if (c->nk == NK_OTHER && (!strcmp(x->tok[c->head].w, "crease") || !strcmp(x->tok[c->head].w, "furrow")))
         for (int j = k + 1; j < cl->c1 && x->ch[j].kind != 'p'; j++)

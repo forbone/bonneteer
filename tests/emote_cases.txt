@@ -7951,3 +7951,52 @@ I can't not take a quick glance at William.
 @expect
 [1] William place eff=hand t=Mira.back hold
 @end
+
+@case grabs-front-of-his-robe
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+**Mira grabs the front of his robe and pulls him close.**
+@expect
+[1] Mira hold t=William.chest hold
+[1] Mira look t=William hold +
+[1] Mira pull t=William once
+@end
+
+@case grabs-her-own-cloak
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+**Mira grabs her cloak.**
+@expect
+[1] Mira touch eff=hand t=floor once
+[2] Mira study_thing once
+@end
+
+@case sound-escapes-half-laugh
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+**A low sound escapes her, half a laugh.**
+@expect
+[1] Mira laugh i=0.55 once
+@end
+
+@case broken-shaking-groan
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+**William lets out a broken, shaking groan, his head falling back against the stone.**
+@expect
+[1] William sigh once
+[1] William lean t=wall hold
+@end
+
+@case words-leave-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+**William laughs. As the words leave him, the iron bars sink back into the stone, leaving the way open.**
+@expect
+[1] William laugh once
+@end

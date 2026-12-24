@@ -3402,7 +3402,8 @@ phrase toss|throw|pass|bounce|shift|juggle #{THING}|{EDIBLE}|{WEAPON}|it from #h
 phrase unroll|roll|spread|lay|shake|smooth ?out #bedroll|blanket|mat|rug|fur|pallet|cloak ?out ?on|by|near|beside|next_to|over|in|before ?@O  =>  lay_out once
 phrase slide|pass|push|hand|toss|give|offer|throw|nudge #one|another|other|rest|half|some|both ?back|across|over ?to|toward|towards @A  =>  give need_target gaze once
 phrase tuck|stick|shove|jam|clamp|put #{THING}|{WEAPON}|it|them under #arm|belt|armpit|coat|cloak  =>  tuck_away once
-phrase pick|snatch|scoop|gather|grab|collect ?up #{COAT}|{HAT}|blanket|cloth|shirt|boot|glove ?up  =>  pick_up_thing once
+phrase pick|snatch|scoop|gather|grab|collect up #{COAT}|{HAT}|blanket|cloth|shirt|boot|glove ?up  =>  pick_up_thing once
+phrase snatch|grab|gather|collect #{COAT}|{HAT}  =>  pick_up_thing own once
 phrase take|grab|lift|pluck|pull|unhook|snatch|yank|get #{THING}|{WEAPON}|{COAT}|{HAT} ?down from|off @O  =>  take_from need_target once
 phrase sweep|brush|wipe|clear|scrape|knock|mop|dust|rub #crumb|dust|dirt|ash|cobweb|snow|debris|clutter|mess|{THING}|it|them off|from @O  =>  stroke need_target gaze once
 phrase clear|make #space|spot|room|gap ?for ?#it|them|{THING} on|at @O  =>  stroke need_target gaze once
