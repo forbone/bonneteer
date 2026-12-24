@@ -94,6 +94,8 @@ typedef struct EmoteStageWorld {
     bool (*blocked)(void *user, Vector3 p, float radius);
     /* The door nearest to `from`: a point on it and its normal (into the room). */
     bool (*door)(void *user, Vector3 from, Vector3 *point, Vector3 *normal);
+    /* The window nearest to `from`, the same way (without it: the nearest wall). */
+    bool (*window)(void *user, Vector3 from, Vector3 *point, Vector3 *normal);
 } EmoteStageWorld;
 
 /* Someone starts saying words (an EmoteCast actor; the text isn't 0-terminated). Play them,

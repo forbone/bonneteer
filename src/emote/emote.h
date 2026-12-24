@@ -153,7 +153,7 @@ typedef enum EmoteDir {
     ED_ASIDE, ED_COUNT
 } EmoteDir;
 
-typedef enum EmoteSurface { EMS_NONE, EMS_WALL, EMS_FLOOR, EMS_DOOR, EMS_CEILING, EMS_COUNT } EmoteSurface;
+typedef enum EmoteSurface { EMS_NONE, EMS_WALL, EMS_FLOOR, EMS_DOOR, EMS_CEILING, EMS_WINDOW, EMS_COUNT } EmoteSurface;
 
 /* Where something goes, relative to its target (EA_MOVE). */
 typedef enum EmoteRel {

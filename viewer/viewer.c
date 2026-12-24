@@ -288,9 +288,7 @@ static Mesh build_plank_floor(void)
     return m;
 }
 
-/* the window in the left wall */
-#define WIN_Z0 (-1.05f)
-#define WIN_Z1 (-0.05f)
+/* the window in the left wall: WIN_Z0 to WIN_Z1 (demo_room.h) */
 #define WIN_Y0 1.0f
 #define WIN_Y1 2.0f
 

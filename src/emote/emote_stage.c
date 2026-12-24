@@ -258,11 +258,12 @@ static bool prop_taken(const EmoteStage *s, int pi, int except)
 }
 
 static bool wall_near(const EmoteStage *s, Vector3 from, float maxDist, Vector3 *pt, Vector3 *n, bool *door);
-/* a wall, or a door when the text says door (and the world knows where one is) */
+/* a wall, or a door or a window when the text says so (and the world knows where one is) */
 static bool surface_near(const EmoteStage *s, int surf, Vector3 from, float maxDist, Vector3 *pt, Vector3 *n)
 {
     bool door = false;
-    if (surf == EMS_DOOR && s->world.door && s->world.door(s->world.user, from, pt, n)) {
+    bool (*at)(void *, Vector3, Vector3 *, Vector3 *) = surf == EMS_DOOR ? s->world.door : surf == EMS_WINDOW ? s->world.window : NULL;
+    if (at && at(s->world.user, from, pt, n)) {
         if (flat_dist(*pt, from) <= maxDist + 4.0f) {
             pt->y = from.y;
             *n = vnorm(flatv(*n));

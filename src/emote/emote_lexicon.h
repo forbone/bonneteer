@@ -86,6 +86,8 @@ enum { CUE_INT, CUE_SPEED, CUE_LOOP, CUE_ONCE, CUE_HOLD, CUE_COUNT, CUE_PAUSE, C
 extern const LexWord LEX_CUES[];
 /* nouns for a place on something: "the edge of the table" means the table */
 extern const char *const LEX_LOCATION_NOUNS[];
+/* everyday words for props, when the scene has no such name: word, prop */
+extern const char *const LEX_ALIKE[][2];
 /* multi-word phrases the tokenizer joins into one token */
 extern const char *const LEX_JOINS[][2];
 /* irregular forms -> base */

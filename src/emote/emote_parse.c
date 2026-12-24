@@ -1061,6 +1061,27 @@ static int nickname(const Ctx *x, const Tok *t)
     return found;
 }
 
+/* "sits in the chair", in a room with stools and no word of chairs: a stool. The prop an everyday
+ * word stands for, -1 */
+static int alike(const Ctx *x, int i)
+{
+    const Tok *t = &x->tok[i];
+    if (i < 1 || t->punct || t->poss) return -1;
+    /* (a thing that's there: "the fire", "her old chair"; not "fires", "seat yourself") */
+    bool det = false;
+    for (int j = i - 1; j >= 0 && j >= i - 3 && !det && !x->tok[j].punct; j--) {
+        det = is_det(x->tok[j].w);
+        if (!det && (set_has_lem(&g_verbs, &x->tok[j].lem) || is_func(x->tok[j].w))) return -1;
+    }
+    if (!det) return -1;
+    for (int k = 0; LEX_ALIKE[k][0]; k++) {
+        if (!lem_has(&t->lem, LEX_ALIKE[k][0])) continue;
+        int p = emote_cast_find_prop(x->cast, LEX_ALIKE[k][1]);
+        if (p >= 0) return p;
+    }
+    return -1;
+}
+
 static void mark_entities(Ctx *x)
 {
     for (int i = 0; i < x->ntok;) {
@@ -1094,11 +1115,11 @@ static void mark_entities(Ctx *x)
             x->tok[i].entId = x->ent[best].id;
             i += bestN;
         } else {
-            int nick = nickname(x, &x->tok[i]);
-            if (nick >= 0) {
+            int nick = nickname(x, &x->tok[i]), like = nick < 0 ? alike(x, i) : -1;
+            if (nick >= 0 || like >= 0) {
                 x->tok[i].entEnd = i + 1;
-                x->tok[i].entKind = 'a';
-                x->tok[i].entId = nick;
+                x->tok[i].entKind = nick >= 0 ? 'a' : 'p';
+                x->tok[i].entId = nick >= 0 ? nick : like;
             }
             i++;
         }

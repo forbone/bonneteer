@@ -67,6 +67,7 @@ const LexWord LEX_SURFACES[] = {
     { "floor", EMS_FLOOR, 0 }, { "ground", EMS_FLOOR, 0 }, { "flagstone", EMS_FLOOR, 0 }, { "dirt", EMS_FLOOR, 0 }, { "straw", EMS_FLOOR, 0 },
     { "door", EMS_DOOR, 0 }, { "doorway", EMS_DOOR, 0 }, { "bar", EMS_DOOR, 0 }, { "gate", EMS_DOOR, 0 }, { "exit", EMS_DOOR, 0 },
     { "entrance", EMS_DOOR, 0 }, { "archway", EMS_DOOR, 0 }, { "portcullis", EMS_DOOR, 0 }, { "grate", EMS_DOOR, 0 },
+    { "window", EMS_WINDOW, 0 }, { "windowsill", EMS_WINDOW, 0 }, { "sill", EMS_WINDOW, 0 }, { "windowpane", EMS_WINDOW, 0 }, { "balcony", EMS_WINDOW, 0 },
     { "ceiling", EMS_CEILING, 0 }, { "sky", EMS_CEILING, 0 }, { "heaven", EMS_CEILING, 0 }, { "rafter", EMS_CEILING, 0 },
     { NULL, 0, 0 }
 };
@@ -200,6 +201,25 @@ const char *const LEX_LOCATION_NOUNS[] = {
     "edge", "top", "side", "corner", "front", "surface", "rim", "lid", "end", "middle", "center", "centre", "base", "foot", "head",
     "arm", "leg", "back", "nape", "crook", "curve", "length", "tip", "bottom", "seat", "lip", "band", "hinge", "lock", "keyhole", "latch", "clasp", "handle", "strap", "grain",
     "carving", "plank", "board", "panel", "rune", "glyph", "span", "slope", "stretch", "swell", "hollow", "line", NULL
+};
+
+/* Everyday words for furniture, for a scene that doesn't list them among a prop's other names: the
+ * word, and the props it could be, best first. Only after "the", "a", "her"... */
+const char *const LEX_ALIKE[][2] = {
+    { "chair", "stool" }, { "chair", "bench" }, { "armchair", "chair" }, { "armchair", "stool" }, { "seat", "stool" }, { "seat", "chair" },
+    { "seat", "bench" }, { "couch", "sofa" }, { "couch", "bench" }, { "couch", "bed" }, { "sofa", "couch" }, { "sofa", "bench" },
+    { "settee", "bench" }, { "pew", "bench" }, { "stool", "chair" }, { "bench", "log" }, { "log", "bench" },
+    { "desk", "table" }, { "desk", "counter" }, { "counter", "table" }, { "nightstand", "table" }, { "workbench", "table" }, { "altar", "table" },
+    { "cot", "bed" }, { "bunk", "bed" }, { "mattress", "bed" }, { "bedroll", "bed" }, { "pallet", "bed" },
+    { "fire", "brazier" }, { "fire", "hearth" }, { "fire", "fireplace" }, { "fire", "campfire" }, { "fireplace", "hearth" }, { "fireplace", "brazier" },
+    { "hearth", "fireplace" }, { "hearth", "brazier" }, { "campfire", "brazier" }, { "bonfire", "campfire" }, { "bonfire", "brazier" }, { "stove", "brazier" },
+    { "flame", "brazier" }, { "ember", "brazier" }, { "coal", "brazier" },
+    { "pot", "cauldron" }, { "cookpot", "cauldron" }, { "kettle", "cauldron" },
+    { "trunk", "chest" }, { "coffer", "chest" }, { "strongbox", "chest" }, { "cask", "barrel" }, { "keg", "barrel" },
+    { "bookcase", "shelf" }, { "bookshelf", "shelf" }, { "cupboard", "shelf" }, { "wardrobe", "shelf" }, { "cabinet", "shelf" },
+    { "box", "crate" }, { "crate", "box" }, { "carpet", "rug" }, { "mat", "rug" },
+    { "cup", "mug" }, { "goblet", "mug" }, { "tankard", "mug" }, { "chalice", "mug" }, { "stein", "mug" }, { "flask", "bottle" },
+    { NULL, NULL }
 };
 
 const char *const LEX_JOINS[][2] = {

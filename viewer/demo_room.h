@@ -24,6 +24,8 @@
 #define ROOM_FRONT 4.1f
 #define DOOR_X0    1.2f
 #define DOOR_X1    2.2f
+#define WIN_Z0     (-1.05f)   /* the bedroom's window, in the left wall */
+#define WIN_Z1     (-0.05f)
 
 #define DEMO_MAX_PEOPLE 6
 
@@ -91,6 +93,14 @@ static inline bool demo_room_door(void *user, Vector3 from, Vector3 *pt, Vector3
     (void)user;
     *pt = (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, from.y, WALL_BACK };
     *n = (Vector3){ 0, 0, 1 };
+    return true;
+}
+
+static inline bool demo_bedroom_window(void *user, Vector3 from, Vector3 *pt, Vector3 *n)
+{
+    (void)user;
+    *pt = (Vector3){ WALL_LEFT, from.y, (WIN_Z0 + WIN_Z1) * 0.5f };
+    *n = (Vector3){ 1, 0, 0 };
     return true;
 }
 
@@ -195,8 +205,9 @@ static inline void demo_scene_start(const DemoScene *sc, int n, bool player, boo
 /* the stage's world for a scene: the walls and the door, or the meadow's edge */
 static inline EmoteStageWorld demo_scene_world(const DemoScene *sc)
 {
-    return sc->walls ? (EmoteStageWorld){ NULL, demo_room_wall, demo_room_blocked, demo_room_door }
-                     : (EmoteStageWorld){ NULL, NULL, demo_field_blocked, NULL };
+    return sc->walls ? (EmoteStageWorld){ NULL, demo_room_wall, demo_room_blocked, demo_room_door,
+                                          sc == &DEMO_SCENES[DEMO_SCENE_BEDROOM] ? demo_bedroom_window : NULL }
+                     : (EmoteStageWorld){ NULL, NULL, demo_field_blocked, NULL, NULL };
 }
 
 #endif

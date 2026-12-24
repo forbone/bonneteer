@@ -48,7 +48,7 @@ static const char *const PART_NAMES[EP_COUNT] = {
 static const char *const DIR_NAMES[ED_COUNT] = {
     "none", "up", "down", "away", "forward", "back", "left", "right", "around", "closer", "aside",
 };
-static const char *const SURFACE_NAMES[EMS_COUNT] = { "none", "wall", "floor", "door", "ceiling" };
+static const char *const SURFACE_NAMES[EMS_COUNT] = { "none", "wall", "floor", "door", "ceiling", "window" };
 static const char *const REL_NAMES[EREL_COUNT] = {
     "none", "to", "next_to", "behind", "front", "away", "around", "between", "past", "on", "against", "down",
     "up",
