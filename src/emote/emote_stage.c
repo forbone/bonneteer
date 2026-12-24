@@ -408,6 +408,15 @@ static Vector3 direct_spot(EmoteStage *s, int ai, int tactor, Vector3 center, Ve
         make_way(s, ai, tactor, p, dir, ignoreProp, true);
         return p;
     }
+    /* someone else right by that line: a little to one side of it, rather than further off */
+    for (int i = 1; i <= 4; i++) {
+        float ang = (float)((i + 1) / 2) * 0.3f * (i & 1 ? 1.0f : -1.0f);
+        Vector3 d = Vector3RotateByAxisAngle(dir, v3(0, 1, 0), ang), p = vadd(flatv(center), vmul(d, radius));
+        if (s->world.blocked && s->world.blocked(s->world.user, p, 0.22f)) continue;
+        if (!make_way(s, ai, tactor, p, d, ignoreProp, false)) continue;
+        make_way(s, ai, tactor, p, d, ignoreProp, true);
+        return p;
+    }
     return find_spot(s, ai, center, dir, radius, ignoreProp);
 }
 
@@ -704,6 +713,7 @@ static int acts_of(const EmoteStage *s, int ai, StageAct **out)
 static void go_to(EmoteStage *s, StageAct *x, Vector3 spot, float yaw, bool face)
 {
     StageActor *a = &s->actors[x->actor];
+    a->behind = 0;
     /* (the same spot asked for again, frame after frame, is still the one they couldn't reach) */
     bool again = a->hasGoal && a->goalAct == act_idx(s, x) && flat_dist(a->goal, spot) < 0.05f;
     a->hasGoal = true;
@@ -1963,6 +1973,26 @@ static void setup_sit(EmoteStage *s, StageAct *x)
         }
         return;
     }
+    /* a stool that was pushed out of someone's way: drawn up again to where it stood (at the table)
+     * as they sit down on it, or if there's no room for it there now, another one that's in its place */
+    if (pi >= 0 && !edge_prop(&s->props[pi]) && flat_dist(s->props[pi].pos, s->props[pi].homePos) > 0.3f &&
+        prop_movable(s, pi) && flat_dist(s->props[pi].pos, a->ch->position) > 0.3f) {
+        EmoteStageProp *p = &s->props[pi];
+        if (prop_fits_at(s, pi, p->homePos)) {
+            p->sliding = true;
+            p->slideFrom = p->pos;
+            p->slideTo = p->homePos;
+            p->slideT = 0.0f;
+            p->slideBy = x->actor;
+        } else
+            for (int i = 0; i < s->propCount; i++) {
+                const EmoteStageProp *q = &s->props[i];
+                if (i != pi && q->castProp == p->castProp && q->holder < 0 && !seat_claimed(s, i, x) && flat_dist(q->pos, q->homePos) < 0.3f) {
+                    pi = x->prop = i;
+                    break;
+                }
+            }
+    }
     /* "takes a stool" with someone already on the nearer stool, or on their way to it:
      * the free one, if there's one */
     if (pi >= 0 && !edge_prop(&s->props[pi]) && seat_claimed(s, pi, x)) {
@@ -2205,6 +2235,13 @@ static void setup_lean(EmoteStage *s, StageAct *x)
                 Vector3 dir = rot_y(v3(k == 0 ? 1.0f : k == 1 ? -1.0f : 0.0f, 0, k == 2 ? 1.0f : k == 3 ? -1.0f : 0.0f), p->yaw);
                 Vector3 n2, e = prop_side(p, vadd(p->pos, vmul(dir, 4.0f)), top, &n2);
                 e = prop_side(p, vadd(e, vmul(n2, 0.1f)), top, &n2);
+                /* (bending right over it: as far along that side as is nearest them, off the corners) */
+                bool over = c->rel == EREL_FRONT && act_I(x) > 1.2f && !(p->flags & EMOTE_PROP_ROUND);
+                if (over) {
+                    Vector3 along = v3(n2.z, 0, -n2.x);
+                    float half = fmaxf((k < 2 ? p->half.z : p->half.x) - 0.3f * sc, 0.0f);
+                    e = vadd(e, vmul(along, clampf(Vector3DotProduct(flatv(vsub(a->ch->position, e)), along), -half, half)));
+                }
                 Vector3 back = vadd(flatv(e), vmul(n2, 0.95f * sc));
                 if (s->world.blocked && s->world.blocked(s->world.user, back, 0.2f)) continue;
                 bool clear = true;
@@ -2217,10 +2254,10 @@ static void setup_lean(EmoteStage *s, StageAct *x)
                 float d = Vector3DotProduct(n2, n) > 0.9f ? flat_dist(near, a->ch->position) : flat_dist(e, a->ch->position) + 0.3f;
                 /* (bending right over it: from a long side, across the narrow way, not from an end) */
                 if (c->rel == EREL_FRONT && act_I(x) > 1.2f && (k < 2 ? p->half.z : p->half.x) < (k < 2 ? p->half.x : p->half.z) - 0.05f)
-                    d += 0.4f;
+                    d += 0.7f;
                 if (d < bestD) {
                     bestD = d;
-                    if (Vector3DotProduct(n2, n) > 0.9f) pt = prop_side(p, a->ch->position, top, &n);
+                    if (Vector3DotProduct(n2, n) > 0.9f && !over) pt = prop_side(p, a->ch->position, top, &n);
                     else { pt = e; n = n2; }
                 }
             }
@@ -2489,7 +2526,11 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
             return true;
         }
         if (person) {
-            *spot = direct_spot(s, x->actor, x->tactor, tp, tf, (c->near > 0.0f ? fminf(0.85f, c->near) : 0.85f) * sc, ignore);
+            /* (someone sitting has their knees and feet out where they're said to be: from there,
+             * "just in front of you" is a hand's width, not another arm's length from their lap) */
+            float r = c->near > 0.0f ? fminf(0.85f, c->near) : 0.85f;
+            if (posed(&s->actors[x->tactor]) && s->actors[x->tactor].post.kind == SP_SIT) r = fmaxf(0.28f, r - 0.27f);
+            *spot = direct_spot(s, x->actor, x->tactor, tp, tf, r * sc, ignore);
             *yaw = yaw_to(*spot, tp);
         } else {
             Vector3 toward = vnorm(flatv(vsub(aud, tp)));
@@ -2512,7 +2553,8 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
     }
     case EREL_AWAY: {
         float d = flat_dist(me, tp);
-        float go = fmaxf(1.2f, 2.2f - d) * act_I(x);
+        /* ("steps back" is a step or two, "walks away" is off across the room) */
+        float go = c->intensity > 1.5f ? fmaxf(1.2f, 2.2f - d) * act_I(x) : fmaxf(0.9f, 1.6f - d) * act_I(x);
         *spot = step_spot(s, x->actor, fromMe, go, 100.0f);
         /* backing off, eyes on them; or turning their back and going ("walks away": i=2) */
         bool leaving = c->intensity > 1.5f;
@@ -2751,6 +2793,13 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         lc.target.kind = ER_DIR;
         lc.target.id = cmd->action == EA_RETREAT || cmd->rel == EREL_AWAY ? ED_BACK : ED_FORWARD;
         lc.intensity = cmd->intensity * 0.7f;
+        /* ("leans in, her breath on his ear": the lean's what brought it there, once) */
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && lc.target.id == ED_FORWARD; i++) {
+            const StageAct *o = &s->acts[i];
+            if (o->live && !o->ending && o->actor == ai && o->play == s->playId && o->cmd.action == EA_LEAN && o->cmd.target.kind == ER_DIR &&
+                o->cmd.target.id == ED_FORWARD)
+                return;
+        }
         start_cmd(s, &lc);
         return;
     }
@@ -3700,8 +3749,27 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         float yaw;
         bool keep;
         if (!move_spot(s, x, &spot, &yaw, &keep)) { x->live = false; return; }
+        /* "crouches close behind her": the crouch, started in the same breath, is for when they're there */
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            StageAct *o = &s->acts[i];
+            if (o == x || !o->live || o->ending || o->actor != ai || o->play != x->play || o->phase || o->age > 0.0f || o->wait ||
+                !(o->chans & CH_POSTURE) || floor_low(o->post.kind) <= 0.0f || o->post.prop >= 0)
+                continue;
+            o->dep = act_idx(s, x);
+            o->wait |= WAIT_WALK;
+        }
+        /* a boot up on the bench, and leaning in closer to someone right there: from where they are */
+        if (act == EA_APPROACH && x->tactor >= 0 && flat_dist(a->ch->position, s->actors[x->tactor].ch->position) < 1.0f * a->ch->measure.s)
+            for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+                const StageAct *o = &s->acts[i];
+                if (o != x && o->live && !o->ending && o->actor == ai && o->eff == EP_FOOT && o->prop >= 0 && o->cmd.mode == EM_HOLD) {
+                    x->live = false;
+                    return;
+                }
+            }
         go_to(s, x, spot, yaw, true);
         a->goalKeepFacing = keep;
+        if (cmd->rel == EREL_BEHIND && x->tactor >= 0) a->behind = x->tactor + 1;
         a->speedMul = clampf(sp, 0.5f, 2.2f);
         x->dur = 0.05f;
         x->block = 0.0f;
@@ -6250,11 +6318,14 @@ static void gaze_update(EmoteStage *s, int ai, StageAct **acts, int n, Pose *p, 
     StageActor *a = &s->actors[ai];
     Vector3 want = v3(0, 0, 0), pt;
     float ww = 0.0f;
-    bool have = false;
+    bool have = false, over = false;
     for (int i = 0; i < n; i++) {
         StageAct *x = acts[i];
         if (!(x->chans & CH_GAZE) || x->phase == 0 || x->w <= 0.0f) continue;
         if (!look_point(s, x, &pt)) continue;
+        /* (someone they had their eyes on who's gone round behind them: a look over the shoulder,
+         * not a turn to face them, which would undo it) */
+        over = x->cmd.implied && x->tactor >= 0 && s->actors[x->tactor].behind == ai + 1;
         want = have ? Vector3Lerp(want, pt, x->w) : pt;
         ww = have ? ww + (1.0f - ww) * x->w : x->w;
         have = true;
@@ -6280,7 +6351,7 @@ static void gaze_update(EmoteStage *s, int ai, StageAct **acts, int n, Pose *p, 
     a->eyeTarget = want;
 
     /* too far round: turn the feet */
-    if (upright(a) && !a->hasGoal && !a->turning && !chan_busy(s, ai, CH_LOCO) && have) {
+    if (upright(a) && !a->hasGoal && !a->turning && !chan_busy(s, ai, CH_LOCO) && have && !over) {
         float rel = wrapf(yaw_to(a->ch->position, want) - a->ch->yaw);
         if (fabsf(rel) > 80.0f * DEG2RAD && flat_dist(want, a->ch->position) > 0.3f) {
             a->turnTo = a->ch->yaw + rel - (rel > 0 ? 1.0f : -1.0f) * 30.0f * DEG2RAD;

@@ -184,6 +184,7 @@ typedef struct StageActor {
     float wayT;                  /* seconds since */
     float speed;                 /* current ground speed */
     float turnTo;                /* in-place turn target (radians), when turning */
+    int behind;                  /* gone to stand behind someone, on purpose (their index + 1; 0: no one) */
     bool turning;
     float stuckT;
     float bestDist;              /* the nearest they've come to the goal since it was set (0: not yet)  */
