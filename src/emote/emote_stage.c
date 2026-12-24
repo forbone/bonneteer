@@ -809,6 +809,19 @@ static void set_posture(StageActor *a, StagePostureState ps, float dur)
     a->postDur = dur;
 }
 
+/* How long they take to stand up from the way they are: up off a chair in a second, up off the back
+ * in more than two (sat up first, then on their feet). */
+static float rise_time(const StageActor *a)
+{
+    switch (a->post.kind) {
+    case SP_LIE: return 2.3f;
+    case SP_SIT_FLOOR: return 1.4f;
+    case SP_CRAWL: return 1.2f;
+    case SP_CROUCH: return 0.7f;
+    default: return 0.95f;
+    }
+}
+
 static StagePostureState standing(void)
 {
     StagePostureState ps;
@@ -4379,8 +4392,12 @@ static void on_run(EmoteStage *s, StageAct *x)
         }
         break;
     case EA_STAND:
-        if (a->post.kind != SP_STAND) set_posture(a, standing(), 0.9f / sp);
         x->dur = 0.95f / sp;
+        if (a->post.kind != SP_STAND) {
+            float up = rise_time(a) / sp;
+            set_posture(a, standing(), up);
+            x->dur = up + 0.05f;
+        }
         if (x->cmd.rel == EREL_ON && x->prop >= 0 && stands_on(&s->props[x->prop])) {
             /* in the middle of it, or as near as leaves room for whoever's up there already */
             const EmoteStageProp *p = &s->props[x->prop];
@@ -5339,7 +5356,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                    a->postT >= a->postDur && flat_dist(a->goal, c->position) < 0.7f * c->measure.s;
     if (a->hasGoal) {
         if (!upright(a) && !(crawl && a->postT >= a->postDur) && !shuffle) {
-            if (a->post.kind != SP_STAND && !crawl) set_posture(a, standing(), 0.85f);
+            if (a->post.kind != SP_STAND && !crawl) set_posture(a, standing(), 0.9f * rise_time(a));
             a->speed = 0.0f;
         } else {
             Vector3 d = flatv(vsub(a->goal, c->position));

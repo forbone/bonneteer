@@ -797,6 +797,15 @@ void rig_posture(const Character *c, const StagePostureState *ps, float amount, 
     posture_full(c, ps, &t, to, hand, xf, ps->kind == SP_LIE ? 0.0f : 1.0f);
     float k = rig_smooth(amount);
     pose_blend(p, &t, k, p);
+    /* the weight goes over the feet on the way down and on the way up: bent forward at the hips,
+     * the further down the more, the head staying up */
+    float bend = ps->kind == SP_SIT ? 26.0f : ps->kind == SP_SIT_FLOOR || ps->kind == SP_LIE ? 44.0f : ps->kind == SP_KNEEL || ps->kind == SP_KNEEL2 ? 12.0f : 0.0f;
+    bend *= sinf(PI * amount);
+    if (bend > 0.0f) {
+        rig_add(p, BONE_PELVIS, 0.4f * bend, 0, 0, 1);
+        rig_add(p, BONE_SPINE, 0.6f * bend, 0, 0, 1);
+        rig_add(p, BONE_HEAD, -0.5f * bend, 0, 0, 1);
+    }
     step_feet(foot, from, to, amount);
     for (int i = 0; i < 2; i++) hand[i].w *= k;
 }
