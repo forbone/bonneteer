@@ -36,6 +36,8 @@
 #     @X            an axis phrase (up and down, back and forth, side to side)
 #     @H            a thing someone holds or picks up (a mug, a bottle, "it")
 #     @Q            a body part of the target just before it ("pats him on the back")
+#     @N            any other thing one could hold ("the ribbon", "an apple"), known to the scene
+#                   or not; it scores lowest, so a phrase that names the thing comes first
 #     ?element      optional
 #
 # A few filler words may sit between elements. Multi-word phrases the tokenizer joins are
@@ -3336,3 +3338,22 @@ phrase keep|keeping @O between  =>  nothing
 phrase keep|keeping ?my|her|his|the hold|grip  =>  nothing
 # a face pressed into someone: "face buried against the side of his neck"
 phrase #face|cheek|forehead|nose bury|press|nestle|tuck|rest|hide into|against|in|on @T  =>  place part=head need_target hold
+
+# ---- any thing at all in the hands (@N scores lowest: these only catch what nothing above names)
+phrase pick|scoop|snatch|gather|fish|dig|collect up @N  =>  pick_up_thing once
+phrase pick|scoop|snatch|gather|collect @N up  =>  pick_up_thing once
+phrase snatch|grab|seize|pluck|retrieve|fetch|catch|lift|hoist|raise|cradle|clutch|grip|grasp|carry|lug|heft ?up|down @N ?up|from|off  =>  hold_thing hold
+phrase study|examine|inspect|read|admire|consider|turn|weigh|finger|twirl|spin|fiddle|toy|play|fidget|balance|dangle|roll|jiggle|juggle|rub ?with|over @N ?over|around|about|idly|absently|between|in|on|up  =>  study_thing hold
+phrase open|close|shut|unlock|lock|tighten|loosen|fix|repair|mend|adjust|untie|tie|knot|wind|unwind|assemble|sharpen|clean|polish|scrub|carve|whittle|sew|stitch|knit|peel|chop|slice|grind|crush|mix|knead|stuff|pack|wrap|seal|screw|unscrew|pry|prise ?up|open|with|at @N  =>  work_at loop
+phrase unfold|unroll|unwrap|spread|tear|rip|snap|break|crack|split|bend ?open|out|up @N ?open|out|apart|in  =>  unfold_thing once
+phrase bite|chew|munch|chomp|nibble|devour|gobble|taste|sample ?on|into|at|down @N  =>  eat once
+phrase sip|slurp|gulp|quaff|swig ?at|down @N  =>  drink once
+phrase brandish|wave|flourish|wield|display ?around|about|up @N ?around|about  =>  raise_hand hold
+phrase toss|throw|fling|hurl|lob|chuck|pitch @N ?aside|away|down|over|across|into|onto|in|on  =>  throw once
+phrase toss|throw|fling|hurl|lob|chuck|pitch @N at|to|toward|towards|over_to @T  =>  throw need_target gaze once
+phrase give|hand|offer|pass|present|bring|return|slip|slide|show|lend @A @N  =>  give need_target gaze once
+phrase give|hand|offer|pass|present|bring|return|slip|slide|show|lend|deliver @N ?over|back|out to|toward|towards @A  =>  give need_target gaze once
+phrase press|push|drop|place|slip|count|tip|thrust|shove @N into|in @P  =>  give others need_target gaze once
+phrase put|set|lay|place|drop|toss|spread|lean|stand|hang|leave ?down @N ?down|out|carefully|gently on|onto|upon|in|into|by|beside|against|over|under @O  =>  place part=hand need_target gaze once
+phrase tuck|stow|stash|pocket|hide|conceal|slip|shove @N ?away|safely|back|quickly  =>  tuck_away once
+phrase produce|extract|withdraw|reveal|remove ?out|from @N  =>  tuck_away once + study_thing

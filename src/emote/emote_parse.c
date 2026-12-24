@@ -281,7 +281,7 @@ static int rel_of(const char *w)
 
 typedef struct PEl {
     char kind;          /* 'w' words, 'n' noun, 's' slot */
-    char slot;          /* T A P O E D X H Q */
+    char slot;          /* T A P O E D X H Q N */
     bool opt;
     int nalt;
     const char **alt;
@@ -2820,6 +2820,30 @@ static bool with_part(const Ctx *x, const Chunk *c)
     return c->kind == 'n' && c->nk == NK_PART && (c->partFlags & 1) && c->t0 > 0 && !strcmp(x->tok[c->t0 - 1].w, "with");
 }
 
+/* a thing one could have in one's hands ("the ribbon", "an apple"), not "a chance", "her patience" */
+static bool concrete(const Tok *t)
+{
+    static const char *const NOT[] = { "advantage", "advice", "air", "answer", "approach", "attempt", "attention", "balance", "blame", "bond", "breath",
+        "care", "chance", "charm", "choice", "claim", "comfort", "command", "control", "cost", "courage", "curiosity", "danger", "day", "deal",
+        "death", "defeat", "defense", "demand", "desire", "doubt", "dream", "edge", "effort", "emotion", "energy", "excuse", "faith", "fate", "fear",
+        "feeling", "fight", "focus", "game", "ground", "grudge", "guard", "guilt", "habit", "heat", "help", "hint", "hope", "hour", "hunger", "idea",
+        "interest", "joke", "joy", "judgment", "kind", "lead", "lie", "life", "line", "lot", "luck", "manner", "matter", "memory", "mind", "minute",
+        "moment", "mood", "name", "need", "nerve", "night", "noise", "note", "offer", "opportunity", "order", "pace", "pain", "part", "patience",
+        "peace", "place", "plan", "pleasure", "point", "power", "pressure", "pride", "problem", "promise", "question", "rage", "reason", "respect",
+        "rest", "rhythm", "risk", "role", "room", "scene", "scent", "second", "secret", "sense", "shadow", "shame", "sign", "silence", "sleep",
+        "sound", "space", "speed", "spell", "stance", "state", "story", "strength", "stress", "subject", "suspicion", "sympathy", "temper", "tension",
+        "thought", "threat", "time", "tone", "topic", "touch", "trust", "truth", "turn", "view", "voice", "warmth", "way", "weight", "will", "word",
+        "words", "work", "world", "worry", "distance", "gap", "composure", "resolve", "grip", "hold", "smile", "laugh", "gaze", "gesture", "fashion",
+        "bit", "side", "sort", "one", "two", "three", "everything", "something", "nothing", "anything", "thing", "things", "body", "corner", "party",
+        "option", "consequence", "odds", "merit", "possibility", "implication", "table", "song", "tune", "melody", "bow", "nod", "step", "steps", "conversation", "argument", "crowd", "group", "people", "wind", "rain",
+        "darkness", "light", "sky", "sun", "moon", "road", "path", "forest", "city", "town", "village", "street", "house", "building", NULL };
+    static const char *const ENDS[] = { "ness", "tion", "sion", "ment", "ity", "ance", "ence", "ship", "ism", "hood", "ing", "dom", NULL };
+    if (in_list(t->w, NOT) || lem_in(&t->lem, NOT)) return false;
+    for (int i = 0; ENDS[i]; i++)
+        if (strlen(t->w) >= strlen(ENDS[i]) + 2 && ends_with(t->w, ENDS[i])) return false;
+    return true;
+}
+
 static bool slot_ok(const Ctx *x, char slot, const Chunk *c, int subj)
 {
     if (c->kind == 'p') return false;
@@ -2847,6 +2871,8 @@ static bool slot_ok(const Ctx *x, char slot, const Chunk *c, int subj)
         return (c->nk == NK_PROP && c->prop >= 0) || c->nk == NK_SURFACE || (c->nk == NK_IT && c->prop >= 0);
     case 'E':
         return c->nk == NK_PART && (c->partFlags & 1) && (c->actor < 0 || c->actor == subj);
+    case 'N':
+        return c->kind == 'n' && ((c->nk == NK_OTHER && c->ownerPerson < 0 && concrete(t)) || (c->nk == NK_PART && c->weapon));
     case 'H':
         return ((c->nk == NK_PROP || c->nk == NK_IT) && holdable(x, c->prop));
     default:
@@ -2903,7 +2929,8 @@ static int el_score(const PEl *el)
     switch (el->kind) {
     case 'w': return el->opt ? 2 : 3;
     case 'n': return el->opt ? 3 : 5;
-    default: return el->opt ? 3 : 4;
+    /* (any thing at all: whatever else fits comes first) */
+    default: return el->slot == 'N' ? 1 : el->opt ? 3 : 4;
     }
 }
 
