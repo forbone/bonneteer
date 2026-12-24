@@ -31,7 +31,7 @@ NARRATOR:
 YOU:
 I stand up and lead her to the table, and she bends over it.
 ? Lira leaning on it (table)
-? You near Lira 0.9
+? You near Lira 1.0
 
 NARRATOR:
 *Cassian steps up behind Lira, his hands settling on her hips.* "Allow me."

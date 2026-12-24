@@ -1718,12 +1718,24 @@ static bool says_you(const Ctx *x, const Chunk *c)
  * third-person pronoun is the player only once it has named them some other way ("the
  * adventurer ... her focus is all on him"), or when nobody else in the room goes by it
  * ("Corvin's grin widens, and he leans back" with a male player is Corvin leaning). */
+static bool you_here(const Ctx *x)
+{
+    static const char *const YOU[] = { "you", "your", "yourself", "yours", NULL };
+    for (int k = x->sentC0; k < x->nch; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->kind == 'p' && k > x->sentC0 && strchr(".!?", x->tok[c->head].punct)) break;
+        for (int i = c->t0; i < c->t1; i++)
+            if (in_list(x->tok[i].w, YOU)) return true;
+    }
+    return false;
+}
 static bool pron_fits(const Ctx *x, int a, int pg)
 {
     if (!gender_is(x, a, pg)) return false;
     if (x->firstPerson && a == x->me) return false;   /* "I take his hand": not my own */
     if (x->cast->speaker >= 0 || !x->cast->actors[a].player || x->youNamed) return true;
-    if (x->inPos[a]) return true;   /* in a position: "his tongue" may well be the player's */
+    /* in a position "his tongue" may well be the player's (not where the same sentence says "your") */
+    if (x->inPos[a] && !you_here(x)) return true;
     for (int b = 0; b < x->cast->actorCount; b++)
         if (!x->cast->actors[b].player && gender_is(x, b, pg)) return false;
     return true;
@@ -5356,6 +5368,21 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     }
     if (made > 0) manner_face(x, cl, subj, ns);
 
+    /* "leans on the wall by the chest": that part of it */
+    for (int i = x->clauseCmd0; i < x->out->count && made > 0; i++) {
+        static const char *const BY[] = { "by", "near", "beside", "next_to", NULL };
+        EmoteCmd *q = &x->out->cmds[i];
+        if ((q->action != EA_LEAN && q->action != EA_SLUMP) || q->target.kind != ER_SURFACE || q->obj.kind != ER_NONE) continue;
+        for (int k = cl->c0 + 1; k + 1 < cl->c1; k++) {
+            const Chunk *by = &x->ch[k + 1];
+            if (x->ch[k - 1].kind != 'n' || x->ch[k - 1].nk != NK_SURFACE || x->ch[k].kind != 'w' || !in_list(chunk_word(x, k), BY) ||
+                by->kind != 'n' || (by->nk != NK_PROP && by->nk != NK_SURFACE))
+                continue;
+            q->obj = ref_of(x, by, q->actor);
+            break;
+        }
+    }
+
     /* "his hand finds hers", "covers his hand with hers": hand to hand */
     for (int k = cl->c0; k < cl->c1 && made > 0; k++) {
         static const char *const THEIRS[] = { "hers", "his", "theirs", "yours", "mine", NULL };
@@ -6954,12 +6981,13 @@ static void does_so(Ctx *x, Clause *cls, const SynSeg *seg, int i)
                                         "reluctantly", "immediately", "then", NULL };
     Clause *cl = &cls[i];
     if (cl->how != 'a' || seg[i].fate != SF_HAPPENS) return;
-    bool does = false, too = false, follows = false, later = false;
+    bool does = false, too = false, follows = false, later = false, whom = false;
     for (int k = cl->c0 - 1; k < cl->c1; k++) {
         if (k >= cl->c0 && k < cl->sk[0]) continue;   /* ("to her surprise he does") */
         bool cut = k == cl->c0 - 1;   /* (the "does" of "so does he" is what cut it) */
         if (k < 0 || (cut && k != cl->sw)) continue;
         const Chunk *c = &x->ch[k];
+        whom |= does && c->kind == 'n' && c->nk == NK_ACTOR;
         if (c->kind == 'n' && c->nk == NK_ACTOR) continue;
         static const char *const WHILES[] = { "moment", "second", "beat", "heartbeat", "instant", NULL };
         if (does && c->kind == 'n' && in_list(x->tok[c->head].w, WHILES)) continue;   /* ("follows a moment after") */
@@ -6980,6 +7008,8 @@ static void does_so(Ctx *x, Clause *cls, const SynSeg *seg, int i)
         const EmoteCmd *q = &x->out->cmds[j];
         if (q->actor != x->didBy || q->action == EA_LOOK) continue;
         if (!body_moves(q->action) && q->action != EA_BOW && q->action != EA_CURTSY) return;
+        /* ("sits on the bench. William follows her": there, not onto it) */
+        if (whom && (q->action == EA_SIT || q->action == EA_LIE || q->action == EA_KNEEL || q->action == EA_CROUCH || q->action == EA_STAND)) return;
         too = true;
     }
     int subj[MAX_SUBJ], ns = subject_actors(x, cl, subj);

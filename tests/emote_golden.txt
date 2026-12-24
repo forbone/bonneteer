@@ -169,6 +169,7 @@ Mira stifles a laugh behind her hand. "Poor William." *She nudges his shoulder g
 @text
 *A lean in close, her breath warm against your ear.* "The chest isn't locked... but the floor beneath it is. One wrong step and we're having a very short conversation with the basement."
 @expect
+[1] Mira approach t=You.ear i=1.1 once
 @end
 
 @case harvest-1795205349-14
@@ -445,6 +446,7 @@ Mira crosses her arms, planting herself in front of the treasure chest. "We don'
 *Leans close, warm breath ghosting past your ear* "They say the skull whispers if you press your ear to its teeth." *Pulls back with a sly wink, nodding toward the skull on the floor.*
 @expect
 [1] Mira lean t=dir:forward once
+[1] Mira approach t=You.ear i=0.44 once
 [2] Mira retreat once
 [2] Mira express wink once
 [2] Mira nod t=skull once

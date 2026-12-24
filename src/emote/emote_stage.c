@@ -261,6 +261,18 @@ static bool wall_near(const EmoteStage *s, Vector3 from, float maxDist, Vector3 
     return true;
 }
 
+/* "leans on the wall by the chest": the wall there */
+static bool wall_by(const EmoteStage *s, const StageAct *x, Vector3 from, Vector3 *pt, Vector3 *n)
+{
+    const EmoteRef *o = &x->cmd.obj;
+    if (o->kind == ER_PROP)
+        for (int i = 0; i < s->propCount; i++) {
+            const EmoteStageProp *p = &s->props[i];
+            if (p->castProp == o->id && p->holder < 0) return wall_near(s, v3(p->pos.x, from.y, p->pos.z), 1.6f, pt, n, NULL);
+        }
+    return o->kind == ER_SURFACE && o->id == EMS_DOOR && surface_near(s, EMS_DOOR, from, 9.0f, pt, n);
+}
+
 static int act_idx(const EmoteStage *s, const StageAct *x);
 
 /* can someone stand at p? */
@@ -2291,7 +2303,7 @@ static void setup_lean(EmoteStage *s, StageAct *x)
         n = s->wallHintN;
         s->wallHint = false;
         x->post.kind = SP_LEAN_BACK;
-    } else if (wall_near(s, chest, 5.0f, &pt, &n, &door)) {
+    } else if (wall_by(s, x, chest, &pt, &n) || wall_near(s, chest, 5.0f, &pt, &n, &door)) {
         x->post.kind = SP_LEAN_BACK;
     } else {
         x->live = false;

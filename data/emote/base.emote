@@ -1604,6 +1604,7 @@ phrase turn  =>  turn dir=around once
 phrase nod|bob|dip|incline #head ?at|to|toward|towards|in_the_direction_of ?@T  =>  nod gaze once
 phrase nod|bob ?once|twice|slowly|curtly|firmly|approvingly|along|again ?at|to|toward|towards|in_the_direction_of ?@T  =>  nod gaze once
 phrase jerk|tilt|tip|jut|point #chin|head toward|towards|at|to|in_the_direction_of @T  =>  nod i=0.7 need_target gaze once
+phrase jerk|jut|point #chin|head toward|towards|at|to|in_the_direction_of  =>  nod i=0.7 once
 phrase shake #head ?at|to ?@T  =>  shake_head gaze once
 phrase #head shake  =>  shake_head once
 phrase tilt|cock|tip|cant|incline #head ?to|at|toward|towards ?@T  =>  tilt_head gaze once
@@ -1770,6 +1771,7 @@ phrase tense|stiffen|go_rigid|lock_up|seize_up|tense_up|seize ?up|all_over|every
 phrase #body|whole_body|frame|form|shoulder|muscle|torso relax|loosen|slacken|ease|unwind|uncoil|soften|sag|go_slack|go_limp|melt|unspool  =>  sigh i=0.5 once
 phrase go|grow slack|limp|loose|boneless|pliant  =>  sigh i=0.5 once
 phrase slacken|unwind|uncoil|go_slack|go_limp ?against|into|beneath|under ?@T  =>  sigh i=0.5 once
+phrase #wing|tail uncoil|unwind|untangle|unwrap|unfurl ?itself ?from|off ?@T  =>  nothing
 
 # ---- the hips and the back
 phrase roll|rock|grind|circle|move|work|sway|swivel|rotate|shift|press|push|tilt|lift|raise ?#{SELFW} #hip|pelvis @X  =>  hip_roll own loop
@@ -2364,9 +2366,14 @@ phrase {MV} ?#{SELFW} ?slowly|quickly|briskly|purposefully across|through #room|
 phrase pace|walk|stride|march|wander|stalk|prowl|move ?restlessly|slowly|nervously|impatiently|back_and_forth|up_and_down|around|about|the #room|floor|cell|chamber  =>  pace loop
 phrase pace  =>  pace loop
 phrase keep|continue|carry_on|go ?on walking|marching|strolling|trudging  =>  move dir=forward once
+phrase circle|wheel|loop|swing|curve|orbit|prowl|stalk ?slowly|around|round behind @T  =>  move rel=behind need_target gaze hold
 phrase circle|orbit|prowl|stalk ?slowly|around|round @T  =>  circle need_target gaze once
 phrase walk|move|pace|step|go|creep ?slowly around|round @T  =>  circle need_target gaze once
 phrase circle|orbit ?once|slowly|a_little|again|lazily|idly|back|closer|around  =>  circle context once
+phrase {MV} ?#{SELFW} ?back|slowly|quietly|quickly around|round ?and behind|in_behind @T  =>  move rel=behind need_target hold
+# (close behind someone is nearer than behind them)
+phrase close|right|directly|immediately|tight|hard ?up behind @T  =>  move rel=behind near=0.5 need_target hold
+phrase {MV} ?#{SELFW} ?up close|right|directly|immediately|tight|hard ?up behind @T  =>  move rel=behind near=0.5 need_target hold
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold
 # "legs parting to make space between them", "makes room for you beside her": nobody moves there
 phrase make|clear|open|find ?some|enough|a_little ?more #room|space|gap|place ?for|between|beside|next_to ?@T  =>  nothing
@@ -2469,6 +2476,8 @@ phrase #eye|eyelid|brow|eyebrow twitch|tic|jump  =>  express narrow i=0.4 once
 phrase #hand|fist|finger uncurl|unclench|relax|loosen|unfurl|open ?slowly|again  =>  nothing
 # breath
 phrase #breath|breathing stir|warm|ghost|fan|tickle|brush|wash|puff|heat|fog|feather|huff|gust|fall|curl|hit|skate|tease|cool|play|dance  =>  nothing
+# (on someone's skin: right up close to them)
+phrase #breath|breathing warm|ghost|fan|tickle|brush|wash|feather|stir ?hot|warm|over|against|along|across @P  =>  approach need_target once weak
 phrase #breath|breathing roughen|shallow|rag|grow_ragged|wind|tighten|speed|race|labour|labor|saw|rasp|come_fast|come_hard  =>  heavy_breathing loop
 phrase #breath|breathing even|even_out|slow|settle|steady|calm|ease|quiet|deepen_and_slow ?out|again|down  =>  sigh i=0.5 once
 phrase #breath|breathing skip|lodge|stick|snag|jam  =>  breath_catch once

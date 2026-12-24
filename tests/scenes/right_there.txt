@@ -1,0 +1,65 @@
+# Standing, crouching and sitting close to someone: how near "close behind" and "just in front" are,
+# a boot up on a bench beside whoever's sitting there, a hand each on two people, and a stool that
+# was pushed out of the way.
+# In the room: two benches, a table and three crates
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Brann (male, he/him), sellsword
+#   Wren (female, she/her), herbalist
+
+NARRATOR:
+*Wren kneels on the floor. Brann walks round behind her.*
+? Wren kneeling
+? Brann near Wren 0.9
+? - Brann circle
+
+NARRATOR:
+*Brann crouches close behind her.*
+? Brann crouching
+? Brann near Wren 0.75
+? Wren kneeling
+
+NARRATOR:
+*Wren gets up and sits on the bench. Brann follows her and stops just in front of her, close enough that his legs nearly brush her knees.*
+? Wren sitting (bench)
+? Brann standing
+? Brann near Wren 0.75
+? Brann facing Wren
+
+NARRATOR:
+*Brann plants one boot on the bench beside her and leans forward, looming over her.*
+? Wren sitting (bench)
+? Brann near Wren 0.75
+? Brann foot near bench 0.3
+? Brann facing Wren
+
+NARRATOR:
+*Brann steps back and sits down beside Wren on the bench.*
+? Brann sitting (bench)
+? Wren sitting (bench)
+
+YOU:
+I kneel in front of them and rest a hand on Wren's knee and a hand on Brann's knee.
+? You kneeling
+? You hand near Wren hips 0.7
+? You hand near Brann hips 0.7
+
+YOU:
+I rub Wren's knee with my left hand, and Brann's knee with my right hand.
+? + You stroke eff=hand.l t=Wren.knee
+? + You stroke eff=hand.r t=Brann.knee
+? You kneeling
+? You hand near Wren hips 0.7
+? You hand near Brann hips 0.7
+
+YOU:
+I give Wren's knee a quick pat.
+? You hand near Wren hips 0.7
+? You hand near Brann hips 0.7
+
+NARRATOR:
+*Wren watches the snow fall outside, and shivers. Brann feels the bench shake.*
+? Wren sitting (bench)
+? Brann sitting (bench)
+? - Wren sit
+? - Brann shake

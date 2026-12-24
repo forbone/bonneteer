@@ -2124,7 +2124,7 @@ Her grip in your hair tightens.
 @text
 *She steps close behind William.*
 @expect
-[1] Mira move t=William rel=behind hold
+[1] Mira move t=William rel=behind near=0.5 hold
 @end
 
 @case hand-to-his-chest
@@ -2275,6 +2275,7 @@ Her breath ragged, Mira leans on the wall.
 @text
 Her breath stirs his hair.
 @expect
+[1] Mira approach t=William.hair once
 @end
 
 @case hand-flies-to

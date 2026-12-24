@@ -1,0 +1,40 @@
+# Where the words put someone: on the wall by a thing, behind someone they circle, a step back and not
+# a walk off, and close when their breath is on somebody's skin. And who "he" is when the player's "you".
+# In the room: a table and a chest
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Brann (male, he/him), sellsword
+#   Wren (female, she/her), herbalist
+
+NARRATOR:
+*Wren leans on the wall by the chest, arms crossed. She jerks her chin toward the middle of the room.*
+? Wren leaning back
+? Wren near chest 1.6
+? + Wren nod
+? - Wren flinch
+
+NARRATOR:
+*When your fingers brush Brann's sleeve, he exhales through his teeth, tail lashing once.*
+? + Brann sigh
+? - You sigh
+? You near Brann 0.9
+
+NARRATOR:
+*Brann steps back.*
+? Brann near You 1.9
+? Brann not near You 0.9
+? Brann facing You
+
+NARRATOR:
+*Brann circles behind you, slowly.*
+? Brann near You 1.0
+? - Brann circle
+
+NARRATOR:
+*He leans down, his breath tickling the back of your neck.*
+? Brann near You 0.75
+? Brann head near You head 0.6
+
+NARRATOR:
+*Brann's tail uncoils from the table leg and sways behind him.*
+? - Brann sigh
