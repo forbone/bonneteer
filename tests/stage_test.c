@@ -23,8 +23,10 @@
  *   INTO     at any moment while the message played, two bodies (or an arm and its own body) more
  *            than 5 cm into each other (each body as capsules: emote_stage_body_overlap)
  *   JERKS    someone's head snapping back and forth, frame to frame (a pose that flickers)
+ *   JUMPS    someone's head (or a hand) somewhere else from one frame to the next: a pose cut to
+ *            another one (more than 9 cm in 1/30 s for the head, 25 cm for a hand)
  *
- * (INTO and JERKS are counted apart from the rest: what the animation looks like on the way,
+ * (INTO, JERKS and JUMPS are counted apart from the rest: what the animation looks like on the way,
  * not where everyone ends up. BONNETEER_FPS=60 plays at the viewer's frame rate instead of 30;
  * BONNETEER_TEXT=1 plays each message the way the viewer and the plug-in do, each part when its
  * words come up, a character's descriptions told, instead of everything as soon as it can.)
@@ -304,7 +306,7 @@ static bool inside(const EmoteStageProp *p, Vector3 pos)
     return fabsf(lx) < p->half.x - 0.08f && fabsf(lz) < p->half.z - 0.08f;
 }
 
-static int g_problems = 0, g_into = 0, g_jerks = 0;
+static int g_problems = 0, g_into = 0, g_jerks = 0, g_jumps = 0;
 
 static int strncasecmp_(const char *a, const char *b, int n)
 {
@@ -622,7 +624,7 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
                 Vector3 v = SURF[pb] ? emote_stage_part_point(st, bi, SURF[pb], j) : joint(&st->actors[bi], PB[pb][j]);
                 d = fminf(d, Vector3Distance(u, v));
             }
-        ok = d <= lim;
+        ok = d < lim + 0.005f;   /* (to the centimetre, as it is printed) */
         snprintf(why, (size_t)whySize, "%.2f m apart", d);
     } else if (pa >= 0 && m1 == 4 && !strncmp(w1, "near", 4) && actor_named(st, w2, m2) < 0 && prop_on_stage(st, w2, m2, a) >= 0) {
         /* "foot near chest 0.3": a part of one (the nearer hand or foot) within that far of the
@@ -639,7 +641,7 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
             float dy = fmaxf(fabsf(l.y - p->half.y) - p->half.y, 0.0f);
             d = fminf(d, sqrtf(dx * dx + dy * dy + dz * dz));
         }
-        ok = d <= lim;
+        ok = d < lim + 0.005f;   /* (to the centimetre, as it is printed) */
         snprintf(why, (size_t)whySize, "%.2f m from it", d);
     } else if (!strncmp(rest, "near ", 5)) {
         int m;
@@ -654,7 +656,7 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
         /* "near shelf 1.2": hips within that far of the middle of it */
         Vector3 pa = joint(a, BONE_PELVIS), pb = bi >= 0 ? joint(&st->actors[bi], BONE_PELVIS) : st->props[pi].pos;
         float d = Vector2Distance((Vector2){ pa.x, pa.z }, (Vector2){ pb.x, pb.z });
-        ok = d <= lim;
+        ok = d < lim + 0.005f;   /* (to the centimetre, as it is printed) */
         snprintf(why, (size_t)whySize, "%.2f m apart", d);
     } else if (!strncmp(rest, "facing ", 7)) {
         int m;
@@ -777,7 +779,7 @@ int main(int argc, char **argv)
     }
     if (np > 1 || score) printf("\n");
     printf("%d problem%s\n", g_problems, g_problems == 1 ? "" : "s");
-    printf("bodies into each other in %d message%s, heads jerking in %d\n", g_into, g_into == 1 ? "" : "s", g_jerks);
+    printf("bodies into each other in %d message%s, heads jerking in %d, jumps in %d\n", g_into, g_into == 1 ? "" : "s", g_jerks, g_jumps);
     if (g_expect)
         printf("expectations: %d of %d hold (%.0f%%); messages with every expectation holding: %d of %d (%.0f%%)\n",
                g_expectOk, g_expect, 100.0 * g_expectOk / g_expect, g_msgsOk, g_msgs, 100.0 * g_msgsOk / g_msgs);
@@ -965,9 +967,13 @@ static int run_log(const char *path, bool check, bool score)
         const char *intoA[8][8] = { { 0 } }, *intoB[8][8] = { { 0 } };
         Vector3 lastHead[8], lastStep[8];
         int jerks[8] = { 0 };
+        static const int LIMB[3] = { BONE_HEAD, BONE_HAND_L, BONE_HAND_R };
+        Vector3 limbWas[8][3];
+        float jump[8][3] = { { 0 } }, jumpT[8][3] = { { 0 } };
         for (int i = 0; i < st->actorCount && i < 8; i++) {
             lastHead[i] = joint(&st->actors[i], BONE_HEAD);
             lastStep[i] = (Vector3){ 0 };
+            for (int b = 0; b < 3; b++) limbWas[i][b] = joint(&st->actors[i], LIMB[b]);
         }
         float t = 0, lingerUntil = -1.0f;
         /* BONNETEER_TRACE=NAME: where that person's head is, every frame (to see a pose
@@ -991,6 +997,12 @@ static int run_log(const char *path, bool check, bool score)
                     jerks[i]++;
                 lastHead[i] = h;
                 lastStep[i] = step;
+                for (int b = 0; b < 3; b++) {
+                    Vector3 at = joint(&st->actors[i], LIMB[b]);
+                    float d = Vector3Distance(at, limbWas[i][b]) * k;
+                    if (d > jump[i][b]) jump[i][b] = d, jumpT[i][b] = t;
+                    limbWas[i][b] = at;
+                }
             }
             if (ti >= 0) {
                 const StageActor *a = &st->actors[ti];
@@ -1021,6 +1033,12 @@ static int run_log(const char *path, bool check, bool score)
             if (jerks[i] >= 2) {
                 printf("  #%d JERKS: %s's head snaps back and forth %d times\n", m + 1, ni, jerks[i]);
                 g_jerks++;
+            }
+            for (int b = 0; b < 3; b++) {
+                if (jump[i][b] <= (b ? 0.25f : 0.09f)) continue;
+                printf("  #%d JUMPS: %s's %s, %.0f cm in one frame (at %.2f s)\n", m + 1, ni, b == 0 ? "head" : b == 1 ? "left hand" : "right hand",
+                       jump[i][b] * 100.0f, jumpT[i][b]);
+                g_jumps++;
             }
         }
         check_expect(st, &sc, &cast, &msgs[m], m + 1, file);
