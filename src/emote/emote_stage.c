@@ -4659,20 +4659,26 @@ static void apply_body(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
         break;
     }
     case EA_JUMP: {
-        float dur = 0.95f;
-        float tt = fmodf(t, dur);
-        float h = 0.0f;
-        if (tt < 0.25f) h = -0.07f * rig_smooth(tt / 0.25f);
-        else if (tt < 0.62f) { float u = (tt - 0.25f) / 0.37f; h = -0.07f * (1.0f - u) + 0.2f * I * 4.0f * u * (1.0f - u); }
-        else { float u = (tt - 0.62f) / 0.33f; h = -0.06f * sinf(u * PI); }
-        h *= sc * w;
-        p->local[BONE_PELVIS].t.y += h;
-        rig_add(p, BONE_SPINE, (h < 0 ? 6.0f : -3.0f) * w, 0, 0, 1);
+        /* down, a push off through the toes, up and down again under gravity, onto the balls of the
+         * feet, and the knees take it; the hips' speed carries over from one to the next */
+        const float down = 0.09f, toes = 0.02f, give = 0.07f, g = 9.8f, tDown = 0.24f, tUp = 0.3f;
+        float v = sqrtf(2.0f * g * 0.2f * fmaxf(I, 0.2f)), tPush = 2.0f * (down + toes) / v, tAir = 2.0f * v / g, tLand = 2.0f * (give + toes) / v;
+        float total = tDown + tPush + tAir + tLand + tUp;
+        float tt = fmodf(t, 0.95f) / 0.95f * total, h, up = 0.0f, tip = 0.0f;   /* the hips, the feet off the floor, toes down */
+        if (tt < tDown) h = -down * rig_smooth(tt / tDown);
+        else if ((tt -= tDown) < tPush) { h = -down + 0.5f * v / tPush * tt * tt; tip = rig_smooth(tt / tPush); }
+        else if ((tt -= tPush) < tAir) { up = v * tt - 0.5f * g * tt * tt; h = toes + up; tip = 1.0f; }
+        else if ((tt -= tAir) < tLand) { h = toes - v * tt + 0.5f * v / tLand * tt * tt; tip = 1.0f - rig_smooth(tt / tLand); }
+        else h = -give * (1.0f - rig_smooth((tt - tLand) / tUp));
+        p->local[BONE_PELVIS].t.y += h * sc * w;
+        rig_add(p, BONE_SPINE, (h < 0 ? 6.0f * fminf(1.0f, -h / 0.06f) : -3.0f * fminf(1.0f, h / 0.1f)) * w, 0, 0, 1);
         if (upright(a)) {
-            float legX = rig_bind(a->ch, BONE_THIGH_L).x, A = rig_bind(a->ch, BONE_FOOT_L).y;
-            float lift = fmaxf(0.0f, h) * 0.9f;
+            float legX = rig_bind(a->ch, BONE_THIGH_L).x, A = rig_bind(a->ch, BONE_FOOT_L).y, pitch = 32.0f * DEG2RAD * tip * w;
+            float ball = 0.105f * sc;   /* the ankle goes up and over the ball of the foot, which stays where it is */
             for (int k = 0; k < 2; k++)
-                set_goal(&a->foot[k], v3(rig_sg(k) * (legX + 0.01f), A + lift, 0.02f), v3(rig_sg(k) * 0.1f, 0, 1), v3(0, 1, 0), v3(0, 0, 1), 1.0f);
+                set_goal(&a->foot[k], v3(rig_sg(k) * (legX + 0.01f), A * cosf(pitch) + up * sc * w + ball * sinf(pitch),
+                                             0.02f + ball * (1.0f - cosf(pitch)) + A * sinf(pitch)),
+                         v3(rig_sg(k) * 0.1f, 0, 1), v3(0, cosf(pitch), sinf(pitch)), v3(0, -sinf(pitch), cosf(pitch)), 1.0f);
         }
         break;
     }
