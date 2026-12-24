@@ -927,6 +927,8 @@ static bool is_det(const char *w);
 /* tokens [i, i+n) become the one word `to` */
 static void one_word(Ctx *x, int i, int n, const char *to)
 {
+    if (n > x->ntok - i) n = x->ntok - i;
+    if (n < 1) return;
     snprintf(x->tok[i].w, WLEN, "%s", to);
     x->tok[i].end = x->tok[i + n - 1].end;
     memmove(&x->tok[i + 1], &x->tok[i + n], (size_t)(x->ntok - i - n) * sizeof x->tok[0]);
@@ -979,7 +981,7 @@ static void everyone_but(Ctx *x)
         /* ("all but one of them kneel": nobody knows which) */
         static const char *const SOME[] = { "one", "two", "three", "four", "five", NULL };
         if (in_list(x->tok[j].w, SOME) && j + 1 < x->ntok) {
-            bool of = !strcmp(x->tok[j + 1].w, "of");
+            bool of = j + 2 < x->ntok && !strcmp(x->tok[j + 1].w, "of");
             one_word(x, i, j + (of ? 3 : 1) - i, "somebody");
             continue;
         }

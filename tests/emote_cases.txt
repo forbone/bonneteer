@@ -7683,3 +7683,27 @@ I can't not take a quick glance at William.
 [1] Mira kick eff=foot.both i=0.35 once
 [1] Mira lie t=bed hold
 @end
+
+@case cut-off-after-all-but-one-of
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker narrator
+@text
+*All but one of*
+@expect
+@end
+
+@case cut-off-after-everyone-except
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker narrator
+@text
+*Everyone except*
+@expect
+@end
+
+@case cut-off-after-mug-in
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mug in*
+@expect
+@end
