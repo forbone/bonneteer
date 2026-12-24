@@ -167,6 +167,7 @@ endfunction()
 enable_testing()
 bonneteer_tool(emote_test tests/emote_test.c)
 add_test(NAME emote_test COMMAND emote_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME emote_phrases COMMAND emote_test --every-phrase WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 bonneteer_tool(api_test tests/api_test.c)
 add_test(NAME api_test COMMAND api_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

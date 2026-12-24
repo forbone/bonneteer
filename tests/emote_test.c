@@ -25,6 +25,10 @@
  *                              by tools/harvest.py)
  *   emote_test --phrases       how many of the vocabulary's phrases the test files reach (--list:
  *                              the ones they don't)
+ *   emote_test --every-phrase  makes up a sentence for every phrase of the vocabulary and checks that
+ *                              it's read as that phrase: one that nothing is read as is dead, an
+ *                              earlier one takes it all (--show prints the sentences; those it
+ *                              can't make up are in tests/phrase_cases.txt)
  *   --trace-matches            with any of these: also prints every phrase acted on, one line each,
  *                              MATCH <tab> phrase index <tab> the word each choice in it matched,
  *                              joined by + <tab> the clause (tools/lint_pairs.py reads them)
@@ -40,6 +44,7 @@
  */
 #include "emote/emote.h"
 #include "emote/emote_corpus.h"
+#include "emote/emote_lexicon.h"
 #include "emote/emote_mods.h"
 #include "emote/emote_vocab.h"
 
@@ -559,6 +564,198 @@ static int phrase_coverage(void)
     return 0;
 }
 
+/* ------------------------------------------------------------------ every phrase
+ *
+ * A phrase in the vocabulary that nothing is ever read as is a mistake: an earlier one takes
+ * everything it could match, or it's written in a way no sentence comes out as. So for each one,
+ * sentences are made up from the phrase itself ("lean ?back against @O": "She leans against the
+ * table.") until one is read as that phrase. What can't be made up like that has a sentence of its
+ * own in tests/phrase_cases.txt. */
+
+static unsigned g_dice;
+
+static int roll(int n)
+{
+    g_dice = g_dice * 1664525u + 1013904223u;
+    return n > 0 ? (int)((g_dice >> 12) % (unsigned)n) : 0;
+}
+
+static void add(char *out, size_t size, const char *s)
+{
+    size_t n = strlen(out);
+    snprintf(out + n, size - n, "%s%s", n && s[0] && out[n - 1] != ' ' && s[0] != '\'' ? " " : "", s);
+}
+
+/* "sit" -> "sits", "get_up" -> "gets up" */
+static void third_person(const char *verb, char *out, size_t size)
+{
+    char v[80];
+    snprintf(v, sizeof v, "%.79s", verb);
+    char *rest = strchr(v, '_');
+    if (rest) *rest++ = 0;
+    size_t n = strlen(v);
+    char last = n ? v[n - 1] : 0, prev = n > 1 ? v[n - 2] : 0;
+    if (!strcmp(v, "have")) snprintf(out, size, "has");
+    else if (!strcmp(v, "be")) snprintf(out, size, "is");
+    else if (last == 'y' && !strchr("aeou", prev)) { v[n - 1] = 0; snprintf(out, size, "%sies", v); }
+    else if (strchr("sxzo", last) || (last == 'h' && strchr("sc", prev))) snprintf(out, size, "%ses", v);
+    else snprintf(out, size, "%ss", v);
+    if (rest) { size_t k = strlen(out); snprintf(out + k, size - k, " %s", rest); }
+}
+
+static const char *pick(const char *const *list)
+{
+    int n = 0;
+    while (list[n]) n++;
+    return list[roll(n)];
+}
+
+/* one sentence that ought to be read as the phrase */
+static void make_up(const char *spec, char *out, size_t size)
+{
+    static const char *const T[] = { "William", "him", "William's shoulder", "his chest", "the table", "the wall", "the mug", "her hip", "the floor", "his hand", "each other", NULL };
+    static const char *const A[] = { "William", "him", "William", "each other", NULL };
+    static const char *const P[] = { "William's shoulder", "his arm", "his chest", "her hip", "her knee", "his hand", "her chest", "his face", "her hair", "his hips", "her face", "his back", NULL };
+    static const char *const Q[] = { "the shoulder", "the back", "the arm", "the hand", "the cheek", "the waist", NULL };
+    static const char *const O[] = { "the table", "the wall", "the crate", "the floor", "the bench", "the door", "the mug", "it", NULL };
+    static const char *const E[] = { "her hand", "her hands", "a hand", "her palm", "her fist", "her foot", "her fingers", "one hand", NULL };
+    static const char *const D[] = { "up", "down", "away", "back", "forward", "to the side", "around", NULL };
+    static const char *const X[] = { "up and down", "back and forth", "side to side", NULL };
+    static const char *const H[] = { "the mug", "a mug", "it", "the bottle", NULL };
+    static const char *const N[] = { "the ribbon", "a ribbon", "the parcel", NULL };
+    static const char *const DET[] = { "her", "the", "a", "his", "her", "", "one", "William's", NULL };
+    static const char *const WHO[] = { "Mira", "She", "Mira", "She", "They", NULL };
+    char buf[4096], *save = NULL;
+    snprintf(buf, sizeof buf, "%s", spec);
+    out[0] = 0;
+    bool first = true, verbed = false;
+    for (char *el = strtok_r(buf, " \t", &save); el; el = strtok_r(NULL, " \t", &save)) {
+        if (*el == '?') {
+            el++;
+            if (roll(3)) continue;
+        }
+        char kind = *el;
+        if (kind == '#' || kind == '@') el++;
+        if (kind == '@') {
+            const char *const *of = *el == 'T' ? T : *el == 'A' ? A : *el == 'P' ? P : *el == 'Q' ? Q : *el == 'O' ? O : *el == 'E' ? E
+                                  : *el == 'D' ? D : *el == 'X' ? X : *el == 'H' ? H : N;
+            const char *w = pick(of);
+            if (first && *el == 'E') w = pick((const char *const[]){ "Mira's hand", "Mira's hands", "Her fingers", "Her palm", "Her foot", "One hand", NULL });
+            add(out, size, w);
+            first = false;
+            continue;
+        }
+        /* one of the alternatives */
+        char *alt[256], *in = NULL;
+        int n = 0;
+        for (char *w = strtok_r(el, "|", &in); w && n < 256; w = strtok_r(NULL, "|", &in)) alt[n++] = w;
+        if (!n) continue;
+        char w[96];
+        snprintf(w, sizeof w, "%s", alt[roll(n)]);
+        if (kind == '#') {
+            bool pronoun = !strcmp(w, "it") || !strcmp(w, "them") || !strcmp(w, "him") || !strcmp(w, "herself") || !strcmp(w, "himself") ||
+                           !strcmp(w, "themselves") || !strcmp(w, "yourself") || !strcmp(w, "myself") || !strcmp(w, "itself") || !strcmp(w, "that");
+            if (first) add(out, size, roll(2) ? "Mira's" : "Her");
+            else if (!pronoun) add(out, size, pick(DET));
+            bool plural = !pronoun && !roll(3);
+            size_t k = strlen(w);
+            if (plural && w[k - 1] != 's') snprintf(w + k, sizeof w - k, "s");
+        } else if (!verbed) {
+            if (first) add(out, size, pick(WHO));
+            if (first && !roll(4)) add(out, size, roll(2) ? "looks" : "is");   /* ("angry") */
+            else if (first || roll(2)) {
+                char v[96];
+                third_person(w, v, sizeof v);
+                snprintf(w, sizeof w, "%s", v);
+            }
+            verbed = true;
+        }
+        for (char *c = w; *c; c++)
+            if (*c == '_') *c = ' ';
+        add(out, size, w);
+        first = false;
+    }
+    size_t n = strlen(out);
+    snprintf(out + n, size - n, ".");
+}
+
+static bool reads_as(const char *text, const char *speaker, int pattern)
+{
+    static EmoteCase c;
+    static EmoteScript s;
+    memset(&c, 0, sizeof c);
+    snprintf(c.cast, sizeof c.cast, "%s", EMOTE_DEFAULT_CAST);
+    snprintf(c.speaker, sizeof c.speaker, "%s", speaker);
+    snprintf(c.text, sizeof c.text, "*%s*", text);
+    EmoteCast cast;
+    build_cast(&cast, &c);
+    parse_case(&c, &cast, &s);
+    for (int i = 0; i < s.clauseCount; i++)
+        if (s.clauses[i].pattern == pattern) return true;
+    return false;
+}
+
+/* a "manner" line ("{M_ANGRY}|angry => express angry"): each of its words, said of someone who's
+ * doing something, shows on their face */
+static bool shows_manner(int pattern, char *text, size_t size)
+{
+    char buf[4096], *save = NULL;
+    snprintf(buf, sizeof buf, "%s", emote_pattern_spec(pattern));
+    for (char *w = strtok_r(buf, "|", &save); w; w = strtok_r(NULL, "|", &save)) {
+        snprintf(text, size, "*Mira waves, %s.*", w);
+        for (char *c = text; *c; c++)
+            if (*c == '_') *c = ' ';
+        EmoteCast cast;
+        emote_cast_init(&cast);
+        emote_cast_from_spec(&cast, EMOTE_DEFAULT_CAST);
+        static EmoteScript s;
+        emote_parse(text, &cast, &s);
+        for (int i = 0; i < s.count; i++)
+            if (s.cmds[i].action == EA_EXPRESS && s.cmds[i].expr == LEX_PATTERNS[pattern].expr) return true;
+    }
+    return false;
+}
+
+static int every_phrase(bool show)
+{
+    emote_parse("*waves*", &(EmoteCast){ 0 }, &(EmoteScript){ 0 });
+    int n = emote_pattern_count(), made = 0, own = 0, known = 0, bad = 0;
+    char path[640];
+    snprintf(path, sizeof path, "%s/phrase_cases.txt", g_dir);
+    char *data = emote_read_file(path);
+    char *lines[1024];
+    int count = 0;
+    for (char *save = NULL, *l = data ? strtok_r(data, "\r\n", &save) : NULL; l && count < 1024; l = strtok_r(NULL, "\r\n", &save))
+        if (*l && *l != '#') lines[count++] = l;
+    for (int i = 0; i < n; i++) {
+        char text[1024];
+        bool ok = false;
+        g_dice = 12345u + (unsigned)i * 7919u;
+        bool manner = (LEX_PATTERNS[i].flags & LX_MANNER) != 0;
+        if (manner) ok = shows_manner(i, text, sizeof text);
+        for (int k = 0; k < 600 && !ok && !manner; k++) {
+            make_up(emote_pattern_spec(i), text, sizeof text);
+            ok = reads_as(text, "Mira", i);
+        }
+        if (ok) { made++; if (show) printf("  %s\n      <- %s\n", text, emote_pattern_spec(i)); continue; }
+        bool dead = false;
+        for (int k = 0; k < count && !ok; k++) {
+            if (lines[k][0] == '-') dead |= !strncmp(emote_pattern_spec(i), lines[k] + 2, strlen(lines[k] + 2));
+            else ok = reads_as(lines[k], "Mira", i);
+        }
+        if (ok) { own++; continue; }
+        if (dead) { known++; continue; }
+        int line = 0;
+        const char *src = emote_pattern_source(i, &line);
+        printf("  nothing is read as %s:%d: %s\n", src ? src : "?", line, emote_pattern_spec(i));
+        bad++;
+    }
+    free(data);
+    printf("%s: %d of %d phrases can be reached (%d by sentences made up from them, %d by tests/phrase_cases.txt); %d known not to be, %d new\n",
+           bad ? "FAILED" : "ok", made + own, n, made, own, known, bad);
+    return bad ? 1 : 0;
+}
+
 static int coverage(const char *corpus)
 {
     char in[640];
@@ -834,11 +1031,12 @@ int main(int argc, char **argv)
 {
     const char *text = NULL, *speaker = "Mira", *castSpec = NULL, *logDir = NULL, *sentFile = NULL;
     const char *propsFile = "examples/props.txt", *corpusFile = NULL, *llmFile = NULL;
-    bool update = false, cov = false, mods = false, show = false, phrases = false, tree = false;
+    bool update = false, cov = false, mods = false, show = false, phrases = false, tree = false, every = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--update")) update = true;
         else if (!strcmp(argv[i], "--coverage")) cov = true;
         else if (!strcmp(argv[i], "--phrases")) phrases = true;
+        else if (!strcmp(argv[i], "--every-phrase")) every = true;
         else if (!strcmp(argv[i], "--tree")) tree = true;
         else if (!strcmp(argv[i], "--chunks")) emote_debug_chunks = true;
         else if (!strcmp(argv[i], "--trace-matches")) emote_set_match_hook(trace_match, NULL);
@@ -878,6 +1076,7 @@ int main(int argc, char **argv)
     if (update) return update_golden();
     if (cov) return coverage(corpusFile);
     if (phrases) return phrase_coverage();
+    if (every) return every_phrase(show);
     if (llmFile) {
         g_llm = emote_read_file(llmFile);
         if (!g_llm) { printf("can't read %s\n", llmFile); return 1; }
