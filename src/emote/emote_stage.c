@@ -2708,6 +2708,7 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         if (cmd->expr == EE_WINK) { x->dur = 0.6f; x->fadeIn = x->fadeOut = 0.05f; }
         if (cmd->expr == EE_EYEROLL) { x->dur = 1.4f / sp; x->fadeIn = 0.1f; x->fadeOut = 0.3f; }
         if (cmd->expr == EE_CLOSED && !hold) x->dur = 1.8f;
+        if (cmd->expr == EE_LICK_LIPS && !hold) { x->dur = 1.3f / sp; x->fadeIn = 0.12f; x->fadeOut = 0.4f; }
         if (loop) x->dur = loopDur;
         x->block = 0.3f;
         break;
@@ -5951,6 +5952,11 @@ static void face_update(EmoteStage *s, int ai, StageAct **acts, int n, float dt)
             float k = w * clampf(act_I(x), 0.3f, 1.3f);
             if (e == EE_WINK) k = rig_env(x->t, 0.0f, 0.08f, 0.32f, 0.5f);
             rig_face_target(e, &c->faceRest, &tgt);
+            if (e == EE_LICK_LIPS) {   /* from one corner to the other, and in */
+                float T = 1.15f, u = x->cmd.mode == EM_ONCE ? clampf(t / T, 0.0f, 1.0f) : fmodf(t, 2.4f) / T;
+                tgt.tongue = u < 1.0f ? 0.55f * sinf(u * PI) : 0.0f;
+                tgt.tongueX = cosf(fminf(u, 1.0f) * PI) * (x->seed < 0.5f ? 1.0f : -1.0f);
+            }
             if (e == EE_EYEROLL) {
                 float u = clampf(t / 1.2f, 0.0f, 1.0f);
                 tgt.lookY = 1.0f * sinf(u * PI);

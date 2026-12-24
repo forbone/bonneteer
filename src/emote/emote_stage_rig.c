@@ -831,6 +831,9 @@ void rig_face_target(int e, const FaceParams *rest, FaceParams *f)
     case EE_EYEROLL:   f->lidTop[0] = f->lidTop[1] = 0.55f; f->lookY = 1.0f; f->mouthCurve = 0.0f; break;
     case EE_POUT:      f->mouthCurve = -0.1f; f->mouthWidth = 0.62f; f->mouthOpen = 0.04f; BROWS(0.02f); f->browAngle = -0.25f; f->lidTop[0] = f->lidTop[1] = 0.66f; break;
     case EE_PAIN:      LIDS(0.28f, 0.38f); BROWS(-0.025f); f->browAngle = -0.32f; f->mouthCurve = -0.24f; f->mouthWidth = 1.2f; f->mouthOpen = 0.22f; break;
+    case EE_BITE_LIP:  LIDS(0.62f, 0.5f); BROWS(0.015f); f->browAngle = -0.18f; f->bite = 1.0f; f->mouthOpen = 0.0f; f->mouthCurve = 0.12f; f->mouthWidth = 1.1f; break;
+    case EE_TONGUE:    LIDS(0.5f, 0.5f); BROWS(0.03f); f->tongue = 1.0f; f->mouthOpen = 0.0f; f->mouthCurve = 0.2f; f->mouthWidth = 1.15f; break;
+    case EE_LICK_LIPS: LIDS(0.62f, 0.5f); f->tongue = 0.5f; f->mouthOpen = 0.0f; f->mouthCurve = 0.18f; f->mouthWidth = 1.2f; break;
     default: break;
     }
 #undef LIDS
@@ -853,6 +856,9 @@ void rig_face_mix(FaceParams *f, const FaceParams *t, float w)
     f->mouthSkew = rig_lerp(f->mouthSkew, t->mouthSkew, w);
     f->blush = rig_lerp(f->blush, t->blush, w);
     f->happyEyes = rig_lerp(f->happyEyes, t->happyEyes, w);
+    f->bite = rig_lerp(f->bite, t->bite, w);
+    f->tongue = rig_lerp(f->tongue, t->tongue, w);
+    f->tongueX = rig_lerp(f->tongueX, t->tongueX, w);
     f->lookX += t->lookX * w;
     f->lookY += t->lookY * w;
 }
@@ -872,6 +878,9 @@ void rig_face_clamp(FaceParams *f)
     f->mouthSkew = rig_clamp(f->mouthSkew, -1.0f, 1.0f);
     f->blush = rig_clamp(f->blush, 0.0f, 1.0f);
     f->happyEyes = rig_clamp(f->happyEyes, 0.0f, 1.0f);
+    f->bite = rig_clamp(f->bite, 0.0f, 1.0f);
+    f->tongue = rig_clamp(f->tongue, 0.0f, 1.0f);
+    f->tongueX = rig_clamp(f->tongueX, -1.0f, 1.0f);
     f->lookX = rig_clamp(f->lookX, -1.0f, 1.0f);
     f->lookY = rig_clamp(f->lookY, -1.0f, 1.0f);
 }

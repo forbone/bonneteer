@@ -35,6 +35,7 @@ static const char *const ACTION_NAMES[EA_COUNT] = {
 static const char *const EXPR_NAMES[EE_COUNT] = {
     "neutral", "smile", "grin", "laugh", "smirk", "frown", "angry", "sad", "surprised", "scared", "disgust",
     "blush", "narrow", "wide", "brow", "closed", "wink", "eyeroll", "pout", "pain",
+    "bite_lip", "tongue", "lick_lips",
 };
 static const char *const ARMS_NAMES[EAR_COUNT] = {
     "crossed", "hips", "behind", "clasped", "heart", "hilt", "raised", "spread", "fists", "hug_self", "cover_face",

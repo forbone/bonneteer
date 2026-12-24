@@ -24,6 +24,10 @@ typedef struct FaceParams {
     float mouthSkew;              /* -1..1 lifts one corner (a smirk) */
     float blush;                  /* 0..1 */
     float happyEyes;              /* 0..1: closed eyes arch up (laughing) instead of sagging */
+    /* From here on it's never part of a resting face, so character files don't have it (parts.c):
+     * new fields go below. */
+    float bite;                   /* 0..1: the upper teeth on the lower lip */
+    float tongue, tongueX;        /* 0..1: how far out the tongue is; -1..1 to a corner of the mouth */
 } FaceParams;
 
 /* The head's shape (bind pose, model space), for placing the features on it. */

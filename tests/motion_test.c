@@ -289,6 +289,28 @@ static void clips(void)
     }
 }
 
+/* The shipped character files read as people: a field added to a struct they're read into would
+ * shift everything after it, and all that's sized by the body (how near to stand, where a hand
+ * goes) would quietly go wrong. */
+static void files(void)
+{
+    static const char *const NAME[] = { "mira", "william", "you" };
+    for (int i = 0; i < 3; i++) {
+        CharacterParts p;
+        bool ok = character_parts_load_named(&p, NAME[i]);
+        const BodyMeasure *m = &p.measure;
+        ok = ok && m->s > 0.5f && m->s < 1.5f && m->ankleY > 0.0f && m->ankleY < m->hipY && m->hipY < m->waistY &&
+             m->waistY < m->chestY && m->chestY < m->shoulderY && m->shoulderY < m->headCenter.y &&
+             p.amp[0] >= 0.0f && p.amp[0] < 4.0f && p.amp[1] >= 0.0f && p.amp[1] < 4.0f;
+        g_checks++;
+        if (!ok) {
+            g_failed++;
+            printf("FAIL data/characters/%s.chr: the body it reads isn't one (scale %.3f)\n", NAME[i], m->s);
+        }
+        character_parts_free(&p);
+    }
+}
+
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -315,6 +337,7 @@ int main(int argc, char **argv)
         emote_cast_add_prop(&g_cast, in->name, in->aliases, in->flags & 63u);
     }
     emote_mods_reload(NULL, false, NULL);   /* the pieces */
+    if (g_part == 1) files();
     if (g_part == 1) clips();
     for (int i = 0; i < (int)(sizeof CASES / sizeof CASES[0]); i++)
         if (i % g_partCount == g_part - 1 && (!g_only || strstr(CASES[i].name, g_only))) run(&CASES[i]);

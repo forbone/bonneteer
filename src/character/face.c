@@ -284,6 +284,27 @@ static void build_mouth(MeshBuilder *mb, const HeadShape *h, const FaceLook *d, 
     const float open = clampf(f->mouthOpen, 0.0f, 1.2f);
     const float halfW = 0.0080f * fs * clampf(f->mouthWidth, 0.3f, 2.2f);
     enum { K = 9 };
+    const float tongue = clampf(f->tongue, 0.0f, 1.0f);
+    if (tongue > 0.08f) {
+        /* out over the lower lip, round at the end, a crease down the middle */
+        const Color pink = col_mix(d->lips, (Color){ 224, 108, 120, 255 }, 0.7f);
+        const FaceMap m = face_map(h, 0.0f, -0.56f, 0.0080f * fs, 0.0080f * fs, 1.0f, 0.0f);
+        const float tx = clampf(f->tongueX, -1.0f, 1.0f) * 0.62f, w = 0.42f, len = 1.25f * tongue;
+        float poly[K + 2][2];
+        for (int k = 0; k < K; k++) {
+            float a = PI * (float)k / (float)(K - 1);
+            poly[k][0] = tx + w * cosf(a);
+            poly[k][1] = -fmaxf(len - w, 0.0f) - fminf(len, w) * sinf(a);
+        }
+        poly[K][0] = tx - w;
+        poly[K][1] = 0.1f;
+        poly[K + 1][0] = tx + w;
+        poly[K + 1][1] = 0.1f;
+        fm_poly(mb, &m, (const float (*)[2])poly, K + 2, 0.0022f, pink);
+        const float crease[2][2] = { { tx, 0.0f }, { tx, -len * 0.62f } };
+        const float thin[2] = { 0.07f, 0.04f };
+        fm_strip(mb, &m, crease, thin, 2, 6.0f, 0.0f, 0.5f, 0.0026f, col_scale(pink, 0.72f));
+    }
     if (open > 0.06f) {
         const FaceMap m = face_map(h, 0.0f, -0.555f - 0.035f * open, halfW, halfW, 1.0f, 0.0f);
         /* clockwise: along the top edge left to right, then back along the bottom */
@@ -314,6 +335,18 @@ static void build_mouth(MeshBuilder *mb, const HeadShape *h, const FaceLook *d, 
         th[k] = lerpf(0.20f, 0.24f, smileK) * (0.45f + 0.55f * (1.0f - x * x));
     }
     fm_strip(mb, &m, (const float (*)[2])pts, th, K, 0.0f, -8.0f, 0.5f, 0.0012f, col_scale(d->lips, 0.55f));
+    const float bite = clampf(f->bite, 0.0f, 1.0f);
+    if (bite > 0.08f) {
+        /* two front teeth over the lower lip, which bulges out under them */
+        const float lip[5][2] = { { -0.62f, -0.30f }, { -0.3f, -0.62f }, { 0.0f, -0.72f }, { 0.3f, -0.62f }, { 0.62f, -0.30f } };
+        const float lipTh[5] = { 0.10f * bite, 0.22f * bite, 0.26f * bite, 0.22f * bite, 0.10f * bite };
+        fm_strip(mb, &m, lip, lipTh, 5, 0.0f, 4.0f, 0.5f, 0.0014f, col_scale(d->lips, 0.86f));
+        for (int k = 0; k < 2; k++) {
+            const float x0 = k ? 0.02f : -0.36f, x1 = x0 + 0.34f, y1 = -0.44f * bite;
+            const float tooth[4][2] = { { x0, 0.02f }, { x1, 0.02f }, { x1 - 0.03f, y1 }, { x0 + 0.03f, y1 } };
+            fm_poly(mb, &m, tooth, 4, 0.0020f, (Color){ 246, 242, 234, 255 });
+        }
+    }
 }
 
 static HeadShape head_from_rig(const FaceRig *r)

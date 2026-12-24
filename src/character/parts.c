@@ -5,6 +5,7 @@
  */
 #include "character/parts.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,9 @@
 
 #define PARTS_MAGIC   "BTCHR"
 #define PARTS_VERSION 1
+/* The resting face is saved up to here: what comes after (a bitten lip, the tongue) is only ever
+ * acted, and a file made before those were added still reads the same. */
+#define REST_FLOATS   ((int)(offsetof(FaceParams, bite) / sizeof(float)))
 
 void character_parts_free(CharacterParts *p)
 {
@@ -76,7 +80,7 @@ bool character_parts_save(const CharacterParts *p, const char *path)
 
     put_look(f, &p->look);
     put_fs(f, (const float *)&p->rig, (int)(sizeof p->rig / sizeof(float)));
-    put_fs(f, (const float *)&p->rest, (int)(sizeof p->rest / sizeof(float)));
+    put_fs(f, (const float *)&p->rest, REST_FLOATS);
     put_fs(f, (const float *)&p->measure, (int)(sizeof p->measure / sizeof(float)));
 
     put_u32(f, p->bust ? 1u : 0u);
@@ -177,7 +181,7 @@ bool character_parts_load(CharacterParts *p, const char *path)
 
     get_look(&r, &p->look);
     get_fs(&r, (float *)&p->rig, (int)(sizeof p->rig / sizeof(float)));
-    get_fs(&r, (float *)&p->rest, (int)(sizeof p->rest / sizeof(float)));
+    get_fs(&r, (float *)&p->rest, REST_FLOATS);
     get_fs(&r, (float *)&p->measure, (int)(sizeof p->measure / sizeof(float)));
 
     if (get_u32(&r) && !r.bad) {
