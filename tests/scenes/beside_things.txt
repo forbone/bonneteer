@@ -1,0 +1,38 @@
+# Beside things: a hand planted on the wall by someone's head, sitting down by a chest, and down
+# on the floor with one's back against a crate.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+MIRA:
+*She leans back against the wall.*
+? Mira leaning back
+
+WILLIAM:
+*He walks over and plants a hand on the wall beside her head.*
+? + William place eff=hand t=wall
+? William near Mira 0.7
+? William facing Mira 40
+? Mira leaning back
+
+MIRA:
+*She ducks under his arm and walks away.*
+? Mira standing
+
+WILLIAM:
+*He sits down by the chest.*
+? William near chest 1.4
+? William facing chest 45
+? William sitting on the floor
+
+MIRA:
+*She settles onto the floor with her back against the crate.*
+? Mira sitting on the floor
+? Mira near crate 0.7
+? Mira not facing crate 120
+
+WILLIAM:
+*He gets to his feet.*
+? William standing

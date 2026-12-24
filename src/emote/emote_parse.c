@@ -4206,7 +4206,7 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
                 continue;
             }
             /* "sprawled across the #crate": what they sit on, said by name */
-            if (ch->nk == NK_PROP && ch->prop >= 0 && c.action == EA_SIT && c.target.kind == ER_NONE) {
+            if (ch->nk == NK_PROP && ch->prop >= 0 && (c.action == EA_SIT || c.action == EA_LIE) && c.target.kind == ER_NONE) {
                 c.target = ref_of(x, ch, actor);
                 continue;
             }

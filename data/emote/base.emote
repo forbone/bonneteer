@@ -1797,6 +1797,59 @@ phrase let #{THING}|{COAT}|{HAT}|it|them fall|drop|slip|slide|tumble|flutter|flo
 phrase hop|jump|leap|climb|clamber|scramble|get|step|slide ?back|lightly|quickly down|off ?from|of|off|to ?@O  =>  stand rel=down hold
 
 # ---- small things people do, one phrase each
+phrase leave|entrust #{THING}|{WEAPON}|{EDIBLE}|it|them with|to|for @A  =>  give need_target gaze once
+phrase lock #eye|gaze  =>  look hold
+phrase pace|stalk ?slowly|restlessly ?over|across|back to|toward|towards|over_to @T  =>  move rel=to need_target hold
+phrase slip|slide|push|thread|shove|put|stick|poke #arm ?back into|through|in #sleeve|coat|cloak|jacket|robe|armhole|shirt|tunic  =>  coat_on once
+phrase hide|hold|tuck|keep|clutch|put|conceal|clasp #{THING}|{WEAPON}|it|them behind #back  =>  arms behind hold
+phrase squeeze|edge|sidle|slip|inch|shuffle|slide|wriggle past|by|between @T  =>  move rel=past need_target hold
+phrase count|drop|press|push|tip|pour|place|put|slip|fold|slap|shove|thrust|tuck #{THING}|{WEAPON}|{EDIBLE}|it|them ?out|gently|firmly into|in|onto @P  =>  give others need_target gaze once
+phrase peek|peer|lean|look|glance ?out ?carefully|cautiously|warily around|round|past @O  =>  move rel=next_to need_target hold + lean dir=forward i=0.6 once
+phrase flop|fall|collapse|crash|throw|fling|drop|sprawl|tumble ?#{SELFW} ?back|down|backwards|sideways|face-first|headlong on|onto|into|across #bed|mattress|cot|bedroll|pallet  =>  lie hold
+phrase offer @A #stool|chair|seat|bench|armchair|cushion  =>  beckon gaze once
+phrase pull|draw|tug|drag|hold #blanket|cover|bedsheet|quilt|fur|duvet ?tight|tighter|close|closer|back ?up to|over|under|around|about #chin|nose|neck|head|ear|chest  =>  arms hug_self hold
+phrase pat|tap|indicate #spot|seat|space|cushion ?beside|next_to|near|by ?#{SELFW}  =>  beckon context gaze once
+phrase wrench|tear|yank|jerk|shake|struggle|break|wriggle|twist|pull|tug #{SELFW} ?away free|loose|clear ?of|from ?@T  =>  retreat once
+phrase wrench|tear|yank|jerk|struggle|break|wriggle|twist free|loose|clear ?of|from ?@T  =>  retreat once
+phrase come|get|head|trudge|wander|trail|hurry back ?again  =>  approach gaze once
+phrase bite|chomp|crunch|chew|munch|nibble|tuck ?hungrily|greedily|thoughtfully into|on|at|through ?#{EDIBLE}|sandwich|peach|pear|plum|carrot|pastry|leg|drumstick  =>  eat once
+phrase fall|drop into_step|in ?step beside|with|next_to|alongside|behind @A  =>  move rel=next_to need_target hold
+phrase fall into #step beside|with|next_to|alongside|behind @A  =>  move rel=next_to need_target hold
+phrase hang #{COAT}|{HAT} ?up|neatly|carefully ?on|by|from|over|beside|near|behind ?@O  =>  coat_off once
+phrase turn|flip|leaf|thumb ?through #page  =>  study_thing hold
+phrase dangle|wave|shake|brandish|flash|hold|flourish #{THING}|{WEAPON}|{EDIBLE} ?up|out in_front_of|before|under|at @T ?@Q  =>  toast_up need_target gaze once
+phrase make|take ?quick|wild|sudden #grab|snatch|swipe|reach for|at|toward|towards ?@T  =>  catch_thing once
+phrase shoo|usher|hustle|bundle|chase|herd|send|wave|throw|drive @A ?right|straight out|out_of ?the ?#room|chamber|door|hall|cell  =>  shoo_out need_target
+phrase shoo|chase|wave|send|drive|brush @A away|off|aside|along  =>  shoo_off need_target
+phrase sit|settle|sink|slide|drop|slump ?down on|to|onto #floor|ground with ?#{SELFW} #back against @O  =>  sit rel=against need_target hold
+phrase throw|toss|put|add|chuck|place|feed|drop|stack ?another|a|more #log|wood|firewood|kindling|coal|branch on|onto|into|to #fire|flame|hearth|brazier|ember|blaze|fireplace  =>  throw once
+phrase lace|unlace|tie|untie|fasten ?up #boot|shoe|bootlace|shoelace ?up  =>  touch part=hand tpart=foot self once
+phrase trace|follow|sketch|mark ?out #river|road|route|coast|coastline|border|map|rune|letter|word|sigil|symbol|inscription|carving|engraving|shape|name|circle|pattern ?on|in|into|across|along|with|over  =>  writing i=0.6 loop
+phrase draw|pull|tug|part|twitch|yank|close|open #curtain|drape|shutter|blind ?aside|back|open|shut|closed|apart  =>  work_at once
+phrase turn|spin ?right back|around ?around|back  =>  turn dir=around once
+phrase do|give|make|perform|execute #twirl|spin|pirouette  =>  turn dir=around n=2 once
+phrase clink|touch|tap|knock|bump|tap #mug|glass|cup|tankard|goblet|flagon ?together ?with|against|to ?@T  =>  toast_up once
+phrase raise|lift|hoist|tip {HELD} ?up|high ?in ?silent|mock ?toast|salute|greeting to|toward|towards|at @A  =>  toast_up need_target gaze once
+phrase slide|push|shove|roll|skid|nudge {HELD}|#{THING} across|over|along|down @O to|toward|towards @A  =>  give need_target gaze once
+phrase duck|hide|hunker|dive|drop|crouch|cower|shelter ?back ?down behind|beneath|under @O  =>  crouch rel=behind need_target gaze hold
+phrase pull|draw|drag up @O  =>  sit need_target hold
+phrase roll|spring|vault|flip|bounce ?back to|onto #foot  =>  stand hold
+phrase dip @A ?low|back|backward|backwards ?over|down  =>  dip_low need_target once
+phrase wipe|polish|clean|whet|sharpen|hone|oil|inspect ?down|off #{WEAPON} ?clean|dry|down ?on|with  =>  tend_blade loop
+phrase tighten|wrap|wind|tie|knot|change|adjust|check|apply|secure #bandage|dressing|splint|tourniquet|wound ?around|on|over|to @P  =>  hold others need_target gaze once
+phrase tighten|wrap|wind|tie|knot|change|adjust|check|apply|secure|clean #bandage|dressing|splint|tourniquet|wound  =>  touch context gaze once
+phrase pry|prise|peel|loosen|uncurl|unhook|work @P ?loose|open|free|away|off ?from|off|of  =>  hold others need_target gaze once
+phrase pop|pull|draw|remove|twist|work|yank|tug #cork|stopper ?out|off|free|loose ?of|from|with  =>  work_at once
+phrase uncork|unstopper|unscrew  =>  work_at once
+phrase fumble|fiddle|work|tinker|struggle|wrestle|fuss|busy ?#{SELFW} ?away with|at|on|over #lock|latch|pick|lockpick|knot|clasp|rope|chain|buckle|key|bolt|mechanism|puzzle|strap|lid  =>  work_at loop
+phrase pick|jimmy|force #lock|padlock  =>  work_at loop
+phrase face @T ?again|squarely|directly  =>  turn need_target weak hold
+phrase throw|fling|wrap|wind|put|slip|slide ?both #arm around|about @A  =>  hug need_target once
+phrase haul|pull|help|drag|heave|tug @A ?right|back|straight up|upright ?again ?from|off ?@O  =>  help_up need_target
+phrase duck|slip|dip|dart|squirm|wriggle|twist ?out|away under|beneath|from_under|out_from_under|from ?under @P ?and ?away  =>  move rel=past need_target once
+phrase put|set|place|jam|plant|settle|perch|drop #it ?back|down on|onto|atop|over #head|hair|brow  =>  hat_on once
+phrase turn|spin|wheel|veer|pivot ?sharply|slightly|hard ?to left|to_the_left|leftward  =>  turn dir=left once
+phrase turn|spin|wheel|veer|pivot ?sharply|slightly|hard ?to right|to_the_right|rightward  =>  turn dir=right once
 phrase blink ?hard|slowly|rapidly|again|away|back|up ?at ?@A  =>  blink once
 phrase blink twice|repeatedly|several|rapidly|furiously  =>  blink n=2 once
 phrase sob|weep|bawl|blubber ?openly|quietly|softly|uncontrollably|hysterically|helplessly ?into|against|on|over ?@T  =>  sobbing loop
@@ -2538,6 +2591,7 @@ phrase punch #air  =>  cheer once
 phrase throw|fling|raise|thrust|shoot|lift|punch #arm|hand|fist up|skyward|overhead|high|aloft|into_the_air|in_the_air|into|in ?triumph|victory|celebration|#air  =>  cheer once
 phrase cheer|whoop|celebrate|exult|rejoice  =>  cheer once
 phrase raise|lift|stick|shoot #hand|palm|finger ?up|high|aloft  =>  raise_hand own once
+phrase raise|lift|fling|throw|hold #arm ?up|high|aloft|wide ?above|over ?#head  =>  arms raised own hold
 phrase hold|put #hand|palm|finger up|high|aloft  =>  raise_hand own once
 phrase hold|put up #hand|palm|finger  =>  raise_hand own once
 # "they hold hands": each other's
