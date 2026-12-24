@@ -1,0 +1,52 @@
+# A mug that changes hands: turned over where it stands and left there, drunk from and put down
+# from a seat, taken out of someone's hand (it stays in theirs till it's taken).
+# In the room: two stools, a crate and a table with a mug and a bottle on it
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), scout
+#   Brann (male, he/him), blacksmith
+
+NARRATOR:
+*Brann sits on a stool at the table. Mira sits on the other stool.*
+? Brann sitting (stool)
+? Mira sitting (stool)
+
+NARRATOR:
+*Brann turns the mug slowly between his fingers.*
+? Brann holding mug
+? Brann sitting (stool)
+
+NARRATOR:
+*He rises and steps closer to you.*
+? Brann standing
+? Brann not holding mug
+? Brann near You 1.1
+
+NARRATOR:
+*Mira lifts the mug to her lips and takes a slow sip.*
+? + Mira drink t=mug
+? Mira holding mug
+? Mira sitting (stool)
+
+NARRATOR:
+*Mira slams her mug down.*
+? Mira not holding mug
+? Mira sitting (stool)
+
+NARRATOR:
+*She picks up her mug and swirls it, watching him over the rim.*
+? Mira holding mug
+? Mira sitting (stool)
+? + Mira look t=Brann
+
+NARRATOR:
+*Brann crosses the room and takes the mug from her hand.*
+? Brann holding mug
+? Mira not holding mug
+? Mira sitting (stool)
+
+NARRATOR:
+*Mira rises. She plucks the mug from his fingers and drinks.*
+? Mira holding mug
+? Brann not holding mug
+? Mira standing

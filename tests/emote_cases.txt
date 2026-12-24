@@ -5906,3 +5906,233 @@ I can't not take a quick glance at William.
 *His gloved fingers twitch at his sides.*
 @expect
 @end
+
+@case nor-steps-back
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira doesn't close her eyes or lean back.*
+@expect
+@end
+
+@case laugh-escapes-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William looks her over. A quiet laugh escapes him.*
+@expect
+[1] William look t=Mira hold
+[2] William laugh once
+@end
+
+@case hand-is-pale
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William's hand is warm and pale.*
+@expect
+@end
+
+@case giving-room-aside
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira steps aside, giving him room.*
+@expect
+[1] Mira move t=dir:aside once
+@end
+
+@case giving-room-only
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira smiles, giving him room.*
+@expect
+[1] Mira express smile once
+[1] Mira retreat t=William i=0.5 once
+@end
+
+@case hand-drifts-from-crate
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*His hand drifts from the crate.*
+@expect
+[1] William release t=crate once
+@end
+
+@case around-in-front
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira circles around in front of him.*
+@expect
+[1] Mira move t=William rel=front hold
+[1] Mira look t=William hold +
+@end
+
+@case raise-cup-named
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira lifts the mug to her lips.*
+@expect
+[1] Mira drink t=mug once
+@end
+
+@case turns-mug-fingers
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William turns the mug slowly between his fingers, his eyes lifting in a long stare.*
+@expect
+[1] William hold eff=finger t=mug spd=0.6 hold
+[1] William look t=mug hold +
+[1] William look once
+@end
+
+@case keep-his-pressed
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira's hands keep his pressed to her shoulders.*
+@expect
+[1] Mira hold eff=hand.both t=William.hand hold
+[1] Mira look t=William hold +
+@end
+
+@case holds-his-cheek
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her fingers hold his against her cheek.*
+@expect
+[1] Mira hold eff=finger t=William.hand hold
+[1] Mira look t=William hold +
+@end
+
+@case held-pinned-wall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William holds her pressed against the wall.*
+@expect
+[1] William push t=Mira obj=wall rel=against hold
+[1] William look t=Mira hold +
+@end
+
+@case back-into-chest
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira presses her back into his chest.*
+@expect
+[1] Mira lean t=William.chest hold
+@end
+
+@case shoulders-into-hands
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira presses her shoulders into his hands.*
+@expect
+@end
+
+@case his-back-to-wall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira presses his back against the wall.*
+@expect
+[1] Mira push t=William obj=wall rel=against hold
+@end
+
+@case shoulders-into-wall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira presses her shoulders into the wall.*
+@expect
+[1] Mira lean eff=shoulder.both t=wall hold
+@end
+
+@case is-behind
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira is right behind him.*
+@expect
+[1] Mira move t=William rel=behind hold
+@end
+
+@case is-not-behind
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira is no longer behind him.*
+@expect
+@end
+
+@case wall-is-behind
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The wall is behind her, and there is nobody beside her.*
+@expect
+@end
+
+@case cloak-his-thighs
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William waits, his cloak down around his thighs.*
+@expect
+@end
+
+@case with-legs-spread
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William leans against the table with his legs spread.*
+@expect
+[1] William lean t=table rel=against hold
+[1] William knees_apart hold
+@end
+
+@case feels-rubbed
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William feels his shoulders get rubbed.*
+@expect
+@end
+
+@case feels-tremble
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William feels his knees tremble.*
+@expect
+[1] William tremble i=0.6 loop
+@end
+
+@case meet-her-gaze
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira lifts William's chin to make him meet her gaze.*
+@expect
+[1] Mira hold t=William.chin rel=up hold
+[1] Mira look t=William hold +
+[1] William look t=Mira.eyes hold
+@end
+
+@case bares-nape
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira sweeps her hair aside to bare the back of her neck.*
+@expect
+[1] Mira stroke t=Mira.hair once
+[1] Mira lower_head i=0.6 hold
+@end

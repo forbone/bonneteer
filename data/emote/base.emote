@@ -1516,6 +1516,7 @@ phrase gape|gawk at @T  =>  look need_target hold + express surprised
 phrase stare at|into|toward|towards|over_at|across_at|down_at|up_at|upon @T  =>  look i=1.2 need_target hold
 phrase look|gaze|peer|stare at|into|upon|on|toward|towards|to|over_at|across_at|down_at|up_at|back_at|round_at|around_at @T  =>  look need_target hold
 phrase look|eye|study|measure|watch @A up_and_down  =>  look need_target hold
+phrase look|eye|size|check|scan|run ?#eye|gaze ?over @A over|up ?slowly|once|briefly|again  =>  look need_target hold
 phrase watch|study|regard|eye|observe|survey|scrutinize|scrutinise|examine|inspect|appraise|assess|consider|size|follow|track|fix|stare|gaze|search|scan|contemplate|beholds|behold @T  =>  look need_target hold
 # "watches the conflict play out across his face", "sees the hurt flicker over her face"
 phrase watch|study|see|observe|read|catch|notice play|flicker|flit|pass|cross|war|move|settle|dawn|ripple|twist ?out|over|across ?across|over|on|in @P  =>  look need_target hold
@@ -1622,6 +1623,8 @@ phrase lower|bow|hang|drop|duck|tuck|dip #head|chin|face  =>  lower_head own hol
 phrase #head|chin bow|hang|lower|droop|sink|drop|dip  =>  lower_head hold
 
 # a throat bared: the head tipped back
+# (the back of the neck is what shows with the head bowed, the throat with it tipped back)
+phrase bare|expose|offer|show|reveal #nape  =>  lower_head i=0.6 own hold
 phrase bare|expose|offer|arch|crane|bend|stretch|tip|tilt #throat|neck ?to|for|toward|towards|back ?@T  =>  raise_head i=1.2 own hold
 phrase tip|tilt|lift|raise|angle #face|mouth up|upward|upwards ?to|toward|towards ?@T  =>  raise_head gaze hold
 phrase tilt|tip|cant|angle|incline #face|forehead|jaw ?toward|towards|to|into ?@T  =>  tilt_head gaze once
@@ -1965,6 +1968,7 @@ phrase fill|refill|top_up|top_off @O ?with ?{HELD}  =>  pour gaze once
 phrase pour|fill|refill ?#{SELFW} ?a|another #measure|dram|shot|swig|tot  =>  drink i=0.6 once
 phrase drink|sip|swig|quaff|gulp|guzzle|slurp|nurse|drain|chug|knock_back|toss_back ?deeply|deep|long ?from|of|at ?@T  =>  drink once
 phrase take #sip|swig|drink|gulp|pull|draught ?from|of ?@T  =>  drink once
+phrase raise|lift|bring|tip @O ?back to #lip|mouth  =>  drink once
 phrase raise|lift|bring|tip #mug|tankard|cup|goblet|bottle|flask|glass|drink|vial ?to #lip|mouth  =>  drink once
 phrase raise|lift #mug|tankard|cup|goblet|bottle|flask|glass|drink ?in ?a #toast|salute  =>  drink once
 
@@ -1975,6 +1979,10 @@ phrase raise|lift #mug|tankard|cup|goblet|bottle|flask|glass|drink ?in ?a #toast
 phrase tug|pull|adjust|fiddle|fidget|pick|straighten|smooth|toy|fuss|tighten ?up|down|absently|nervously at|on|with #glove|gauntlet|cuff|sleeve  =>  stroke own self part=hand n=1 once
 phrase adjust|straighten|smooth|tighten #glove|gauntlet|cuff|sleeve  =>  stroke own self part=hand n=1 once
 phrase work|tug|pull|undo|unlace|unbuckle|unfasten|unbutton|unhook|unclasp|unknot|unwrap|unwind|loosen|open|untie|fumble|pick|pry|prise|peel|strip|ease|push|shove|drag|yank|slide|tear|rip|hitch|lift|raise|bunch|rumple|part|fiddle|wrestle|shrug|slip ?at|with|off|open|down|up #{CLOTHES} ?loose|open|free|off|down|up|aside|apart|undone|higher|lower|away ?with ?@E  =>  stroke context gaze n=1 once
+# "his hand drifts from the crate": off it (and not on whatever it left)
+phrase #hand|palm|finger|fingertip|arm slide|drift|lift|leave|move|fall|drop|slip|come|pull|stray ?slowly ?away|up|back from|off @O  =>  release need_target once
+phrase #hand|palm|finger|fingertip|arm slide|drift|lift|leave|move|drop|slip|come|stray ?slowly ?away|up|back from|off @O to|onto|over|around|up_to @P  =>  place need_target gaze hold
+phrase #hand|palm|finger|fingertip hover|linger|hang|pause|stop|float ?just|only|an_inch|inches ?near|beside|above|over|from|by|close_to @P  =>  place i=0.4 need_target gaze hold
 # a hand moving on over someone: "my hand slides up her stomach", "the other trailing down your chest"
 # "slides up to the back of your neck": that's where it ends up, and it stays there
 phrase #hand|palm|finger|fingertip|thumb slide|glide|skim|run|travel|wander|drift|move|sweep|roam|slip|creep|inch|dip|sink|venture|stray|rise|lift|reach|come|go ?slowly|gently|lightly ?down|up|back|around|over|lower|higher|to_rest up_to|to @P  =>  place gaze hold
@@ -1999,6 +2007,8 @@ phrase #lip|mouth|tongue move|travel|drift|wander|trail|slide|work|dip|follow|ke
 phrase kiss|nibble|lick|nip|work|mouth|trail|nuzzle ?#{SELFW} #way|path|line|trail ?down|up|along|across|over|lower|toward|towards|to ?@P  =>  kiss tpart=neck context once
 phrase seal|fasten|lock|close #mouth|lip over|on|around|against @T  =>  kiss need_target gaze hold
 phrase keep|hold|press #mouth|lip at|on|against|to|near|over @T  =>  kiss need_target gaze hold
+# "her fingers hold his against her cheek" (his hand, that hers is over)
+phrase #hand|finger|palm hold|keep|trap|pin @A against|to|on  =>  hold need_target gaze hold
 # a grip that tightens: "her grip in your hair tightens", "the hand in your hair becomes a fist"
 phrase #grip|hold|grasp|hand|finger|fist|thumb ?in|on|around|at|against ?@T tighten|firm|harden|strengthen|clench|squeeze  =>  hold i=1.2 context hold
 phrase #hand|finger in|on|around|at|against @T become|turn|curl|clench ?into #fist  =>  hold i=1.2 need_target hold
@@ -2198,7 +2208,7 @@ phrase bring|fetch|get|carry|take @A {HELD}  =>  hold carry once
 phrase pick|scoop|snatch|lift|grab|take|fetch|hoist|heft|pluck|wrest|prise ?up {HELD} ?up ?from|off ?@O  =>  hold need_target hold
 phrase squeeze|press @T  =>  hold i=0.8 need_target gaze once
 phrase turn|roll|twist|spin|rotate @H over|around|about|in  =>  hold need_target gaze hold
-phrase turn|roll|twist|spin|rotate|twirl {HELD} ?slowly|idly|absently|lazily between|in|through #finger|hand|palm  =>  hold need_target gaze hold
+phrase turn|roll|twist|spin|rotate|twirl {HELD} ?slowly|idly|absently|lazily between|in|through #finger|hand|palm  =>  hold part=finger need_target gaze hold
 phrase examine|inspect|study|weigh|toss|juggle|flip|heft|admire|eye @H  =>  hold need_target gaze hold
 phrase link|hook|loop|thread #arm through|with @A  =>  hold tpart=arm need_target hold
 # holding hands with someone: theirs, not "hands" of whoever came up last
@@ -2344,7 +2354,7 @@ phrase lean|slouch|slump|rest|prop|recline|loll|sag|settle ?#{SELFW} ?back|backw
 phrase return|bring|turn|drag|tear|shift|move|swing #gaze|eye|attention|look|stare ?back to|toward|towards|onto|on @T  =>  look need_target hold
 phrase lean|slouch|slump|press|rest|prop|recline|loll|sag|sink|settle|flatten|collapse|fall back ?against|on|onto|upon|into @O  =>  lean need_target hold
 phrase lean|slouch|slump|press|rest|prop|recline|loll|sag|sink|settle|flatten|collapse|fall|nestle|snuggle|huddle ?#{SELFW} ?back|heavily ?against|on|onto|upon|into @T  =>  lean need_target hold
-phrase rest|press|put|set|brace|plant #back|shoulder|hip|side|weight ?back against|on|to|onto @O  =>  lean need_target hold
+phrase rest|press|put|set|brace|plant #back|shoulder|hip|side|weight ?back against|on|to|onto|into @O  =>  lean need_target hold
 # ("leans back on the bench" is a direction, not her back: below)
 phrase lean #shoulder|hip|side|weight ?back against|on|to|onto @O  =>  lean need_target hold
 phrase lean|bend|stoop ?in|over|down|forward|closer close|closer|nearer|in|toward|towards|over|across ?to ?@T  =>  lean dir=forward gaze once
@@ -2402,6 +2412,10 @@ phrase leave ?some|enough|a_little ?more #room|space|gap|place for|between|besid
 # "shifts forward on the mattress", "scoots forward on the bench": a lean where they sit, not a step
 phrase shift|scoot|slide|ease|inch|edge|settle ?#{SELFW} forward on|upon|atop #bed|mattress|bench|seat|cushion|couch|sofa|chair|stool|cot|pallet|bedroll|blanket|fur|log|crate|chest|ledge|edge|lap|knee  =>  lean dir=forward once
 phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold weak
+# "moves around in front of you", "circles round to face him": there, not round and round
+phrase {MV}|come|circle ?slowly|quietly|quickly ?back around|round to_face @T  =>  move rel=front need_target gaze hold
+phrase {MV}|come|circle ?slowly|quietly|quickly ?back ?around|round in_front_of @T  =>  move rel=front need_target gaze hold
+phrase {MV}|come|circle ?slowly|quietly|quickly ?back around|round to @P  =>  move rel=to need_target gaze hold
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer in_front_of|before|ahead_of|opposite|across_from @T  =>  move rel=front need_target gaze hold
 phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|forward|closer in_front_of|before|ahead_of|opposite|across_from @T  =>  move rel=front need_target gaze hold weak
 # "steps around into your line of sight": in front of whoever they're with
@@ -2410,6 +2424,10 @@ phrase {MV}|come|swing ?back ?around|round ?into|in_front_of|across #line|sight|
 phrase {MV}|circle|swing|loop|curve|come ?back around|round to #front  =>  move rel=front gaze hold
 # "walks up close to her": up to her, facing her (not side by side, as "next to" is)
 phrase {MV} ?#{SELFW} ?right|over|back|slowly up close_to|closer_to @T  =>  move rel=to near=0.5 need_target gaze hold
+# where someone is said to be ("Mira is behind him, her hands on his shoulders")
+phrase is|was|are|were|am|be ?right|close|just|directly|now|still|already behind @A  =>  move rel=behind need_target hold weak
+phrase is|was|are|were|am|be ?right|close|just|directly|now|still|already beside|next_to|alongside @A  =>  move rel=next_to need_target hold weak
+phrase is|was|are|were|am|be ?right|close|just|directly|now|still|already in_front_of @A  =>  move rel=front need_target hold weak
 # "he's suddenly at your side"
 phrase suddenly|abruptly|instantly ?right|there|back behind @T  =>  move rel=behind spd=1.5 need_target hold
 phrase suddenly|abruptly|instantly ?right|there|back in_front_of|before @T  =>  move rel=front spd=1.5 need_target gaze hold
@@ -2457,7 +2475,8 @@ phrase take ?a|one|two #step|pace|stride|half-step aside|sideways|to_the_side|to
 phrase take|step|move|shift|slide|edge|sidle ?a|one|two #step|pace|stride|half-step|foot|bit left|to_the_left  =>  move dir=left once
 phrase take|step|move|shift|slide|edge|sidle ?a|one|two #step|pace|stride|half-step|foot|bit right|to_the_right  =>  move dir=right once
 # "giving him room", "gives her some space": a step back
-phrase give|allow|leave|grant @A ?some ?more #room|space|distance  =>  retreat i=0.5 once weak
+phrase give|allow|leave|grant @A ?some ?more #distance|space  =>  retreat i=0.5 once weak
+phrase give|allow|leave|grant @A ?some|enough ?more #room  =>  retreat i=0.5 once weak
 phrase walk|storm|stride|march|stomp|stalk|head|wander|stroll|drift|go away|off|out  =>  retreat i=2 once
 phrase leave  =>  retreat i=2 once
 phrase slow|quicken|ease|steady ?down|off|up #pace|rhythm|tempo|movement|motion|stroke|step|stride  =>  nothing

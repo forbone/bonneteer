@@ -1,0 +1,66 @@
+# Hands that stay where they've been put: through a squeeze, with someone else's over them, and
+# till the other one goes. Whose legs, whose neck, whose gaze, and where someone "is".
+# In the room: two stools, a crate and a table with a mug and a bottle on it
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), scout
+#   Brann (male, he/him), blacksmith
+
+YOU:
+I walk up close to Mira and place my hand on her shoulder.
+? You near Mira 0.8
+? You hand near Mira chest 0.35
+
+YOU:
+I place both of my hands on her shoulders, squeezing them gently.
+? You hand near Mira chest 0.35
+
+NARRATOR:
+*Mira's back arches a little, pressing her shoulders into the adventurer's hands.*
+? You hand near Mira chest 0.35
+? - Mira hold
+? Mira upright
+
+NARRATOR:
+*Mira laughs low in her throat. Her hands settle over his, pressing them harder against her.*
+? + Mira place t=You.hand
+? You hand near Mira chest 0.35
+? Mira upright
+
+NARRATOR:
+*Mira's head tips back, though her hands keep his pressed to her shoulders.*
+? - Mira arms
+? You hand near Mira chest 0.35
+? Mira upright
+
+NARRATOR:
+*Mira steps back.*
+? You not near Mira 1.0
+
+NARRATOR:
+*Brann goes to the table and leans back against it with his legs spread, watching the adventurer.*
+? Brann leaning on the edge (table)
+? + Brann knees_apart
+? - You knees_apart
+
+NARRATOR:
+*Mira comes back. She lifts the adventurer's chin just enough to make him meet her gaze.*
+? + You look t=Mira
+? - You move
+
+NARRATOR:
+*She turns, sweeping her hair aside to bare the back of her neck.*
+? + Mira lower_head
+? - Mira raise_head
+
+NARRATOR:
+*The adventurer is bent over the table, his cloak down around his thighs. Mira is behind him, her hands on his shoulders.*
+? You leaning on it (table)
+? + Mira move t=You
+? - Mira t=Brann
+? Mira near You 0.9
+
+YOU:
+I sigh as I feel my shoulders get rubbed.
+? - You touch
+? You leaning on it (table)
