@@ -1,6 +1,6 @@
 /* stage_test.c - plays a chat log on the emote stage, headless, and says where everyone ends up.
  *
- *   stage_test LOG... [--check] [--score]
+ *   stage_test LOG... [--check] [--score] [--floor PCT] [--minimum FILE]
  *
  * The log is a recorded conversation (a "# People:" header, then NARRATOR: / YOU: messages,
  * as emote_test --logs reads them). The player is "You", unless a "# The player: Ada (he/him)"
@@ -55,7 +55,9 @@
  * totals are printed at the end: expectations that hold, and messages whose expectations all
  * hold. --score prints only the expectations (not the full report) and exits 0; with --floor PCT
  * it exits 1 if fewer than PCT% of the expectations hold (the scenes' floor, so the score can rise
- * but not silently fall).
+ * but not silently fall). --minimum FILE does that log by log: each line of the file is a log's name,
+ * a tab and how many of its expectations must hold (tools/st_chat.py run keeps one for your own
+ * chats), and it exits 1 if any log holds fewer, or can't be scored.
  *
  * "# In the room: the demo room" plays it in the viewer's room instead (viewer/demo_room.h: its
  * walls, its furniture with the mug and the bottle on the table, everyone where the web demo starts
@@ -459,13 +461,18 @@ static const char *word(const char *s, int *len)
 }
 
 /* the first prop on the stage of that kind (its name, as props.c gives it), or -1 */
-static int prop_on_stage(const EmoteStage *st, const char *name, int len)
+static int prop_on_stage(const EmoteStage *st, const char *name, int len, const StageActor *a)
 {
+    /* (two benches: the one nearest whoever it's about) */
+    int best = -1;
+    float bd = 1e9f;
     for (int i = 0; i < st->propCount; i++) {
         const char *n = prop_info((PropKind)st->props[i].castProp)->name;
-        if ((int)strlen(n) == len && !strncmp(n, name, (size_t)len)) return i;
+        if ((int)strlen(n) != len || strncmp(n, name, (size_t)len)) continue;
+        float d = a ? Vector2Distance((Vector2){ a->ch->position.x, a->ch->position.z }, (Vector2){ st->props[i].pos.x, st->props[i].pos.z }) : 0.0f;
+        if (d < bd) { bd = d; best = i; }
     }
-    return -1;
+    return best;
 }
 
 /* "? box on table": rest is " on table" or " not on table" */
@@ -481,7 +488,7 @@ static bool check_prop(const EmoteStage *st, int pi, const char *rest, char *why
     }
     int m;
     const char *o = word(rest + 3, &m);
-    int qi = prop_on_stage(st, o, m);
+    int qi = prop_on_stage(st, o, m, NULL);
     if (qi < 0) {
         snprintf(why, (size_t)whySize, "no %.*s in the room", m, o);
         return false;
@@ -568,7 +575,7 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
     int n;
     const char *w = word(e, &n);
     int ai = actor_named(st, w, n);
-    int pi = ai < 0 ? prop_on_stage(st, w, n) : -1;
+    int pi = ai < 0 ? prop_on_stage(st, w, n, NULL) : -1;
     if (pi >= 0) return check_prop(st, pi, w + n, why, whySize);
     if (ai < 0) {
         snprintf(why, (size_t)whySize, "nobody called %.*s", n, w);
@@ -617,10 +624,10 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
             }
         ok = d <= lim;
         snprintf(why, (size_t)whySize, "%.2f m apart", d);
-    } else if (pa >= 0 && m1 == 4 && !strncmp(w1, "near", 4) && actor_named(st, w2, m2) < 0 && prop_on_stage(st, w2, m2) >= 0) {
+    } else if (pa >= 0 && m1 == 4 && !strncmp(w1, "near", 4) && actor_named(st, w2, m2) < 0 && prop_on_stage(st, w2, m2, a) >= 0) {
         /* "foot near chest 0.3": a part of one (the nearer hand or foot) within that far of the
          * box a thing fills (its top, say: a boot resting on it) */
-        const EmoteStageProp *p = &st->props[prop_on_stage(st, w2, m2)];
+        const EmoteStageProp *p = &st->props[prop_on_stage(st, w2, m2, a)];
         float lim = 0.3f;
         if (w2[m2]) lim = (float)atof(w2 + m2);
         float d = 1e9f;
@@ -637,7 +644,7 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
     } else if (!strncmp(rest, "near ", 5)) {
         int m;
         const char *o = word(rest + 5, &m);
-        int bi = actor_named(st, o, m), pi = bi < 0 ? prop_on_stage(st, o, m) : -1;
+        int bi = actor_named(st, o, m), pi = bi < 0 ? prop_on_stage(st, o, m, a) : -1;
         if (bi < 0 && pi < 0) {
             snprintf(why, (size_t)whySize, "nobody called %.*s", m, o);
             return false;
@@ -653,7 +660,7 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
         int m;
         const char *o = word(rest + 7, &m);
         Vector3 at = a->ch->position, to;
-        int bi = actor_named(st, o, m), pi = prop_on_stage(st, o, m);
+        int bi = actor_named(st, o, m), pi = prop_on_stage(st, o, m, a);
         if (m == 4 && !strncmp(o, "door", 4) && st->world.door) {
             Vector3 n;
             st->world.door(st->world.user, at, &to, &n);
@@ -719,30 +726,54 @@ static const char *base_name(const char *path)
 
 static int run_log(const char *path, bool check, bool score);
 
+/* how many expectations of a log must hold, by --minimum's file; -1 if it isn't in it */
+static int minimum_for(const char *list, const char *path)
+{
+    const char *name = base_name(path);
+    size_t n = strlen(name);
+    for (const char *l = list; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL)
+        if (!strncmp(l, name, n) && l[n] == '\t') return atoi(l + n + 1);
+    return -1;
+}
+
 int main(int argc, char **argv)
 {
     const char *paths[256];
     int np = 0;
     bool check = false, score = false;
     float floorPct = -1.0f;
+    const char *minimumFile = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--check")) check = true;
         else if (!strcmp(argv[i], "--score")) score = true;
         else if (!strcmp(argv[i], "--chunks")) emote_debug_chunks = true;   /* each clause's chunks and matches, to stderr */
         else if (!strcmp(argv[i], "--floor") && i + 1 < argc) floorPct = (float)atof(argv[++i]);
+        else if (!strcmp(argv[i], "--minimum") && i + 1 < argc) minimumFile = argv[++i];
         else if (np < 256) paths[np++] = argv[i];
     }
     if (!np) {
-        fprintf(stderr, "usage: stage_test LOG... [--check] [--score]\n");
+        fprintf(stderr, "usage: stage_test LOG... [--check] [--score] [--floor PCT] [--minimum FILE]\n");
         return 2;
     }
+    char *minimum = minimumFile ? read_file(minimumFile) : NULL;
+    if (minimumFile && !minimum) printf("no %s yet: nothing to hold the logs to\n", minimumFile);
+    int below = 0;
+    static char belowText[4096];
     SetTraceLogLevel(LOG_WARNING);
     SetConfigFlags(FLAG_WINDOW_HIDDEN);
     InitWindow(320, 200, "stage_test");
     int rc = 0;
     for (int i = 0; i < np; i++) {
+        int held = g_expectOk;
         int r = run_log(paths[i], check, score);
         if (r > rc) rc = r;
+        held = g_expectOk - held;
+        int want = minimum ? minimum_for(minimum, paths[i]) : -1;
+        if (held < want) {
+            below++;
+            size_t n = strlen(belowText);
+            snprintf(belowText + n, sizeof belowText - n, "BELOW ITS MINIMUM: %s holds %d, and held %d\n", base_name(paths[i]), held, want);
+        }
     }
     if (np > 1 || score) printf("\n");
     printf("%d problem%s\n", g_problems, g_problems == 1 ? "" : "s");
@@ -751,6 +782,9 @@ int main(int argc, char **argv)
         printf("expectations: %d of %d hold (%.0f%%); messages with every expectation holding: %d of %d (%.0f%%)\n",
                g_expectOk, g_expect, 100.0 * g_expectOk / g_expect, g_msgsOk, g_msgs, 100.0 * g_msgsOk / g_msgs);
     CloseWindow();
+    free(minimum);
+    printf("%s", belowText);
+    if (below) return 1;
     if (score) {
         if (rc == 2) return 2;
         if (floorPct >= 0.0f && g_expect && 100.0f * (float)g_expectOk / (float)g_expect < floorPct) {

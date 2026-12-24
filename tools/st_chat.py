@@ -3,7 +3,7 @@
 
     python tools/st_chat.py import CHAT.jsonl [--out CASE.txt] [--name OLD=NEW]... [--player "Dorian he"] [--people "Wren she"]...
     python tools/st_chat.py import GAME_LOG.txt [--out CASE.txt] [--name OLD=NEW]... [--player he] [--flags DIR]
-    python tools/st_chat.py run [CASE.txt...] [--no-record]
+    python tools/st_chat.py run [CASE.txt...] [--no-record] [--fails] [--lower]
     python tools/st_chat.py history [CASE.txt...] [--last N]
     python tools/st_chat.py view CHAT.jsonl [--from N] [--fixes] [--mute] [--screenshot FILE [--after S]]
     python tools/st_chat.py view GAME_LOG.txt|CASE.txt [--from N] [--mute] [--screenshot FILE [--after S]]
@@ -58,7 +58,11 @@ run plays the cases (tests/chats/*.txt, the shared ones, and tests/chats/local/*
 stage_test and prints, for each, the expectations that hold, the messages whose expectations all
 hold, the problems and the messages where bodies went into each other, with the change since the
 last run. Each run is added to tests/chats/local/history.tsv (ignored too), so you can see how
-bonneteer does on your chats as it changes: history prints that.
+bonneteer does on your chats as it changes: history prints that. It also lists the expectations that
+held last time and fail now (a score can hide them, when others began to hold), and keeps the most
+that ever held of each case in tests/chats/local/minimum.tsv: ctest's stage_chats_local fails when a
+case holds fewer. It only goes up by itself. When you've taken out an expectation that was wrong,
+run --lower sets it to what holds now.
 
 view plays the chat itself through in bonneteer's viewer (bonneteer_viewer --chat), message after
 message as the plug-in plays it, speech and all. --from N starts at the Nth message (the ones
@@ -91,6 +95,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHATS = os.path.join(ROOT, 'tests', 'chats')
 LOCAL = os.path.join(CHATS, 'local')
 HISTORY = os.path.join(LOCAL, 'history.tsv')
+MINIMUM = os.path.join(LOCAL, 'minimum.tsv')   # the most of each case's expectations that ever held
+FAILS = os.path.join(LOCAL, 'fails.tsv')       # which ones failed in the last run that was kept
 
 # speech: straight, curly and angle quotes, on one line
 SPEECH = re.compile(r'"[^"\n]*"|“[^”\n]*”|«[^»\n]*»')
@@ -839,7 +845,30 @@ def change(now, before, key, good_up=True):
     return f' ({"+" if d > 0 else ""}{d}{"" if better else " worse"})'
 
 
-def run(paths, record, verbose):
+def read_pairs(path):
+    """{case: [text...]} from a file of 'case<tab>text' lines"""
+    d = {}
+    if os.path.exists(path):
+        for ln in open(path, encoding='utf-8'):
+            k, tab, v = ln.rstrip('\n').partition('\t')
+            if tab:
+                d.setdefault(k, []).append(v)
+    return d
+
+
+def write_pairs(path, d):
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        for k in sorted(d):
+            f.writelines(f'{k}\t{v}\n' for v in d[k])
+
+
+def expectation(fail):
+    """'#8: ? Mira near William' of a FAIL line (without the case's name and what it was instead)"""
+    m = re.search(r'(#\d+: \? .*?)(?:  \(.*)?$', fail)
+    return m.group(1) if m else fail
+
+
+def run(paths, record, verbose, lower=False):
     paths = cases(paths)
     if not paths:
         sys.exit('no cases: import a chat first (python tools/st_chat.py import CHAT.jsonl)')
@@ -850,7 +879,8 @@ def run(paths, record, verbose):
     when = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     state = git_state()
     total = {'held': 0, 'checks': 0, 'msgs_ok': 0, 'msgs': 0, 'problems': 0, 'into': 0}
-    rows, bad = [], 0
+    rows, bad, below = [], 0, 0
+    minimum, failing = read_pairs(MINIMUM), read_pairs(FAILS)
     for p in paths:
         name = case_name(p)
         s = score(stage_test, p)
@@ -864,8 +894,19 @@ def run(paths, record, verbose):
               f'{change(s["msgs_ok"], before, "msgs_ok")}; {s["problems"]} problems'
               f'{change(s["problems"], before, "problems", False)}; bodies into each other in {s["into"]} messages'
               f'{change(s["into"], before, "into", False)}')
-        for f in s['fails'] if verbose else []:
-            print('    ' + f)
+        base = os.path.basename(p)
+        most = int(minimum.get(base, ['0'])[0])
+        if s['held'] < most and not lower:
+            below += 1
+            print(f'    BELOW ITS MINIMUM: {most} held once')
+        was = failing.get(base)
+        for f in s['fails']:
+            new = was is not None and expectation(f) not in was
+            if verbose or new:
+                print(('    NEWLY ' if new else '    ') + f)
+        if s['checks']:
+            minimum[base] = [str(s['held'] if lower else max(most, s['held']))]
+            failing[base] = [expectation(f) for f in s['fails']] or ['']
         for k in total:
             total[k] += s[k]
         rows.append([when, state, name] + [str(s[k]) for k in HEADER[3:]])
@@ -881,8 +922,10 @@ def run(paths, record, verbose):
                 f.write('\t'.join(HEADER) + '\n')
             for r in rows:
                 f.write('\t'.join(r) + '\n')
+        write_pairs(MINIMUM, minimum)
+        write_pairs(FAILS, failing)
         print(f'(added to {os.path.relpath(HISTORY)}, bonneteer {state})')
-    return 1 if bad else 0
+    return 1 if bad or below else 0
 
 
 def history(paths, last_n):
@@ -1034,6 +1077,8 @@ def main():
     r.add_argument('cases', nargs='*', help='the cases (default tests/chats/*.txt and tests/chats/local/*.txt)')
     r.add_argument('--no-record', action='store_true', help="don't add this run to the history")
     r.add_argument('--fails', action='store_true', help='list the expectations that fail')
+    r.add_argument('--lower', action='store_true',
+                   help='let the minimums go down to what holds now (after taking out expectations that were wrong)')
     h = sub.add_parser('history', help='how the cases scored, run by run')
     h.add_argument('cases', nargs='*')
     h.add_argument('--last', type=int, default=20, help='this many runs of each (default 20)')
@@ -1057,7 +1102,7 @@ def main():
         import_chat(a.chat, a.out or default_case(a.chat), person(a.player) if a.player else None,
                     [person(p) for p in a.people], a.name)
     elif a.cmd == 'run':
-        sys.exit(run(a.cases, not a.no_record, a.fails))
+        sys.exit(run(a.cases, not a.no_record, a.fails, a.lower))
     elif a.cmd == 'history':
         sys.exit(history(a.cases, a.last))
     elif a.cmd == 'view' and not a.chat.lower().endswith('.jsonl'):

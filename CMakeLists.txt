@@ -254,8 +254,9 @@ if(BONNETEER_STAGE)
         set_tests_properties(stage_scenes PROPERTIES LABELS stage)
         # tests/chats: whole chats played with the SillyTavern plug-in (tools/st_chat.py imports them).
         # The shared ones are scored against a floor, as the scenes are: raise it when they do better.
-        # tests/chats/local holds your own (git ignores it): scored and reported, never failed on a
-        # score, as nobody else has them. Rerun CMake after adding a case.
+        # tests/chats/local holds your own (git ignores it): each fails if fewer of its expectations
+        # hold than ever did (minimum.tsv there, which st_chat.py run raises). Rerun CMake after adding
+        # a case.
         file(GLOB BONNETEER_CHATS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/chats/*.txt)
         if(BONNETEER_CHATS)
             add_test(NAME stage_chats COMMAND stage_test ${BONNETEER_CHATS} --score --floor 0 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -263,7 +264,8 @@ if(BONNETEER_STAGE)
         endif()
         file(GLOB BONNETEER_LOCAL_CHATS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/chats/local/*.txt)
         if(BONNETEER_LOCAL_CHATS)
-            add_test(NAME stage_chats_local COMMAND stage_test ${BONNETEER_LOCAL_CHATS} --score WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME stage_chats_local COMMAND stage_test ${BONNETEER_LOCAL_CHATS} --score
+                     --minimum ${CMAKE_CURRENT_SOURCE_DIR}/tests/chats/local/minimum.tsv WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
             set_tests_properties(stage_chats_local PROPERTIES LABELS "stage;local")
         endif()
 

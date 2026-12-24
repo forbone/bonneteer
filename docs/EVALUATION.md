@@ -52,7 +52,7 @@ python tools/st_chat.py run
 python tools/st_chat.py history
 ```
 
-The ctest `stage_chats` scores the shared chats against a floor; `stage_chats_local` scores your own and only reports.
+The ctest `stage_chats` scores the shared chats against a floor; `stage_chats_local` scores your own, each against the most of its expectations that ever held.
 
 ## Correctness
 

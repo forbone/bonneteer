@@ -56,7 +56,7 @@ python tools/st_chat.py history         # how each case scored, run by run
 
 `run` prints, for each case, the expectations that hold, the messages whose expectations all hold, the problems `stage_test` finds without being told (someone inside a crate, two bodies merged, a body through a wall) and the messages where bodies went into each other on the way, each with the change since the last run. Every run is added to `tests/chats/local/history.tsv`, with the bonneteer commit it ran on (`+` when `src/`, `data/`, `mods/` or `viewer/` had changes not yet committed), so you can see what a change did to your chats, and how they do over time.
 
-`ctest` plays them too: `stage_chats` scores the shared cases against a floor, and `stage_chats_local` scores yours (it only reports; it can't fail on a score, as nobody else has your chats). Run CMake again after adding a case, so `ctest` sees it.
+`ctest` plays them too: `stage_chats` scores the shared cases against a floor, and `stage_chats_local` scores yours, each against the most of its expectations that ever held (`tests/chats/local/minimum.tsv`, which `run` keeps and only raises): it fails if any of them holds fewer. `run` also names every expectation that held last time and doesn't now, which a total can hide. After taking out an expectation that was wrong, `run --lower` sets the minimums to what holds now. Run CMake again after adding a case, so `ctest` sees it.
 
 To watch a chat play instead, message by message as the plug-in plays it:
 
