@@ -7569,3 +7569,117 @@ I can't not take a quick glance at William.
 [1] Mira look t=barrel hold +
 [1] Mira kick eff=foot t=barrel i=0.4 once
 @end
+
+@case torch-into-the-darkness
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*He thrusts the torch into the darkness.*
+@expect
+[1] William raise_hand hold
+@end
+
+@case pulls-the-lever
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William pulls the lever.*
+@expect
+[1] William work_at once
+@end
+
+@case checks-door-then-window
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William checks the door, then the window.*
+@expect
+[1] William look t=door hold
+[2] William look t=window hold
+@end
+
+@case knocks-twice
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William knocks twice, then waits.*
+@expect
+[1] William knock t=door n=2 once
+@end
+
+@case snaps-the-book-shut
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira snaps the book shut.*
+@expect
+[1] Mira work_at once
+@end
+
+@case bolts-the-door
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She throws the bolt on the door.*
+@expect
+[1] Mira work_at t=door once
+@end
+
+@case leans-on-his-staff
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William leans on his staff.*
+@expect
+[1] William lean t=dir:forward hold
+@end
+
+@case catches-himself
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*He stumbles over the stool and catches himself on the table.*
+@expect
+[1] William approach t=stool once
+[1] William look t=stool hold +
+[1] William stagger loop +
+[1] William place eff=hand t=table once
+@end
+
+@case up-the-stairs
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira races up the stairs.*
+@expect
+[1] Mira climbing once
+@end
+
+@case folds-it-in-half
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*He scribbles a note and folds it in half.*
+@expect
+[1] William writing loop
+[1] William work_at i=0.55 once
+@end
+
+@case hair-out-of-her-face
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She blows a strand of hair out of her face.*
+@expect
+[1] Mira blow once
+@end
+
+@case kicks-off-her-boots
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira kicks off her boots and stretches out on the bed.*
+@expect
+[1] Mira kick eff=foot.both i=0.35 once
+[1] Mira lie t=bed hold
+@end

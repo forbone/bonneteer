@@ -1537,6 +1537,9 @@ behaviour blow_out
     blow once
 end
 
+behaviour knock_door
+    knock t=door once
+end
 behaviour take_from
     move t=@ rel=next_to hold
     touch eff=hand t=@ once
@@ -2970,7 +2973,8 @@ phrase straighten ?up ?from|off ?@O  =>  stand weak hold
 phrase rise|get_up|stand_up ?up|from|off ?@O  =>  stand hold
 phrase be ?already|still|back on #foot  =>  stand hold
 phrase stand|get|leap|spring|jump|shoot|pop up  =>  stand hold
-phrase straighten|draw|pull ?#{SELFW} ?up|to|upright ?full|her|his|their ?#height  =>  stand i=1.3 hold
+phrase straighten ?#{SELFW} ?up|to|upright ?full|her|his|their ?#height  =>  stand i=1.3 hold
+phrase draw|pull #{SELFW} ?up|to|upright ?full|her|his|their ?#height  =>  stand i=1.3 hold
 phrase stand ?up|upright|tall|straight|still|at_attention|firm|stiffly|rigidly|motionless  =>  stand hold
 # on a part of someone: a knee or a thigh (sat on like a seat; someone standing goes down on one
 # knee for it), their shoulders, their chest or back (astride); sitting back on your own knees kneels
@@ -3395,6 +3399,26 @@ phrase clear|make #space|spot|room|gap ?for ?#it|them|{THING} on|at @O  =>  stro
 phrase steady|brace|support|prop|right|balance|stabilize ?up @O  =>  hold need_target gaze hold
 phrase steady|brace|support|prop|balance|stabilize ?up #ladder|{THING}|cart|frame|board|plank  =>  hold_thing hold
 
+# levers, bolts, handles, books
+phrase pull|yank|push|crank|flip|turn|work|throw|heave ?on|at #lever|switch|crank|chain|cord|wheel|winch|bellrope|handle ?down|up  =>  work_at once
+phrase throw|slide|draw|shoot|ram|pull #bolt|latch|bar ?back|home|across|on|of|shut|open ?@O  =>  work_at need_target once
+phrase throw|slide|draw|shoot|ram|pull #bolt|latch ?back|home|across|shut|open  =>  work_at once
+phrase rattle|jiggle|try|test|turn|twist #handle|knob|doorknob|latch|lock|padlock  =>  work_at once
+phrase check|test ?on @T  =>  look need_target hold
+phrase snap|slap|slam|clap|flip #book|tome|journal|ledger|notebook|diary|box|case|locket|watch shut|closed|open  =>  work_at once
+phrase slip|slide|put|push|work|twist|pull|ease #ring|band on|onto|off|from|over ?#finger|thumb  =>  work_at once
+phrase fold #it|them|{THING} ?up|in|into ?#half|quarter|thirds|square  =>  work_at once
+phrase thrust|shove|poke|stick|hold|jab #{THING}|{WEAPON} ?out|up|forward|ahead into|toward|towards|at|before ?#darkness|gloom|shadow|air|hole|gap  =>  raise_hand hold
+phrase take #aim ?at|with ?@T  =>  point hold
+phrase catch|steady|brace|support|right #{SELFW} ?with ?#hand on|against|with|by @O  =>  place part=hand need_target once
+phrase sling|hoist|throw|heave|swing|shrug|toss #pack|backpack|rucksack|satchel|bag|quiver|strap|cloak over|onto|on #shoulder|back  =>  place part=shoulder own self once
+phrase shoulder #pack|backpack|rucksack|satchel|bag|burden|load  =>  place part=shoulder own self once
+phrase lean ?heavily|wearily on|upon #staff|cane|stick|crutch|spear|broom|{WEAPON}  =>  lean dir=forward hold
+phrase stamp|stomp|tread ?down on|upon @N  =>  stomp once
+phrase kick off #boot|shoe|slipper|sandal  =>  kick i=0.35 once
+phrase spit ?on|at|into|out|in ?#floor|ground|dirt|dust|fire|palm|hand  =>  blow once
+phrase knock|rap ?once|twice|again|softly|loudly|gently|lightly|sharply|hard  =>  knock_door once
+phrase run|race|climb|walk|dash|hurry|creep|go|trudge|bound|charge|storm|head up|down #stair|staircase|stairway|step|ladder  =>  climbing once
 # ---- any thing at all in the hands (@N scores lowest: these only catch what nothing above names)
 phrase pick|scoop|snatch|gather|fish|dig|collect up @N  =>  pick_up_thing once
 phrase pick|scoop|snatch|gather|collect @N up  =>  pick_up_thing once
@@ -3411,5 +3435,6 @@ phrase give|hand|offer|pass|present|bring|return|slip|slide|show|lend @A @N  => 
 phrase give|hand|offer|pass|present|bring|return|slip|slide|show|lend|deliver @N ?over|back|out to|toward|towards @A  =>  give need_target gaze once
 phrase press|push|drop|place|slip|count|tip|thrust|shove @N into|in @P  =>  give others need_target gaze once
 phrase put|set|lay|place|drop|toss|spread|lean|stand|hang|leave ?down @N ?down|out|carefully|gently on|onto|upon|in|into|by|beside|against|over|under @O  =>  place part=hand need_target gaze once
+phrase thrust|jab|shove|poke|stick @N ?out|up|forward|ahead ?into|toward|towards|at|through|before  =>  raise_hand hold
 phrase tuck|stow|stash|pocket|hide|conceal|slip|shove @N ?away|safely|back|quickly  =>  tuck_away once
 phrase produce|extract|withdraw|reveal|remove ?out|from @N  =>  tuck_away once + study_thing
