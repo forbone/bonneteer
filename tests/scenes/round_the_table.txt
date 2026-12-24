@@ -1,0 +1,70 @@
+# Hands on the table and off it again, someone pacing round it, crossed legs that uncross, whose
+# side is whose, smoke that curls without anybody sitting down.
+# In the room: a table with a candle on it, a bench, a crate
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), knight
+#   Brann (male, he/him), blacksmith
+
+NARRATOR:
+*Brann leans back against the table. The candle flame wavers behind him, throwing his shadow long across the stone.*
+? + Brann lean t=table
+? - Brann sit
+
+NARRATOR:
+*He pushes off the table and takes a slow step forward, then takes another step. His gaze flicks to the crate, the bench, the table, then back to you.*
+? + Brann look t=crate
+? + Brann look t=bench
+? + Brann look t=table
+? + Brann look t=You
+
+YOU:
+I walk to the table and place my hands on it.
+? You hand near table 0.1
+? You facing table
+
+NARRATOR:
+*Your palms press flat onto the rough wood. The candle sputters, sending a tiny puff of smoke curling toward the ceiling. Mira hops up onto the crate, crossing one long leg over the other.*
+? You hand near table 0.1
+? - Mira sit t=ceiling
+? - You sit
+? Mira sitting (crate)
+? + Mira knees_together
+
+NARRATOR:
+*Mira slides off the crate and starts a slow circle around you. Then she's suddenly at your side, her voice low.*
+? Mira standing
+? Mira near You 1.0
+? You hand near table 0.1
+
+YOU:
+I turn to Brann and walk over to him.
+? You near Brann 1.2
+? You facing Brann
+? You hand not near table 0.3
+
+NARRATOR:
+*Brann steps to your left side and tilts his head toward you. His voice sends a shiver down your spine.*
+? Brann near You 0.9
+? + Brann tilt_head t=You
+? + You tremble
+? - Brann tremble
+
+NARRATOR:
+*Mira sits down on the bench. Brann follows and steps between her knees to look at the cut on her cheek.*
+? Mira sitting (bench)
+? Brann standing
+? Brann near Mira 0.8
+? Brann facing Mira
+
+NARRATOR:
+*He pushes her shoulder back gently with one hand.*
+? + Brann push t=Mira.shoulder
+? Mira sitting (bench)
+? Brann near Mira 0.8
+
+NARRATOR:
+*Mira gets up. She shoves Brann, sending him stumbling back.*
+? Mira standing
+? + Brann retreat
+? Brann not near Mira 0.9

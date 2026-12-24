@@ -1235,7 +1235,9 @@ phrase tie|pin|braid|bind #hair  =>  tie_hair once
 phrase tie|pull|gather|pin|twist|put|sweep|braid|bind #hair ?back|up|into|in #bun|knot|ponytail|braid|tail  =>  tie_hair once
 phrase pull|gather|put|pin|twist #hair back|up  =>  tie_hair once
 phrase square|throw_back|set|straighten #shoulder ?back  =>  stand_tall hold
-phrase puff|push|stick|thrust|throw ?out #chest ?out|forward  =>  stand_tall hold
+phrase puff|push|stick|thrust|throw out #chest  =>  stand_tall hold
+phrase push|stick|thrust|throw #chest out|forward  =>  stand_tall hold
+phrase puff #chest ?out|forward|up  =>  stand_tall hold
 phrase draw|pull #{SELFW} up  =>  stand_tall hold
 phrase hold #breath  =>  tense once
 phrase roll|push|shove|hitch|tug ?up|back #sleeve ?up|back  =>  stroke part=forearm self n=2 once
@@ -1524,6 +1526,7 @@ phrase catch|spot|glimpse|notice|see|note #color|colour|flush|blush|redness|pink
 phrase #look|expression on @P  =>  nothing
 phrase #light|candlelight|firelight|torchlight|lamplight|sunlight|moonlight|starlight|glow|flame|shadow catch|find|touch|kiss|gild|play|dance|limn|paint|bathe|wash|trace|pick ?out ?#color|colour|flush|blush|redness|tint|glint|gleam|sheen|shine ?on|in|across|along|over|of|staining|creeping|rising ?@T  =>  nothing
 # "your shadow falls across her boots", "his shadow stretches over the bed": nobody moves
+phrase throw|cast|send|fling|stretch|spill #shadow|silhouette|light|glow|reflection  =>  nothing
 phrase #shadow|silhouette|reflection fall|stretch|spill|pool|slide|land|lie|drape|loom|creep ?across|over|on|onto|along|upon ?@T  =>  nothing
 # "reading every flinch", "studies each reaction": watching whoever it is closely
 phrase read|study|watch|track|note|catalogue|catalog|drink|search|scan #flinch|reaction|twitch|expression|change|tell|shift|movement|move|breath|tremor|response  =>  look hold
@@ -1603,6 +1606,8 @@ phrase turn  =>  turn dir=around once
 # ---- head
 phrase nod|bob|dip|incline #head ?at|to|toward|towards|in_the_direction_of ?@T  =>  nod gaze once
 phrase nod|bob ?once|twice|slowly|curtly|firmly|approvingly|along|again ?at|to|toward|towards|in_the_direction_of ?@T  =>  nod gaze once
+# (at someone, a tilted head is a look; at the door it points there)
+phrase tilt|cock|tip|cant #head ?slightly|slowly toward|towards|at @A  =>  tilt_head need_target gaze once
 phrase jerk|tilt|tip|jut|point #chin|head toward|towards|at|to|in_the_direction_of @T  =>  nod i=0.7 need_target gaze once
 phrase jerk|jut|point #chin|head toward|towards|at|to|in_the_direction_of  =>  nod i=0.7 once
 phrase shake #head ?at|to ?@T  =>  shake_head gaze once
@@ -1840,6 +1845,7 @@ phrase puff #cheek  =>  sigh once
 phrase puff|thrust|stick|swell ?out #chest  =>  raise_head i=0.8 once
 phrase leap|spring|hop|scramble|dart|skip back|away|backward|backwards  =>  retreat spd=1.6 once
 phrase push|shove|strain|heave against @P  =>  push others need_target gaze once
+phrase push|shove|elbow|jostle|thump #shoulder|chest|breastplate|arm|back|side|stomach|knee ?hard|gently|lightly|roughly|firmly|playfully  =>  push others need_target gaze once
 phrase jump|start|jerk back|away|backward|backwards  =>  flinch i=1.2 once
 # "starts a slow walk", "begins to pace": the start of what follows, not a startle ("starts back" is)
 phrase start|begin|commence  =>  nothing
@@ -2031,6 +2037,7 @@ phrase rest|lay|lean|press|tuck|put|nestle|bury|drop #head|cheek|forehead|face|c
 phrase rest|prop|plant|lean|put|place|set #elbow|forearm on|upon|against|atop @O  =>  lean part=elbow need_target hold
 # arms hanging at their sides: the rest pose, nothing to do
 phrase #arm|hand ?loose|limp|slack|relaxed|hanging|dangling|easy|still|resting|loosely|at_rest at|by #side  =>  nothing
+phrase #hand|finger|fist|palm|claw twitch|curl|flex|clench|uncurl|itch|tighten|loosen|open|ball|stay|remain|rest|dangle ?and|once|restlessly|loosely|idly at|by #side  =>  nothing
 phrase #arm|hand fall|drop|hang|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  nothing
 phrase let|allow #arm|hand fall|drop|hang|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  nothing
 # a leg over the other, a knee drawn up: how they sit, not a step anywhere
@@ -2157,7 +2164,9 @@ phrase knee @A ?in ?@Q  =>  kick i=0.7 need_target gaze once
 phrase nudge|prod|tap|scuff|toe|poke|push @T with #foot|toe|boot  =>  kick i=0.4 need_target once
 # working a thing: a lid, a latch, a door that won't give (walk over, hands on it)
 # a lid (a chest's) opens and shuts; a door or a lock is just handled
-phrase open|unlatch|pry|prise|jimmy|crack|swing|ease|throw|fling|force ?open ?the ?lid|top ?of|on @O ?open|up  =>  open need_target gaze once
+phrase open|unlatch|pry|prise|jimmy|crack ?open ?the ?lid|top ?of|on @O ?open|up  =>  open need_target gaze once
+phrase swing|ease|throw|fling|force|push|pull|shove|yank open ?the ?lid|top ?of|on @O  =>  open need_target gaze once
+phrase swing|ease|throw|fling|force|yank @O open|up  =>  open need_target gaze once
 phrase lift|raise|open|pry|prise|push|prop|throw|flip|heave|haul ?up|back|open #lid ?of|on ?@O ?up|open|back  =>  open gaze once
 # "closes the door behind them": the door, not a step behind anyone
 phrase close|shut|slam|lower|drop ?the ?lid|top ?of|on @O ?shut|closed|down ?behind ?#them|you|him|her|us|me|themselves|himself|herself|yourself|myself|everyone  =>  close need_target gaze once
@@ -2171,6 +2180,7 @@ phrase try|rattle|test|jiggle|wrench @O ?open|shut|closed  =>  touch need_target
 # throwing something at something (to someone, it's tossed for them to catch: give)
 phrase throw|hurl|fling|chuck|lob|toss|pitch|launch|smash|hurtle|dash {HELD} at|against|into|across|onto|toward|towards|through|down_at @T  =>  throw gaze once
 phrase throw|hurl|fling|chuck|lob|toss|pitch {HELD} ?away|aside|down|over_her_shoulder|over_his_shoulder|behind_her|behind_him|across_the_room  =>  throw once
+phrase throw|hurl|fling|chuck|lob|toss|pitch {HELD} ?hard ?across|over ?#room|hall|chamber|floor|shoulder  =>  throw once
 # carrying something somewhere
 phrase carry|lug|haul|cart|tote|bring|take|ferry|heft|hoist|move|walk {HELD} ?back|over|across to|over_to|toward|towards|onto|across_to|into|up_to @T  =>  hold carry once
 phrase carry|lug|haul|cart|tote {HELD}  =>  hold carry once
@@ -2400,6 +2410,10 @@ phrase {MV}|come|swing ?back ?around|round ?into|in_front_of|across #line|sight|
 phrase {MV}|circle|swing|loop|curve|come ?back around|round to #front  =>  move rel=front gaze hold
 # "walks up close to her": up to her, facing her (not side by side, as "next to" is)
 phrase {MV} ?#{SELFW} ?right|over|back|slowly up close_to|closer_to @T  =>  move rel=to near=0.5 need_target gaze hold
+# "he's suddenly at your side"
+phrase suddenly|abruptly|instantly ?right|there|back behind @T  =>  move rel=behind spd=1.5 need_target hold
+phrase suddenly|abruptly|instantly ?right|there|back in_front_of|before @T  =>  move rel=front spd=1.5 need_target gaze hold
+phrase suddenly|abruptly|instantly ?right|there|back at|by|beside|next_to @T  =>  move rel=next_to spd=1.5 need_target gaze hold
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|up next_to|beside|alongside|by|close_to|near|nearer_to|to_stand_beside|to_stand_next_to|to_stand_by|to_stand_near @T  =>  move rel=next_to need_target hold
 phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|forward|closer|up next_to|beside|alongside|by|close_to|near|nearer_to|to_stand_beside|to_stand_next_to|to_stand_by|to_stand_near @T  =>  move rel=next_to need_target hold weak
 phrase {MV} ?#{SELFW} ?over|back|slowly|quickly between @T  =>  move rel=between need_target hold
@@ -2420,6 +2434,7 @@ phrase approach|close_on|close_in_on|join|meet|follow|reach|corner|accost|confro
 phrase take #step|stride|pace back|backward|backwards|away  =>  retreat once
 phrase take #step|stride|pace toward|towards|to|closer|nearer ?to @T  =>  move rel=to need_target gaze hold
 phrase take #step|stride|pace forward|closer|nearer|in|ahead  =>  approach once
+phrase take ?another|one|a_single|a_slow #step|stride|pace  =>  approach n=1 once
 phrase close #distance|gap|space ?between  =>  approach once
 phrase {MV}|creep closer|nearer|forward|ahead|over ?to|toward|towards ?@T  =>  approach gaze once
 # ("in" only after a step: "stands in the middle of the room" isn't one)

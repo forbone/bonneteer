@@ -305,6 +305,7 @@ typedef struct EmoteContext {
     /* ... and the other hand's, when each hand is on someone ("a hand in his lap, the other in
      * hers"): "moving both hands" works both */
     int handOn2[EMOTE_MAX_ACTORS];
+    int propOn[EMOTE_MAX_ACTORS];      /* the table (or chest...) each one's hands were last put on, -1 none */
 } EmoteContext;
 
 void emote_context_init(EmoteContext *c);

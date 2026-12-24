@@ -5721,3 +5721,188 @@ I can't not take a quick glance at William.
 [1] Mira approach t=You once
 [1] Mira look t=You hold +
 @end
+
+@case takes-another-step
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William takes another step, then stops.*
+@expect
+[1] William approach n=1 once
+@end
+
+@case looks-from-one-to-the-next
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*His gaze flicks to the crate, the chest, the bench, then back to you.*
+@expect
+[1] William look t=crate hold
+[2] William look t=chest hold
+[3] William look t=bench hold
+[4] William look t=You hold
+@end
+
+@case to-the-left-side-of
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William steps to the left side of Mira.*
+@expect
+[1] William move t=Mira.body.l rel=next_to hold
+[1] William look t=Mira hold +
+@end
+
+@case on-your-left
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William sits down on your left.*
+@expect
+[1] William sit t=You.body.l rel=next_to hold
+@end
+
+@case to-your-side
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William walks to your side.*
+@expect
+[1] William move t=You rel=next_to hold
+[1] William look t=You hold +
+@end
+
+@case glances-to-her-right
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira glances to her right.*
+@expect
+[1] Mira glance t=dir:right once
+@end
+
+@case suddenly-at-your-side
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He's suddenly at your side, his voice low.*
+@expect
+[1] William move t=You rel=next_to spd=2.25 hold
+[1] William look t=You hold +
+@end
+
+@case smoke-curls
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira places her hands on the table, sending a puff of smoke curling toward the ceiling.*
+@expect
+[1] Mira place eff=hand.both t=table hold
+[1] Mira look t=table hold +
+@end
+
+@case wood-of-the-table
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira puts both hands on the table, palms flat on the wood.*
+@expect
+[1] Mira place eff=hand.both t=table hold
+[1] Mira look t=table hold +
+@end
+
+@case shadow-thrown
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The candle flame wavers behind him, throwing his shadow long across the stone.*
+@expect
+@end
+
+@case sends-her-stumbling
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William shoves Mira, sending her stumbling back.*
+@expect
+[1] William push t=Mira once
+[1] William look t=Mira hold +
+[1] Mira retreat once
+@end
+
+@case sends-a-shiver
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*His voice sends a shiver down your spine.*
+@expect
+[1] You tremble loop
+@end
+
+@case throws-across-the-room
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William flings the bottle across the room.*
+@expect
+[1] William throw obj=bottle once
+@end
+
+@case throws-the-door-open
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William throws open the door.*
+@expect
+[1] William open t=door once
+@end
+
+@case pushes-shoulder-back
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William pushes her shoulder back gently with one hand.*
+@expect
+[1] William push t=Mira.shoulder i=0.65 once
+[1] William look t=Mira hold +
+@end
+
+@case shoves-your-shoulder
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira shoves your shoulder hard.*
+@expect
+[1] Mira push t=You.shoulder i=1.4 once
+[1] Mira look t=You hold +
+@end
+
+@case follows-and-steps
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira sits down on the bench. William follows and steps between her knees.*
+@expect
+[1] Mira sit t=bench hold
+[2] William move t=Mira.knee.both rel=between hold
+[2] Mira knees_apart hold +
+[2] William look t=Mira hold +
+@end
+
+@case tilts-head-toward-you
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira tilts her head toward you.*
+@expect
+[1] Mira tilt_head t=You once
+[1] Mira look t=You hold +
+@end
+
+@case fingers-twitch-at-sides
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*His gloved fingers twitch at his sides.*
+@expect
+@end
