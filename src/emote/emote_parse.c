@@ -221,7 +221,7 @@ static const Pron PRONOUNS[] = {
     { "yourselves", PG_YOU, PC_REFL },
     { "he", PG_HE, PC_SUBJ }, { "him", PG_HE, PC_OBJ }, { "his", PG_HE, PC_POSS }, { "himself", PG_HE, PC_REFL },
     { "she", PG_SHE, PC_SUBJ }, { "her", PG_SHE, PC_POSS }, { "herself", PG_SHE, PC_REFL },
-    { "they", PG_THEY, PC_SUBJ }, { "them", PG_THEY, PC_OBJ }, { "their", PG_THEY, PC_POSS },
+    { "they", PG_THEY, PC_SUBJ }, { "they_both", PG_THEY, PC_SUBJ }, { "them", PG_THEY, PC_OBJ }, { "their", PG_THEY, PC_POSS },
     { "themselves", PG_THEY, PC_REFL }, { "themself", PG_THEY, PC_REFL },
     { "it", PG_IT, PC_SUBJOBJ }, { "its", PG_IT, PC_POSS }, { "itself", PG_IT, PC_REFL },
     { "we", PG_WE, PC_SUBJ }, { "us", PG_WE, PC_OBJ }, { "our", PG_WE, PC_POSS }, { "ourselves", PG_WE, PC_REFL },
@@ -590,6 +590,7 @@ typedef struct Ctx {
     int plural[MAX_SUBJ], nplural;
     int addressee;
     int lastProp;
+    int lastSurface;            /* a door, wall or ceiling named after it, else EMS_NONE */
     int lastPropBy, lastPropSaid;   /* whose clause named it, and how many lines had been said then */
     int nsaid;                      /* lines said so far (blanked ones too) */
     int handOwner;              /* whose hands came up last: "one catches your shoulder, the other..." */
@@ -917,6 +918,62 @@ static void apply_joins(Ctx *x)
     x->ntok = k;
 }
 
+static bool is_func(const char *w);
+
+/* tokens [i, i+n) become the one word `to` */
+static void one_word(Ctx *x, int i, int n, const char *to)
+{
+    snprintf(x->tok[i].w, WLEN, "%s", to);
+    x->tok[i].end = x->tok[i + n - 1].end;
+    memmove(&x->tok[i + 1], &x->tok[i + n], (size_t)(x->ntok - i - n) * sizeof x->tok[0]);
+    x->ntok -= n - 1;
+}
+
+/* A few ways to say something plainer, put the plain way before anything is read:
+ *   "the moment he sits", "the instant that he sits"  as soon as he sits
+ *   "every time he bows"                              whenever he bows
+ *   "far from laughing, he frowns"                    instead of laughing, he frowns
+ *   "both of them sit", "they both sit"               they, and there are two of them
+ *   "what makes him laugh is her voice"               it makes him laugh, her voice */
+static void reword(Ctx *x)
+{
+    static const char *const WHEN[] = { "moment", "instant", "second", "minute", NULL };
+    static const char *const WHO[] = { "he", "she", "they", "you", "i", "we", "it", "the", "his", "her", "their", "your", "my", NULL };
+    static const char *const BEFORE[] = { "and", "or", "but", "as", "while", "when", "whenever", "until", "till", "before", "after",
+                                          "then", "that", "if", "so", "because", NULL };
+    for (int i = 0; i + 2 < x->ntok; i++) {
+        Tok *t = &x->tok[i];
+        if (t->punct || t->poss) continue;
+        const Tok *was = i > 0 && !t[-1].punct ? &t[-1] : NULL;
+        int that = i + 3 < x->ntok && !strcmp(t[2].w, "that") ? 1 : 0;
+        const Tok *who = &t[2 + that];
+        bool starts = !who->punct && (in_list(who->w, WHO) || who->cap) && i + 3 + that < x->ntok && !t[1].punct;
+        if (starts && !strcmp(t->w, "the") && in_list(t[1].w, WHEN) && !(was && is_func(was->w) && !in_list(was->w, BEFORE))) {
+            one_word(x, i, 2 + that, "as_soon_as");
+        } else if (starts && (!strcmp(t->w, "every") || !strcmp(t->w, "each")) && !strcmp(t[1].w, "time")) {
+            one_word(x, i, 2 + that, "whenever");
+        } else if (!strcmp(t->w, "far") && !strcmp(t[1].w, "from") && ends_with(t[2].w, "ing")) {
+            one_word(x, i, 2, "instead_of");
+        } else if (!was || in_list(was->w, BEFORE)) {
+            int n = 0, k = !strcmp(t->w, "the") ? 1 : 0;
+            if (k ? !strcmp(t[1].w, "two") || !strcmp(t[1].w, "pair") : !strcmp(t->w, "both"))
+                n = i + k + 3 < x->ntok && !strcmp(t[k + 1].w, "of") && !strcmp(t[k + 2].w, "them") ? k + 3 : 0;
+            else if (!strcmp(t->w, "they") && !strcmp(t[1].w, "both")) n = 2;
+            if (n) { one_word(x, i, n, "they_both"); continue; }
+            Lemmas l;
+            lemmas(t[1].w, &l);
+            if (strcmp(t->w, "what") || t[1].punct || !lem_has(&l, "make")) continue;
+            int is = -1, end = i + 2;
+            for (; end < x->ntok && (!x->tok[end].punct || x->tok[end].punct == ','); end++)
+                if (is < 0 && end > i + 3 && (!strcmp(x->tok[end].w, "is") || !strcmp(x->tok[end].w, "was"))) is = end;
+            if (is < 0 || (end < x->ntok && x->tok[end].punct == '?')) continue;
+            strcpy(t->w, "it");
+            x->tok[is].w[0] = 0;
+            x->tok[is].punct = ',';
+        }
+    }
+}
+
 static void add_ent(Ctx *x, char kind, int id, const char *phrase)
 {
     if (x->nent >= MAX_ENT) return;
@@ -1218,6 +1275,7 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             break;
         }
         if (u->poss) break;
+        if (afterComma && u->entEnd && u->entKind == 'a') break;   /* ("Without waiting for an answer, William ...") */
         if (u->entEnd) {
             Chunk tmp;
             chunk_clear(&tmp);
@@ -2030,6 +2088,12 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
         if ((subj < 0 || x->held[subj] < 0) && c->prop >= 0 && x->lastPropSaid < x->nsaid && x->lastPropBy != subj &&
             !holdable(x, c->prop))
             c->prop = -1;
+        /* "closes the door and leans against it" */
+        if ((subj < 0 || x->held[subj] < 0) && x->lastPartActor < 0 && x->lastSurface != EMS_NONE && x->lastPropSaid == x->nsaid) {
+            c->nk = NK_SURFACE;
+            c->surface = x->lastSurface;
+            c->prop = -1;
+        }
         if ((subj < 0 || x->held[subj] < 0) && x->lastPartActor >= 0) {
             /* "takes your hand and kisses it", "grabs your shoulders and shakes it" */
             c->nk = NK_PART;
@@ -2188,6 +2252,8 @@ static void detect_subject(Ctx *x, Clause *cl)
     cl->nsk = 0;
     int k = cl->c0;
     while (k < cl->c1 && skip_lead(x, &x->ch[k])) k++;
+    /* ("sees | that he is kneeling") */
+    if (k + 1 < cl->c1 && word_at(x, k, cl->c1, "that") && x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_ACTOR) k++;
     if (k >= cl->c1) return;
     const Chunk *c = &x->ch[k];
     if (cl->described) {   /* "...at the woman standing near the bookshelf" */
@@ -2345,10 +2411,11 @@ static int subject_actors(Ctx *x, Clause *cl, int *out)
             bool anyThey = false;
             for (int a = 0; a < x->cast->actorCount; a++)
                 anyThey |= gender_is(x, a, PG_THEY) && !(narratorPlayer && x->cast->actors[a].player);
+            bool both = !strcmp(x->tok[c->head].w, "they_both");   /* (said of the two who came up last) */
             group = !anyThey || !strcmp(next, "both") || !strcmp(next, "all") || !strcmp(next, "together");
             /* "They bow to each other", "They kiss": it takes two */
             static const char *const MUTUAL[] = { "kiss", "hug", "embrace", "cuddle", NULL };
-            bool mutual = false;
+            bool mutual = both;
             for (int k = cl->sk[s] + 1; k < cl->c1; k++) mutual |= x->ch[k].nk == NK_GROUP && !strcmp(chunk_word(x, k), "each_other");
             int v = cl->sk[s] + 1;
             if (v < cl->c1 && x->ch[v].kind == 'w' && lem_in(&x->tok[x->ch[v].head].lem, MUTUAL)) {
@@ -2631,6 +2698,13 @@ static bool body_moves(EmoteAction a)
            a == EA_SLUMP || a == EA_COWER;
 }
 
+static bool clause_has_any(const Ctx *x, const Clause *cl, const char *const *words)
+{
+    for (int k = cl->c0; k < cl->c1; k++)
+        if (in_list(x->tok[x->ch[k].head].w, words)) return true;
+    return false;
+}
+
 /* touches a hand can go on doing where it already is */
 static bool touch_like(EmoteAction a)
 {
@@ -2858,7 +2932,8 @@ static void light_verb(Ctx *x, const Clause *cl, const bool *used, int subj, Mat
             best->first = k;
             best->last = last;
             best->lvAct = an;
-            best->lvTarget = t >= 0 ? t : ia;
+            /* ("gives him a push toward the bench" pushes him, "gives him a kiss on his cheek" the cheek) */
+            best->lvTarget = t >= 0 && (ia < 0 || x->ch[t].nk == NK_PART) ? t : ia;
         }
     }
 }
@@ -4639,6 +4714,13 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     }
 
     if (cl->how == 'x') {
+        /* ("As the door creaks open, they turn to look at it") */
+        const Chunk *it = &x->ch[cl->c0];
+        if (it->kind == 'n' && it->nk == NK_SURFACE && it->surface == EMS_DOOR) {
+            x->lastSurface = it->surface;
+            x->lastPropSaid = x->nsaid;
+            x->lastPartActor = -1;
+        }
         record_clause(x, start, end, ECS_NO_ACTOR, -1);
         return;
     }
@@ -5088,6 +5170,41 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     }
     if (made > 0) manner_face(x, cl, subj, ns);
 
+    /* "his hand finds hers", "covers his hand with hers": hand to hand */
+    for (int k = cl->c0; k < cl->c1 && made > 0; k++) {
+        static const char *const THEIRS[] = { "hers", "his", "theirs", "yours", "mine", NULL };
+        static const char *const HANDS[] = { "hand", "hands", "fingers", "palm", NULL };
+        if (x->ch[k].kind != 'n' || x->ch[k].nk != NK_ACTOR || !in_list(chunk_word(x, k), THEIRS)) continue;
+        if (!clause_has_any(x, cl, HANDS)) break;
+        for (int i = x->clauseCmd0; i < x->out->count; i++) {
+            EmoteCmd *q = &x->out->cmds[i];
+            if (touch_like(q->action) && q->target.kind == ER_ACTOR && q->target.id == x->ch[k].actor && q->target.part == EP_NONE)
+                q->target.part = EP_HAND;
+        }
+        break;
+    }
+    /* "She waves him over, and he comes": to her */
+    if (made == 0 && negs == 0 && ns == 1 && s0 >= 0 && s0 < EMOTE_MAX_ACTORS) {
+        static const char *const COMES[] = { "come", "obey", "comply", "approach", NULL };
+        int by = -1;
+        for (int i = x->out->count - 1; i >= 0 && by < 0; i--) {
+            const EmoteCmd *q = &x->out->cmds[i];
+            if (q->actor == s0 && body_moves(q->action)) break;   /* (went somewhere since) */
+            if (q->action == EA_BECKON && q->target.kind == ER_ACTOR && q->target.id == s0) by = q->actor;
+        }
+        for (int k = cl->c0; k < cl->c1 && by >= 0; k++) {
+            if (x->ch[k].kind != 'w' || !lem_in(&x->tok[x->ch[k].head].lem, COMES)) continue;
+            EmoteCmd m;
+            cmd_init(&m, s0, EA_MOVE, EM_HOLD);
+            m.rel = EREL_TO;
+            m.target.kind = ER_ACTOR;
+            m.target.id = by;
+            boundary(x);
+            emit(x, &m);
+            made++;
+            break;
+        }
+    }
     EmoteClauseStatus st = ECS_UNKNOWN;
     if (made > 0 || matched > 0 || (cu.pause && nm == 0)) st = ECS_MATCHED;
     else if (negs > 0) st = ECS_NEGATED;
@@ -5193,6 +5310,13 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         if (c->nk == NK_ACTOR || c->nk == NK_GROUP) x->thingsClause = -9;
         if ((c->nk == NK_PROP) && c->prop >= 0) {
             x->lastProp = c->prop;
+            x->lastSurface = EMS_NONE;
+            x->lastPropBy = s0;
+            x->lastPropSaid = x->nsaid;
+            x->lastPartActor = -1;
+        }
+        if (c->nk == NK_SURFACE && c->kind == 'n' && c->surface != EMS_FLOOR && c->surface != EMS_NONE && !pronoun(x->tok[c->head].w)) {
+            x->lastSurface = c->surface;
             x->lastPropBy = s0;
             x->lastPropSaid = x->nsaid;
             x->lastPartActor = -1;
@@ -5496,6 +5620,42 @@ static bool only_leads(Ctx *x, int a, int b)
     return true;
 }
 
+/* "from one to the other", k at the "to" (or at the "and" of "between one and the other"). 1: eyes
+ * go there, so it's a look at the one and then a look at the other, and k starts the second. 2:
+ * anything else, where only the place it ends up matters: the first is put out of the way
+ * ("walks from the bench to the door"). 0: neither. */
+static int from_to(Ctx *x, int k, int start, int c1)
+{
+    static const char *const EYES[] = { "look", "glance", "gaze", "stare", "peer", NULL };
+    if (k - 3 < start || k + 1 >= c1 || x->ch[k + 1].kind != 'n' || x->ch[k - 1].kind != 'n') return 0;
+    bool between = word_at(x, k - 2, c1, "between") && word_at(x, k, c1, "and");
+    if (!between && !(word_at(x, k - 2, c1, "from") && word_at(x, k, c1, "to"))) return 0;
+    Chunk *one = &x->ch[k - 1];
+    bool eyes = x->ch[k - 3].kind == 'w' && lem_in(&x->tok[x->ch[k - 3].head].lem, EYES) && x->ch[k - 3].nk != NK_NONE;
+    eyes |= x->ch[k - 3].kind == 'w' && x->ch[start].kind == 'n' && x->ch[start].nk == NK_PART && x->ch[start].part == EP_EYES;
+    if (eyes) {
+        for (int j = k - 2; j <= k; j += 2) {
+            Tok *t = &x->tok[x->ch[j].head];
+            strcpy(t->w, "to");
+            lemmas("to", &t->lem);
+        }
+        return 1;
+    }
+    if (between || (one->nk != NK_PROP && one->nk != NK_SURFACE)) return 0;
+    Tok *f = &x->tok[x->ch[k - 2].head], *o = &x->tok[one->head];
+    strcpy(f->w, "now");
+    strcpy(o->w, "now");
+    lemmas("now", &f->lem);
+    lemmas("now", &o->lem);
+    o->entEnd = 0;
+    one->kind = 'w';
+    one->noun = false;
+    one->nk = NK_NONE;
+    one->prop = -1;
+    one->t0 = one->head;
+    return 2;
+}
+
 /* a clause that is only where the next one happens, put first: "On one," (of the things just
  * named), "On the crate,", "Atop the barrel,": that thing (a prop), else -1 */
 static int fronted_place(Ctx *x, const Clause *cl)
@@ -5673,6 +5833,7 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
         }                                                                                          \
         verb = aux = false;                                                                        \
     } while (0)
+    int fromTo = -1;
     for (int k = c0; k < c1; k++) {
         const Chunk *c = &x->ch[k];
         const char *w = c->kind == 'w' ? chunk_word(x, k) : "";
@@ -6166,6 +6327,20 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
             start = k + 1;
             continue;
         }
+        int ft = from_to(x, k, start, c1);
+        if (ft == 1) {
+            PIECE(k);
+            q.seq = q.seg.then = q.seg.conj = true;
+            start = k;
+            fromTo = k;
+            continue;
+        }
+        if (fromTo >= 0 && k == fromTo + 2 && !strcmp(w, "and") && word_at(x, k + 1, c1, "back")) {   /* ("... and back again") */
+            PIECE(k);
+            q.seq = q.seg.then = q.seg.conj = true;
+            start = k + 1;
+            continue;
+        }
         if (splitter(x, k, c0, c1, &sk)) {
             bool inverted = !strcmp(w, "does") || !strcmp(w, "did");
             /* "Not once | does she look", "so | does he": one clause, with what's in front of it */
@@ -6185,7 +6360,7 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
             else if (!strcmp(w, "after")) q.seg.lead = EL_AFTER;
             else if (!strcmp(w, "until") || !strcmp(w, "till")) q.seg.lead = EL_UNTIL;
             /* "when he sits, she stands": he sits, and then she stands ("when he is sitting" is a while) */
-            else if (!strcmp(w, "when") && when_done(x, k + 1, c1)) q.seg.lead = EL_AFTER;
+            else if ((!strcmp(w, "when") || !strcmp(w, "whenever")) && when_done(x, k + 1, c1)) q.seg.lead = EL_AFTER;
             else if (!strcmp(w, "as") || !strncmp(w, "whil", 4) || !strcmp(w, "whereas") || !strcmp(w, "when") || !strcmp(w, "whenever"))
                 q.seg.lead = word_at(x, k + 1, c1, "if") || word_at(x, k + 1, c1, "though") ? EL_AS_IF : EL_WHILE;
             else if (!strcmp(w, "because") || !strcmp(w, "though") || !strcmp(w, "although")) q.seg.lead = EL_WHY;
@@ -6566,27 +6741,47 @@ static void does_so(Ctx *x, Clause *cls, const SynSeg *seg, int i)
 {
     static const char *const DOES[] = { "does", "did", "do", "obeys", "complies", "follows", NULL };
     static const char *const TOO[] = { "so", "too", "as_well", "likewise", "the_same", "suit", NULL };
-    static const char *const JUST[] = { "just", "that", "exactly", "and", "which", NULL };
+    static const char *const JUST[] = { "just", "that", "exactly", "and", "which", "soon", "after", "shortly", "later", "quickly", "slowly",
+                                        "reluctantly", "immediately", "then", NULL };
     Clause *cl = &cls[i];
     if (cl->how != 'a' || seg[i].fate != SF_HAPPENS) return;
-    bool does = false, too = false;
+    bool does = false, too = false, follows = false, later = false;
     for (int k = cl->c0 - 1; k < cl->c1; k++) {
         if (k >= cl->c0 && k < cl->sk[0]) continue;   /* ("to her surprise he does") */
         bool cut = k == cl->c0 - 1;   /* (the "does" of "so does he" is what cut it) */
         if (k < 0 || (cut && k != cl->sw)) continue;
         const Chunk *c = &x->ch[k];
         if (c->kind == 'n' && c->nk == NK_ACTOR) continue;
+        static const char *const WHILES[] = { "moment", "second", "beat", "heartbeat", "instant", NULL };
+        if (does && c->kind == 'n' && in_list(x->tok[c->head].w, WHILES)) continue;   /* ("follows a moment after") */
+        const LexWord *cue = does && c->kind == 'w' ? word_in(LEX_CUES, &x->tok[c->head].lem) : NULL;
+        if (cue && cue->a == CUE_PAUSE) { later = true; continue; }   /* ("follows a moment later") */
         const char *w = c->kind == 'n' && !strcmp(x->tok[c->t0].w, "the") && !strcmp(x->tok[c->head].w, "same") ? "the_same"
                         : c->kind == 'w' ? chunk_word(x, k) : "";
-        if (in_list(w, DOES)) does = true;
+        if (in_list(w, DOES)) does = true, follows |= !strcmp(w, "follows");
         else if (in_list(w, TOO)) too = true;
         else if (!cut && !in_list(w, JUST)) return;
         if (x->tok[c->head].neg) return;
     }
     if (!does) return;
     for (int k = cl->c0 - 1; k >= x->sentC0 && x->ch[k].kind == 'w'; k--) too |= !strcmp(chunk_word(x, k), "so");
+    /* "William kneels, and Mira follows": what he did, if it's a thing two can do ("opens the door
+     * and she follows" isn't another door) */
+    for (int j = x->out->count - 1; j >= 0 && follows && !too; j--) {
+        const EmoteCmd *q = &x->out->cmds[j];
+        if (q->actor != x->didBy || q->action == EA_LOOK) continue;
+        if (!body_moves(q->action) && q->action != EA_BOW && q->action != EA_CURTSY) return;
+        too = true;
+    }
     int subj[MAX_SUBJ], ns = subject_actors(x, cl, subj);
     if (!ns) return;
+    /* ("She beckons to him. He obeys": he goes to her, see process_clause) */
+    for (int j = x->out->count - 1; j >= 0; j--) {
+        const EmoteCmd *q = &x->out->cmds[j];
+        if (q->action == EA_LOOK) continue;
+        if (q->action == EA_BECKON && q->target.kind == ER_ACTOR && q->target.id == subj[0]) return;
+        break;
+    }
     int a0 = x->askedC0, a1 = x->askedC1;
     if (too || a1 <= a0) {
         a0 = x->didC0, a1 = x->didC1;
@@ -6595,6 +6790,10 @@ static void does_so(Ctx *x, Clause *cls, const SynSeg *seg, int i)
     if (a1 <= a0) return;
     int span[1][2] = { { a0, a1 } };
     if (!splice(x, cl, span, 1)) return;
+    if (later) {
+        boundary(x);
+        x->pending += 0.6f;
+    }
     cl->how = 0;
     cl->nsk = 0;
     cl->sw = cl->about = cl->from = -1;
@@ -6838,6 +7037,7 @@ static void process_action(Ctx *x, int s, int e)
     x->nquote = x->quoteNext = 0;
     tokenize(x, s, e);
     apply_joins(x);
+    reword(x);
     for (int i = 0; i < x->ntok; i++) lemmas(x->tok[i].w, &x->tok[i].lem);
     mark_entities(x);
     build_chunks(x);
@@ -7707,6 +7907,7 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
     x->out = out;
     x->addressee = -1;
     x->lastProp = -1;
+    x->lastSurface = EMS_NONE;
     x->lastPropBy = -1;
     x->lastPropSaid = 0;
     x->nsaid = 0;

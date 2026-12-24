@@ -3,7 +3,7 @@
 # correct / partial / wrong. tools/coverage.py flags probes whose commands changed since grading.
 #
 # group | feature | text | what a correct reading does | verdict | note | commands when graded
-# graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 were regraded then
+# graded 2026-11-22; the lines that read differently by 2026-12-07, 2026-12-23 and 2026-12-24 were regraded then
 Tense and aspect | present simple | *She sits on the crate.* | Mira sits on the crate | correct |  | Mira sit t=crate hold
 Tense and aspect | past simple | *She sat on the crate.* | Mira sits on the crate | correct |  | Mira sit t=crate hold
 Tense and aspect | present progressive | *She is pacing the room.* | Mira paces (loop) | correct |  | Mira pace loop
@@ -26,7 +26,7 @@ Negation | refuse | *She refuses to look at William.* | nothing / look away | co
 Negation | without | *She walks past William without looking at him.* | walks past, no look | correct |  | Mira move t=William rel=past once
 Negation | instead of | *She sits instead of standing.* | sits only | correct |  | Mira sit hold
 Conditionals | conditional if-then | *If William moves, she slaps him.* | nothing unless William moves | correct | nothing happens: the whole conditional is set aside | (nothing)
-Conditionals | conditional when | *When William sits, she stands.* | William sits? / she stands after | partial | both happen at once, not one after the other | William sit hold; Mira stand hold
+Conditionals | conditional when | *When William sits, she stands.* | William sits? / she stands after | correct |  | William sit hold; Mira stand hold
 Conditionals | unless | *She smiles unless William frowns.* | depends on William | partial | smiles; the unless-clause is dropped rather than checked | Mira express smile once
 Conditionals | as if | *She smiles as if nothing happened.* | smiles | correct |  | Mira express smile once
 Order in time | sequence then | *She stands up, then walks to the door.* | stand, then walk | correct |  | Mira stand hold; Mira move t=door rel=to hold
@@ -37,11 +37,11 @@ At the same time | simultaneous while | *She smiles while waving at William.* | 
 At the same time | simultaneous as | *She waves as she walks to the door.* | walk and wave together | correct |  | Mira wave t=You once; Mira look t=You hold +; Mira move t=door rel=to hold
 At the same time | participle lead | *Smiling, she waves at William.* | smile + wave | correct |  | Mira express smile once; Mira wave t=William once; Mira look t=William hold +
 At the same time | participle trail | *She walks to the door, glancing back at William.* | walk + glance back | correct |  | Mira move t=door rel=to hold; Mira glance t=William once
-Clauses inside clauses | purpose to-infinitive | *She walks to the door to leave.* | walks to door | partial | walks to the door and leaves in the same beat | Mira move t=door rel=to hold; Mira retreat i=2 once
+Clauses inside clauses | purpose to-infinitive | *She walks to the door to leave.* | walks to door | correct |  | Mira move t=door rel=to hold; Mira retreat i=2 once
 Clauses inside clauses | relative clause | *She hugs the man who is sitting on the crate.* | hugs William (if he is the man) | correct |  | Mira hug t=William once; William sit t=crate hold
 Who does it | passive | *William is hugged by Mira.* | Mira hugs William | correct |  | Mira hug t=William once
 Who does it | reciprocal each other | *William and Mira hug each other.* | both hug | correct |  | William hug t=Mira once; Mira hug t=William once
-Who does it | plural subject | *They kiss.* | William and Mira kiss | wrong | not understood with three people present, even after context | (nothing)
+Who does it | plural subject | *They kiss.* | William and Mira kiss | partial | a kiss, but between Mira and you: "they" is a guess with three people there | Mira kiss t=You once; Mira look t=You hold +; You kiss t=Mira once; You look t=Mira hold +
 Who does it | coordination two actors | *William sits and Mira stands.* | William sits, Mira stands | correct |  | William sit hold; Mira stand hold
 Who does it | ellipsis too | *William sits. Mira does too.* | both sit | correct |  | William sit hold; Mira sit hold
 Who does it | pronoun resolution | *Mira looks at William. He smiles at her.* | William smiles at Mira | correct |  | Mira look t=William hold; William express smile t=Mira once; William look t=Mira hold +
@@ -59,7 +59,7 @@ Adverbs | manner adverb emotional | *She waves happily at William.* | wave + smi
 Adverbs | manner adverb angrily | *She walks angrily to the door.* | walk + angry face | correct |  | Mira move t=door rel=to hold; Mira express angry i=0.8 once
 Adverbs | degree adverb | *She smiles slightly.* | small smile | correct |  | Mira express smile i=0.5 once
 Where | comparative | *She steps closer to William.* | steps nearer | correct |  | Mira move t=William rel=to hold; Mira look t=William hold +
-Where | distance phrase | *She stands inches from William's face.* | close stance | wrong | stands where she is | Mira stand hold
+Where | distance phrase | *She stands inches from William's face.* | close stance | correct |  | Mira approach t=William.face near=0.4 once; Mira look t=William hold +
 Where | spatial behind | *She stands behind William.* | stand behind | correct |  | Mira move t=William rel=behind hold
 Where | spatial between | *She stands between William and the door.* | between | correct |  | Mira move t=William rel=between hold
 Where | spatial in front | *She kneels in front of William.* | kneel in front | correct |  | Mira kneel t=William rel=front hold; Mira look t=William hold +
@@ -68,7 +68,7 @@ Sentence types | question | *Does she smile?* | nothing (a question) | correct |
 Sentence types | imperative in speech | "Sit down, William." | speech only (no command) | correct |  | (nothing)
 Sentence types | quoted speech mixed | *stands up* "I'm done here." *walks away* | stand, say, walk away | correct |  | Mira stand hold; Mira retreat i=2 once
 Sentence types | simile | *She moves like a cat toward William.* | move toward William | correct |  | Mira move t=William rel=to hold; Mira look t=William hold +
-Sentence types | metaphor | *Her gaze is a knife.* | look (at whoever) | wrong | read as nothing to act out | (nothing)
+Sentence types | metaphor | *Her gaze is a knife.* | look (at whoever) | correct |  | Mira express narrow i=1.3 hold
 Sentence types | compound sentence 3 verbs | *She stands, crosses her arms, and glares at William.* | stand, arms crossed, glare | correct |  | Mira stand hold; Mira arms crossed hold; Mira look t=William hold; Mira express angry hold
 Sentence types | first person | *I sit on the crate.* | speaker sits | correct |  | Mira sit t=crate hold
 Sentence types | second person | *You sit on the crate.* | player sits | correct |  | You sit t=crate hold

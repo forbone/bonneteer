@@ -1491,6 +1491,8 @@ phrase watch|study|see|observe|read|catch|notice play|flicker|flit|pass|cross|wa
 # "catching the color on her cheeks", "spots the flush creeping up his neck": seeing it, not grabbing
 phrase catch|spot|glimpse|notice|see|note #color|colour|flush|blush|redness|pinkness|tint|glint|gleam|flicker|hint|sheen|shine|tremble|tremor ?on|in|across|along|over|of|staining|creeping|rising ?@T  =>  look need_target hold
 # "the candlelight caught the flush on her cheeks": the light, not anyone's hand
+# "the look on her face": nobody looks
+phrase #look|expression on @P  =>  nothing
 phrase #light|candlelight|firelight|torchlight|lamplight|sunlight|moonlight|starlight|glow|flame|shadow catch|find|touch|kiss|gild|play|dance|limn|paint|bathe|wash|trace|pick ?out ?#color|colour|flush|blush|redness|tint|glint|gleam|sheen|shine ?on|in|across|along|over|of|staining|creeping|rising ?@T  =>  nothing
 # "your shadow falls across her boots", "his shadow stretches over the bed": nobody moves
 phrase #shadow|silhouette|reflection fall|stretch|spill|pool|slide|land|lie|drape|loom|creep ?across|over|on|onto|along|upon ?@T  =>  nothing
@@ -1506,6 +1508,9 @@ phrase look|stare|gaze @A square|squarely|straight|dead|right|full in #eye|face 
 phrase look|stare|gaze @A in #eye|face  =>  look need_target hold
 phrase focus|refocus|concentrate ?back|entirely|fully|only on|upon @T  =>  look need_target hold
 phrase look over #shoulder  =>  look dir=back once
+phrase look|glance|peek|peer ?back over #shoulder at|to|toward|towards @T  =>  glance own need_target once
+phrase glance|peek|peer ?back over #shoulder  =>  glance own dir=back once
+phrase take|have|get|sneak|steal ?@A #look|glance|peek|gander at|toward|towards|over_at @T  =>  look need_target hold
 # "looks up from her book", "look up from their dice": away from it, at whoever's there (not
 # at the ceiling)
 phrase look|glance|peer|gaze up from ?@O at|to|toward|towards @T  =>  look need_target hold
@@ -1542,7 +1547,10 @@ phrase watch|observe|look_on ?quietly|silently|intently|closely|calmly|carefully
 
 # ---- turning
 phrase turn #back on|to @T  =>  turn_away need_target hold
+phrase #back turn ?to|toward|towards|on @T  =>  turn_away need_target hold
+phrase with #back to|toward|towards @T  =>  turn_away need_target hold
 phrase turn|spin|whirl|swing|swivel|wheel|pivot away_from @T  =>  turn_away need_target hold
+phrase turn|spin|whirl|swing|swivel|wheel|pivot ?around|round|sharply on #heel  =>  turn dir=around once
 phrase turn|spin|whirl|swing|swivel|wheel|pivot|round|rotate ?around|round|back|fully|sharply to|toward|towards|on|upon|to_face|towards_face|in_the_direction_of @T  =>  turn need_target gaze hold
 # "shifts to straddle your lap", "moves to sit astride him"
 phrase shift|move|swing|slide|scoot|climb|turn|rise|get ?up|around|over to straddle|mount|bestride @T  =>  sit rel=on need_target hold
@@ -1679,6 +1687,9 @@ phrase cry|weep|sob|sniffle|sniff|tear|choke  =>  express sad hold
 phrase relax|calm|compose|collect|recover|settle_down|unclench|soften  =>  express neutral once
 phrase steady #{SELFW}  =>  express neutral once
 phrase go_still|freeze|stand_stock_still  =>  flinch i=0.35 once
+phrase stop|freeze|halt|pause ?dead|short|cold in #track  =>  flinch i=0.35 once
+phrase stop|halt dead|short|cold  =>  flinch i=0.35 once
+phrase stop|freeze|halt|pause ?dead|short|cold at|upon #sight|sound of @T  =>  flinch i=0.35 need_target gaze once
 # "goes very still", "falls silent": a held beat
 phrase go|grow|fall still|quiet|silent|motionless  =>  flinch i=0.35 once
 
@@ -1992,6 +2003,8 @@ phrase feel @A  =>  nothing
 phrase touch|graze|feel|dab|press|test|brush|tap|reach_out_and_touch|reach_and_touch @T ?with ?@E  =>  touch need_target gaze once
 phrase tap|touch @T on|upon @Q  =>  touch need_target gaze once
 phrase let go|loose ?of ?@T  =>  release once
+phrase let @A go|loose  =>  release once
+phrase let|allow @A take #hand  =>  hold tpart=hand need_target gaze hold
 # "lets the skull roll from her palm", "lets the cup slip from her fingers"
 phrase let|allow {HELD} roll|fall|drop|slip|tumble|slide|clatter ?from|out_of|off|down|to ?@P  =>  release once
 phrase release|unhand|free|drop @T  =>  release need_target once
@@ -2267,13 +2280,15 @@ manner smug|cocky|arrogant|haughty|teasing|knowing  =>  express smirk i=0.8 once
 manner seductive|sultry|flirtatious|coquettish  =>  express smirk i=0.7 once
 
 # staying where they are isn't going there: "remains by her crate", "lingers at the door"
+phrase wait|linger|loiter ?patiently|quietly|silently by|beside|near|next_to|outside @O  =>  move rel=next_to need_target hold
 phrase remain|stay|linger|wait ?#{SELFW} ?where_she_is|where_he_is|there|still ?by|beside|near|next_to|at|on|in|against|behind|close_to|in_front_of|across_from|alongside|opposite @T  =>  nothing
 # striding across the room goes over it, once (pacing it is back and forth)
 phrase {MV} ?#{SELFW} ?slowly|quickly|briskly|purposefully across|through #room|floor|chamber|hall|cell|cellar|space|hallway|corridor|cave|yard  =>  move dir=forward once
 phrase pace|walk|stride|march|wander|stalk|prowl|move ?restlessly|slowly|nervously|impatiently|back_and_forth|up_and_down|around|about|the #room|floor|cell|chamber  =>  pace loop
 phrase pace  =>  pace loop
 phrase keep|continue|carry_on|go ?on walking|marching|strolling|trudging  =>  move dir=forward once
-phrase circle|orbit|prowl|stalk|walk|move|pace|step|go|creep ?slowly|around|round @T  =>  circle need_target gaze once
+phrase circle|orbit|prowl|stalk ?slowly|around|round @T  =>  circle need_target gaze once
+phrase walk|move|pace|step|go|creep ?slowly around|round @T  =>  circle need_target gaze once
 phrase circle|orbit ?once|slowly|a_little|again|lazily|idly|back|closer|around  =>  circle context once
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold
 # "legs parting to make space between them", "makes room for you beside her": nobody moves there
@@ -2338,7 +2353,7 @@ phrase obey|comply|submit|yield|acquiesce  =>  nothing
 phrase settle|resettle ?in|again|deeper|there|into_place|into_position  =>  nothing
 # letting it happen: "letting her feel the promise in it", "I let myself be guided" (what the one let
 # does is theirs: "letting her get close" is her coming closer)
-phrase let|allow @A feel|see|hear|know|have|taste|sense|notice|believe|think|wonder|decide|enjoy|savor|savour|set|lead|win|finish|catch|take|fuss|ride|press|push|slip|thrust|rock|grind|use|carry|spill|run|hover|explore|work|move|settle|rest|sink|linger  =>  nothing
+phrase let|allow @A feel|see|hear|know|have|taste|sense|notice|believe|think|wonder|decide|enjoy|savor|savour|set|lead|win|finish|catch|fuss|ride|press|push|slip|thrust|rock|grind|use|spill|run|hover|explore|work|move|settle|rest|sink|linger  =>  nothing
 phrase let|allow #{SELFW} be|feel|enjoy|savor|savour|sink|drift|relax  =>  nothing
 # "lets the silence stretch": time passing, not a stretch
 phrase let|allow #silence|moment|pause|quiet|word|question|tension|offer|threat stretch|hang|linger|settle|sit|build|drag|draw_out|land|sink_in  =>  nothing

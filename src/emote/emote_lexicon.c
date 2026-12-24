@@ -307,6 +307,11 @@ const LexFrame LEX_FRAMES[] = {
     { "swear", VT_TO | VT_THAT, SF_TOLD }, { "insist", VT_THAT, SF_TOLD }, { "explain", VT_THAT, SF_TOLD },
     { "warn", VT_THAT, SF_TOLD }, { "declare", VT_THAT, SF_TOLD }, { "announce", VT_THAT, SF_TOLD }, { "suppose", VT_THAT, SF_TOLD },
     { "pray", VT_TO | VT_THAT, SF_TOLD }, { "doubt", VT_THAT, SF_TOLD }, { "whisper", VT_THAT, SF_TOLD }, { "murmur", VT_THAT, SF_TOLD },
+    /* seen, known: so it is ("sees that he is kneeling") */
+    { "see", VT_THAT, SF_HAPPENS }, { "notice", VT_THAT, SF_HAPPENS }, { "realize", VT_THAT, SF_HAPPENS },
+    { "realise", VT_THAT, SF_HAPPENS }, { "know", VT_THAT, SF_HAPPENS }, { "find", VT_THAT, SF_HAPPENS },
+    { "discover", VT_THAT, SF_HAPPENS }, { "hear", VT_THAT, SF_HAPPENS }, { "feel", VT_THAT, SF_HAPPENS },
+    { "observe", VT_THAT, SF_HAPPENS }, { "learn", VT_THAT, SF_HAPPENS },
     { NULL, 0, 0 }
 };
 
