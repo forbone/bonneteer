@@ -270,6 +270,7 @@ typedef struct StageAct {
     float subT;
     Vector3 point, normal;       /* world: a fixed target (wall spot, floor spot, direction) */
     bool hasPoint;
+    int stays;                   /* a stroke or a squeeze by a hand already resting there: what it goes back to (EA_*, 0: lets go) */
     bool reacted;
     bool reaction;               /* made by react(): someone else's act happening to this actor */
     bool unlean;                 /* a lean in a seat for a moment: back to lean0 when it ends */

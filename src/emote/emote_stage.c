@@ -919,8 +919,21 @@ static float floor_low(StagePosture k)
     }
 }
 
-/* a live hand of x's actor on someone other than x's target, on that side (0/1): a hold, a hand
- * resting there or stroking that goes on */
+/* a live hand of x's actor on `who`, on that side (0/1): a hold, a hand resting there or stroking
+ * that goes on */
+static const StageAct *hand_on(const EmoteStage *s, const StageAct *x, int who, int side)
+{
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        const StageAct *o = &s->acts[i];
+        if (o != x && o->live && !o->ending && o->actor == x->actor && o->tactor == who && o->eff == EP_HAND && o->side == side &&
+            (o->cmd.action == EA_PLACE || o->cmd.action == EA_HOLD || o->cmd.action == EA_STROKE || o->cmd.action == EA_TOUCH) &&
+            (o->cmd.mode == EM_HOLD || o->cmd.mode == EM_LOOP))
+            return o;
+    }
+    return NULL;
+}
+
+/* ...or on anyone but x's target */
 static StageAct *other_hand_on(EmoteStage *s, const StageAct *x, int side)
 {
     for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
@@ -1028,10 +1041,31 @@ static void setup_contact(EmoteStage *s, StageAct *x)
                 (c->action == EA_PUSH && x->prop >= 0) ||
                 ((c->action == EA_OPEN || c->action == EA_CLOSE) && x->prop >= 0 && (s->props[x->prop].flags & EMOTE_PROP_LID));
     x->side = both && !foot ? 2 : pick_hand(s, x->actor, c, tp, true, 1);
+    bool there = false;
+    /* a hand already there is the one ("one hand on his knee", then "strokes his knee") */
+    bool named = c->effSide == ES_LEFT || c->effSide == ES_RIGHT;
+    if (x->side != 2 && !foot && x->tactor >= 0 && x->tactor != x->actor)
+        for (int side = 0; side < 2; side++) {
+            const StageAct *o = hand_on(s, x, x->tactor, side);
+            if (o && o->tpart == x->tpart && (!named || side == x->side)) {
+                x->side = side;
+                there = o->phase == 1 && o->w > 0.5f;
+                if (c->mode == EM_ONCE && (c->action == EA_STROKE || c->action == EA_HOLD || c->action == EA_PAT || c->action == EA_TOUCH))
+                    x->stays = o->cmd.action == EA_HOLD ? EA_HOLD : EA_PLACE;
+            }
+        }
+    /* ("my left hand on his knee, my right on hers", and they were the other way round: they change
+     * places, and stay as they were) */
+    if (named && !there && x->side != 2 && !foot && x->tactor >= 0 && x->tactor != x->actor && c->mode == EM_ONCE &&
+             (c->action == EA_STROKE || c->action == EA_PAT || c->action == EA_TOUCH)) {
+        const StageAct *o = hand_on(s, x, x->tactor, 1 - x->side);
+        if (o && o->tpart == x->tpart && chan_busy_but(s, x->actor, arm_chan(x->side), x)) x->stays = o->cmd.action == EA_HOLD ? EA_HOLD : EA_PLACE;
+    }
     /* one hand still on someone else (resting there, holding, stroking), the other free: this is
      * the other one ("my left hand on his knee, my right on her shoulder"); if this one is the hand
      * the text names, the one already there moves over to the other side */
     StageAct *keep = NULL;
+    bool onWay = false;   /* (both said in the same breath: one walk, to where both are in reach) */
     if (x->side != 2 && !foot && x->tactor >= 0 && x->tactor != x->actor) {
         StageAct *o = other_hand_on(s, x, x->side);
         if (o && !other_hand_on(s, x, 1 - x->side) && !chan_busy_but(s, x->actor, arm_chan(1 - x->side), o)) {
@@ -1044,7 +1078,20 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         } else if (!o) keep = other_hand_on(s, x, 1 - x->side);
         /* (it stays on them through the step over: the walk that got it there is over) */
         if (keep && (keep->phase == 1 || !(keep->wait & WAIT_ARRIVE))) keep->chans &= ~CH_LOCO;
+        else if (keep && keep->play == x->play && keep->phase == 0 && a->hasGoal && a->goalAct == act_idx(s, keep)) onWay = true;
         else keep = NULL;
+        /* both hands said in one breath, and not which is which: each to the one on its own side */
+        if (keep && keep->play == x->play && keep->phase == 0 && c->effSide != ES_LEFT && c->effSide != ES_RIGHT &&
+            keep->cmd.effSide != ES_LEFT && keep->cmd.effSide != ES_RIGHT && keep->side == 1 - x->side && !there) {
+            Vector3 at = flatv(a->hasGoal ? a->goal : a->ch->position);
+            Vector3 op = flatv(actor_part(&s->actors[keep->tactor], (EmotePart)keep->tpart, keep->tside[keep->side], NULL)), to = flatv(tp);
+            Vector3 left = left_of(yaw_to(at, vmul(vadd(op, to), 0.5f)));
+            if (Vector3DotProduct(left, vsub(to, op)) * rig_sg(x->side) < -0.1f && a->held[0] < 0 && a->held[1] < 0) {
+                x->side = 1 - x->side;
+                keep->side = 1 - keep->side;
+                keep->chans = (keep->chans & ~CH_ARMS) | arm_chan(keep->side);
+            }
+        }
     }
     if (x->tactor >= 0) {
         const StageActor *b = &s->actors[x->tactor];
@@ -1094,6 +1141,17 @@ static void setup_contact(EmoteStage *s, StageAct *x)
     if (samePlace && upOn) {
         x->dep = act_idx(s, upOn);
         x->wait |= WAIT_WALK;
+    }
+    /* (it's there: no walking round to put it there) */
+    if (there && !a->hasGoal && d < reach + 0.3f * a->ch->measure.s) samePlace = true;
+    /* standing right at the bench, or on the way to a place right at it, one boot goes up on it from there */
+    if (foot && x->prop >= 0 && c->action != EA_KICK && (a->hasGoal ? a->goalAct >= 0 : upright(a)) &&
+        prop_dist(&s->props[x->prop], a->hasGoal ? a->goal : a->ch->position) < 0.78f * a->ch->measure.s) {
+        samePlace = true;
+        if (a->hasGoal) {
+            x->dep = a->goalAct;
+            x->wait |= WAIT_WALK;
+        }
     }
     /* "steps back and touches his cheek", "eases back just enough to trace his lips": back as far
      * as an arm reaches, not off across the room with nothing under the hand */
@@ -1273,7 +1331,9 @@ static void setup_contact(EmoteStage *s, StageAct *x)
                 frad = fmaxf(back, 0.3f * a->ch->measure.s);
             }
         }
-        if (!spot_ok(s, x->actor, spot, x->prop)) spot = find_spot(s, x->actor, fc, fdir, frad, x->prop);
+        /* (a foot goes on it from beside it, not from on top of it) */
+        int under = foot && x->prop >= 0 && prop_dist(&s->props[x->prop], spot) > 0.17f ? -1 : x->prop;
+        if (!spot_ok(s, x->actor, spot, under)) spot = find_spot(s, x->actor, fc, fdir, frad, under);
         /* already down on the floor: get up, go over, and get down again there */
         StageAct *again = NULL;
         if (!down && !foot && floor_low(now) > 0.0f && a->post.prop < 0 && !a->hasGoal) {
@@ -1289,6 +1349,11 @@ static void setup_contact(EmoteStage *s, StageAct *x)
             if (again) down = again;
         }
         go_to(s, x, spot, yaw_to(spot, face), true);
+        if (onWay) {
+            keep->wait = (keep->wait & ~WAIT_ARRIVE) | WAIT_WALK;
+            keep->dep = act_idx(s, x);
+            keep->chans &= ~CH_LOCO;
+        }
         if (down) {
             /* the walk is this act's now: the kneel waits for it, then happens where it ends */
             down->wait = (down->wait & ~WAIT_ARRIVE) | WAIT_WALK;
@@ -4397,7 +4462,14 @@ static void tick_act(EmoteStage *s, StageAct *x, float dt)
     x->t += dt;
     if (!x->ending) {
         x->w = fminf(1.0f, x->w + dt / fmaxf(x->fadeIn, 0.01f));
-        if (x->dur > 0.0f && x->t >= x->dur) act_end(s, x, x->fadeOut);
+        if (x->dur > 0.0f && x->t >= x->dur && x->stays) {
+            /* the hand was there before, and stays there after */
+            x->cmd.action = (EmoteAction)x->stays;
+            x->cmd.mode = EM_HOLD;
+            x->cmd.intensity = x->cmd.speed = 1.0f;
+            x->dur = 0.0f;
+            x->stays = 0;
+        } else if (x->dur > 0.0f && x->t >= x->dur) act_end(s, x, x->fadeOut);
     } else {
         x->w -= dt / fmaxf(x->fadeOut, 0.01f);
         if (x->w <= 0.0f) { act_kill(s, x); return; }
