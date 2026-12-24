@@ -1272,6 +1272,7 @@ phrase shake|nudge|prod|jostle|kiss|poke @A ?gently|roughly awake  =>  wake_them
 phrase get|climb|crawl|roll|slide|slip|tumble ?up out_of|from #bed|bedroll|chair|seat|tub|bath  =>  stand hold
 phrase roll over ?in|on|to|away ?@O  =>  lie hold
 phrase help @A ?back up|to_stand|stand ?from|off ?@O  =>  help_up need_target
+phrase turn|shift|swivel|angle|twist around|round|aside|just_enough|enough|slightly for @A  =>  turn need_target gaze hold
 phrase spin|turn|twirl|whirl|swing @A ?to_face|around|round|about ?to_face ?@T  =>  turn_them need_target
 
 # ---- things done to someone
@@ -1296,6 +1297,8 @@ phrase bump|knock #fist|knuckle with|against @A  =>  bump_fists need_target
 phrase choke|strangle|throttle @A ?hard|with ?@E  =>  hold tpart=neck both need_target gaze hold
 phrase bury|hide|press|nestle|tuck|nuzzle #face|nose ?deep|further into|in|against @P  =>  place part=forehead others need_target hold
 phrase check|feel|take|find ?for|at @P for #pulse  =>  touch others need_target gaze once
+# (a pulse that jumps under a touch is felt by the hand already there)
+phrase feel #pulse leap|jump|quicken|race|flutter|beat|pound|throb|hammer|skip|thud|flicker  =>  nothing
 phrase check|feel|take|find ?for #pulse ?at|on|in ?@P  =>  touch tpart=neck context gaze once
 phrase restrain|subdue|detain @A ?with|by ?@E  =>  hold tpart=arm both need_target gaze hold
 phrase trip @A ?up|over  =>  kick tpart=leg i=0.6 need_target gaze once
@@ -1626,7 +1629,7 @@ phrase #head|chin bow|hang|lower|droop|sink|drop|dip  =>  lower_head hold
 # (the back of the neck is what shows with the head bowed, the throat with it tipped back)
 phrase bare|expose|offer|show|reveal #nape  =>  lower_head i=0.6 own hold
 phrase bare|expose|offer|arch|crane|bend|stretch|tip|tilt #throat|neck ?to|for|toward|towards|back ?@T  =>  raise_head i=1.2 own hold
-phrase tip|tilt|lift|raise|angle #face|mouth up|upward|upwards ?to|toward|towards ?@T  =>  raise_head gaze hold
+phrase tip|tilt|lift|raise|angle #face|mouth up|upward|upwards ?to|toward|towards ?@T  =>  raise_head own gaze hold
 phrase tilt|tip|cant|angle|incline #face|forehead|jaw ?toward|towards|to|into ?@T  =>  tilt_head gaze once
 
 # ---- how someone looks ("looks nervous", "seems confused", "she's furious")
@@ -1847,6 +1850,7 @@ phrase cackle|guffaw|howl|hoot|roar|bellow  =>  laugh i=1.5 once
 phrase laugh  =>  laugh once
 phrase sigh|exhale|huff|groan|deflate|grumble|harrumph|breathe ?out|heavily|deeply|wearily|slowly  =>  sigh once
 phrase take|draw|suck|steal|heave|let #breath  =>  sigh i=0.8 once
+phrase puff|huff ?up angrily|crossly|irritably|indignantly|sulkily|petulantly  =>  express pout once
 phrase puff #cheek  =>  sigh once
 phrase puff|thrust|stick|swell ?out #chest  =>  raise_head i=0.8 once
 phrase leap|spring|hop|scramble|dart|skip back|away|backward|backwards  =>  retreat spd=1.6 once
@@ -2132,6 +2136,9 @@ phrase lower {HELD} ?from ?#lip|mouth|face  =>  nothing
 # pushes it down (a head bowed, a back bent), rel=up lifts it (an arm raised, a chin tipped up),
 # an axis moves it back and forth
 phrase push|press|force|shove|bend|bow|tip|tilt|pull|tug|draw|guide|ease|lower|duck|bring|hold @P down|downward|downwards|forward|forwards|low  =>  hold rel=down others need_target gaze hold
+# (someone's gaze is lifted by the chin)
+phrase pull|tug|lift|raise|draw|tip|tilt|guide|bring #gaze|eye up|upward|upwards  =>  hold rel=up others context gaze hold
+phrase pull|tug|lift|raise|draw|tip|tilt|guide|bring #gaze|eye|face|chin up_to|to|until meet|find  =>  hold rel=up others context gaze hold
 phrase pull|tug|lift|raise|draw|hoist|tip|tilt|guide|ease|bring|push|jerk|yank|hold @P up|upward|upwards|overhead|aloft|high|back  =>  hold rel=up others need_target gaze hold
 phrase lift|raise|hoist @P  =>  hold rel=up others need_target gaze hold
 phrase lower|bow @P  =>  hold rel=down others need_target gaze hold
@@ -2579,7 +2586,8 @@ phrase fist #{CLOTHES}  =>  hold i=1.2 context once
 phrase fan #{SELFW} ?with ?@E  =>  fan_self once
 # the mouth on someone: "her lips find his neck", "presses her mouth to his hand"
 phrase wrap|seal|close|fit|fasten|lock|set|place|put|clamp #lip|mouth around|over|on|onto|against|upon @T  =>  kiss need_target gaze once
-phrase #tongue|lip|mouth|teeth press|flatten|drag|flick|trace|mark|swirl|circle|lap|curl|dip|scrape|nip|graze|tease|work|seal|lock|close|wrap|fit|fasten|lave|chase|find|slick ?flat|up|down|along|over|around|across|against|into|on|to|higher|lower ?@T  =>  kiss context once
+phrase #lip|mouth|teeth close around|over|on|upon @T  =>  kiss context once
+phrase #tongue|lip|mouth|teeth press|flatten|drag|flick|trace|mark|swirl|circle|lap|curl|dip|scrape|nip|graze|tease|work|seal|lock|wrap|fit|fasten|lave|chase|find|slick ?flat|up|down|along|over|around|across|against|into|on|to|higher|lower ?@T  =>  kiss context once
 phrase #lip|mouth curve ?up|upward|into|against  =>  express smile i=0.6 once
 phrase #teeth bare|grit|clench|set  =>  express pain i=0.6 hold
 phrase chase|seek|hunt|search_for @P  =>  kiss need_target gaze once

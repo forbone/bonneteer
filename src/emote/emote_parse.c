@@ -2977,6 +2977,16 @@ static void leaf(Search *s, int score)
     /* "her voice drops near your ear", "her smugness returning in full force": the thing does
      * it, not its owner, so only a phrase about the thing itself ("her breath hitches") */
     /* (what it says about their face is still theirs: "her voice is warm" is a smile) */
+    /* "tilts her chin up to meet his", "raises a hand to meet hers": a look meets a look and a hand
+     * a hand; nobody walks over to a "hers" */
+    if (lp->action == EA_MOVE)
+        for (int e = 0; e < s->pp->n; e++) {
+            static const char *const THEIRS[] = { "hers", "his", "theirs", "yours", "mine", NULL };
+            int k = s->cur.bind[e];
+            if (k > 0 && s->pp->el[e].kind == 's' && x->ch[k].t1 - x->ch[k].t0 == 1 && in_list(x->tok[x->ch[k].t0].w, THEIRS) &&
+                x->ch[k - 1].kind == 'w' && lem_has(&x->tok[x->ch[k - 1].head].lem, "meet"))
+                return;
+        }
     if (s->thing >= 0 && !(lp->flags & LX_NOTHING) && s->cur.first != s->thing && lp->action != EA_EXPRESS &&
         lp->action != EA_SIGH && lp->action != EA_LAUGH && lp->action != EA_TREMBLE)
         return;
@@ -4299,6 +4309,9 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         }
     }
     if (c.target.kind == ER_ACTOR && c.target.part == EP_NONE && lp->tpart) c.target.part = lp->tpart;
+    /* (a face or a gaze is tilted up by the chin) */
+    if (c.action == EA_HOLD && c.target.kind == ER_ACTOR && c.rel == EREL_UP && (c.target.part == EP_EYES || c.target.part == EP_FACE))
+        c.target.part = EP_CHIN;
     /* "forces her to her knees in front of you": where she kneels (posture_props) */
     if ((c.action == EA_PUSH || c.action == EA_PULL) && c.rel == EREL_DOWN && c.target.kind == ER_ACTOR && c.obj.kind == ER_NONE)
         for (int k = m->first; k + 2 < cl->c1; k++)

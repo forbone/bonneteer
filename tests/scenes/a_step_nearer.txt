@@ -1,0 +1,41 @@
+# Getting up and coming over, and small things done to someone's face: a step nearer goes to whoever
+# they're with, not to the seat they left; a face is tilted up by its chin; turning so someone can
+# see is turning oneself; a strap is undone where it's worn, on whoever is undoing it.
+# In the room: a table and a bench
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Dorian (male, he/him), scribe
+#   Mira (female, she/her), scout
+
+NARRATOR:
+*Dorian sits on the edge of the table. Mira leans against the wall.*
+? Dorian sitting (table)
+
+NARRATOR:
+*Dorian slides off the table and takes a step nearer, head tilting.*
+? Dorian standing
+? + Dorian approach t=You
+? Dorian facing You 45
+
+NARRATOR:
+*Mira pushes off the wall and takes a step closer.*
+? Mira standing
+? Mira facing You 45
+
+NARRATOR:
+*Dorian comes right up to you and tilts your gaze up to meet his.*
+? + Dorian hold t=You.chin
+? Dorian near You 0.8
+? Dorian hand near You head 0.3
+
+NARRATOR:
+*Mira watches the two of you. A slow, wicked smile curves her lips. She turns just enough for you to see it.*
+? + Mira express smile
+? + Mira turn t=You
+? - Mira push
+? You standing
+
+NARRATOR:
+*Mira sits down on the bench, unbuckling the strap at her shoulder.*
+? Mira sitting (bench)
+? + Mira stroke t=Mira.shoulder

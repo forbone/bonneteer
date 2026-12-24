@@ -6411,3 +6411,141 @@ I can't not take a quick glance at William.
 @expect
 [1] Mira hug t=William n=1 once
 @end
+
+@case strap-at-her-shoulder
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira sits on the bed, unbuckling the strap at her shoulder.*
+@expect
+[1] Mira sit t=bed hold
+[1] Mira stroke t=Mira.shoulder n=1 once
+@end
+
+@case buckle-at-his-hip
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira undoes the buckle at William's hip.*
+@expect
+[1] Mira stroke t=William.hip n=1 once
+[1] Mira look t=William hold +
+@end
+
+@case turns-for-him-to-see
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira turns just enough for William to see her.*
+@expect
+[1] Mira turn t=William i=0.5 hold
+[1] Mira look t=William hold +
+@end
+
+@case turns-the-page-for-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira turns the page for William.*
+@expect
+@end
+
+@case tilts-his-face-up
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira tilts William's face up, not gently this time, until his gaze meets hers.*
+@expect
+[1] Mira hold t=William.chin rel=up hold
+[1] Mira look t=William hold +
+[2] William look t=Mira hold
+@end
+
+@case gaze-up-to-meet-hers
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira tilts your gaze up to meet hers.*
+@expect
+[1] Mira hold t=You.chin rel=up hold
+[1] Mira look t=You hold +
+@end
+
+@case hand-to-meet-hers
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William raises his hand to meet hers.*
+@expect
+[1] William raise_hand eff=hand once
+@end
+
+@case voice-brushes-heat
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira leans forward until her mouth hovers near his, close enough that her voice brushes heat across his lips.*
+@expect
+[1] Mira lean t=dir:forward once
+@end
+
+@case feels-his-pulse-leap
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira presses her thumb to his wrist, feeling his pulse leap under her touch.*
+@expect
+[1] Mira place eff=finger t=William.forearm hold
+[1] Mira look t=William hold +
+@end
+
+@case puffs-angrily
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira puffs angrily.*
+@expect
+[1] Mira express pout once
+@end
+
+@case slow-wicked-smile
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira looks William over, a slow, wicked smile curving her lips.*
+@expect
+[1] Mira look t=William hold
+[1] Mira express smile spd=0.6 once
+@end
+
+@case slow-circle-around
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira slides off the crate and starts a slow, deliberate circle around William.*
+@expect
+[1] Mira stand t=crate hold
+[1] Mira circle t=William spd=0.6 once
+[1] Mira look t=William hold +
+@end
+
+@case throat-as-he-swallows
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira's eyes flick down to William's throat as he swallows.*
+@expect
+[1] Mira look t=William.neck hold
+[1] William swallow once
+@end
+
+@case off-the-table-a-step-nearer
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William slides off the table and takes a step nearer, head tilting.*
+@expect
+[1] William stand t=table hold
+[1] William approach t=You n=1 once
+[1] William tilt_head once
+@end
