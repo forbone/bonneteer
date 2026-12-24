@@ -2101,6 +2101,8 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
             c->part = x->lastPart;
             c->side = x->lastPartSide;
             c->prop = -1;
+            /* ("takes her hand and presses it to his chest": hers, there) */
+            if (c->part == EP_HAND || c->part == EP_FINGER || c->part == EP_FIST) c->partFlags |= 1;
         }
         break;
     default:
@@ -3420,6 +3422,14 @@ static void emit(Ctx *x, EmoteCmd *c)
         }
         break;
     }
+    /* "follows her to the bench and stops in front of her": behind her there, and then round to the front */
+    for (int i = o->count - 1; i >= 0 && x->groupUsed && c->action == EA_MOVE && c->mode == EM_HOLD &&
+         (c->rel == EREL_FRONT || c->rel == EREL_NEXT_TO); i--) {
+        const EmoteCmd *p = &o->cmds[i];
+        if (p->group != x->group || p->actor != c->actor || p->action != EA_MOVE || p->clause == c->clause) continue;
+        if (p->rel == EREL_BEHIND && p->near > 0.0f && p->target.kind == c->target.kind && p->target.id == c->target.id) boundary(x);
+        break;
+    }
     /* the same thing said twice in one breath ("glares, jaw clenched"; "hops onto the table and sits") */
     if (x->groupUsed) {
         for (int i = 0; i < o->count; i++) {
@@ -3845,8 +3855,11 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
             case 'X': c.axis = axis_of(t->w); break;
             }
         } else if (el->kind == 'n' && ch->noun) {
+            /* (what strokes isn't the shoulder her hair goes over, nor what takes the place it's taken from) */
+            bool where = (c.action == EA_STROKE && (ch->part == EP_SHOULDER || ch->part == EP_BACK || ch->part == EP_EAR)) ||
+                         (k > 0 && x->ch[k - 1].kind == 'w' && !strcmp(x->tok[x->ch[k - 1].head].w, "from"));
             if (ch->nk == NK_PART && (ch->partFlags & 1) && (ch->actor < 0 || ch->actor == actor) && c.eff == EP_NONE &&
-                contact_action(c.action) && ch->part != EP_HEAD) {
+                contact_action(c.action) && ch->part != EP_HEAD && !where) {
                 if (c.action == EA_ARMS) {
                     /* arm poses use both arms unless the text says one: "a hand on her hip" */
                     if (!c.effSide) c.effSide = ch->side ? ch->side : (ch->plural || ch->both) ? ES_ANY : ES_RIGHT;
@@ -3915,6 +3928,8 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         }
     }
     x->refOwnEff = false;
+    /* ("takes one of Mira's hands from her lap": where it was, not what's taken hold of) */
+    if (q > 0 && c.target.kind != ER_NONE && x->ch[q - 1].kind == 'w' && !strcmp(x->tok[x->ch[q - 1].head].w, "from")) q = -1;
     /* "pats his shoulder": the part alone says whose */
     if (q >= 0 && c.target.kind == ER_NONE && x->ch[q].actor >= 0 && x->ch[q].actor != actor) {
         c.target.kind = ER_ACTOR;
@@ -5327,18 +5342,22 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             !ends_with(x->tok[c->head].w, "ss") && !ends_with(x->tok[c->head].w, "us"))
             x->thingsClause = x->clauseNo;
         if (c->nk == NK_ACTOR || c->nk == NK_GROUP) x->thingsClause = -9;
+        /* ("takes one of his hands from the table and presses it to her cheek": the hand) */
+        bool from = k > cl->c0 && x->ch[k - 1].kind == 'w' && !strcmp(x->tok[x->ch[k - 1].head].w, "from") &&
+                    x->lastPartActor >= 0 && x->lastPartActor != s0 && x->partClause == x->clauseNo &&
+                    (x->lastPart == EP_HAND || x->lastPart == EP_FINGER || x->lastPart == EP_FIST);
         if ((c->nk == NK_PROP) && c->prop >= 0) {
             x->lastProp = c->prop;
             x->lastSurface = EMS_NONE;
             x->lastPropBy = s0;
             x->lastPropSaid = x->nsaid;
-            x->lastPartActor = -1;
+            if (!from) x->lastPartActor = -1;
         }
         if (c->nk == NK_SURFACE && c->kind == 'n' && c->surface != EMS_FLOOR && c->surface != EMS_NONE && !pronoun(x->tok[c->head].w)) {
             x->lastSurface = c->surface;
             x->lastPropBy = s0;
             x->lastPropSaid = x->nsaid;
-            x->lastPartActor = -1;
+            if (!from) x->lastPartActor = -1;
         }
         if (c->nk == NK_PART && (c->part == EP_HAND || c->part == EP_FIST || c->part == EP_FINGER)) {
             /* "braces one hand beside your head, the other...": a hand no one owns is the subject's */
@@ -5355,7 +5374,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         /* someone else's part, or one of theirs that others get their hands on ("his chest is cold,
          * and I start rubbing it") */
         bool touchable = c->part == EP_GROIN || c->part == EP_REAR || c->part == EP_CHEST;
-        if (c->nk == NK_PART && c->actor >= 0 && (c->actor != s0 || touchable) && c->part != EP_BODY) {
+        if (c->nk == NK_PART && c->actor >= 0 && (c->actor != s0 || touchable) && c->part != EP_BODY && !from) {
             x->partClause = x->clauseNo;
             x->lastPartActor = c->actor;
             x->lastPart = c->part;
