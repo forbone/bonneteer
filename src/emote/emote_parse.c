@@ -2978,6 +2978,7 @@ static void leaf(Search *s, int score)
             if (el->kind == 'n' && x->ch[k].noun && x->ch[k].actor >= 0 && x->ch[k].actor != s->subj &&
                 (x->ch[k].nk == NK_PART || x->ch[k].nk == NK_ACTNOUN))
                 has = true;
+            if (el->kind == 'n' && x->ch[k].nk == NK_PROP && x->ch[k].prop >= 0 && lp->action == EA_SIT) has = true;
         }
         if (!has && (lp->flags & LX_RECIP) && s->cl->nsubj > 1) has = true;   /* "they kiss" */
         bool carry = !has && !s->canInherit && ((x->touchCarry && touch_like(lp->action)) || (lp->flags & LX_CONTEXT));
@@ -3011,6 +3012,12 @@ static void search(Search *s, int ei, int ci, int score)
             continue;
         }
         const Chunk *c = &s->x->ch[k];
+        /* "hops up from the bench" isn't sitting on it: a phrase that says nothing of a "from" can't
+         * take what comes after one (a hand can: "wipes the dust from the table") */
+        if (el->kind == 's' && el->slot != 'E' && started && k > ci && s->x->ch[k - 1].kind == 'w' && body_moves(LEX_PATTERNS[s->pat].action)) {
+            static const char *const FROM[] = { "from", "out_of", "away_from", NULL };
+            if (in_list(s->x->tok[s->x->ch[k - 1].head].w, FROM)) break;
+        }
         if (el_match(s, el, c)) {
             int f = s->cur.first, l = s->cur.last;
             s->cur.bind[ei] = k;
@@ -4109,6 +4116,16 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
             case 'X': c.axis = axis_of(t->w); break;
             }
         } else if (el->kind == 'n' && ch->noun) {
+            /* "hands #it back to her": the thing, if it's known which */
+            if (ch->nk == NK_IT && c.action == EA_GIVE) {
+                if (holdable(x, ch->prop)) c.obj = ref_of(x, ch, actor);
+                continue;
+            }
+            /* "sprawled across the #crate": what they sit on, said by name */
+            if (ch->nk == NK_PROP && ch->prop >= 0 && c.action == EA_SIT && c.target.kind == ER_NONE) {
+                c.target = ref_of(x, ch, actor);
+                continue;
+            }
             /* (what strokes isn't the shoulder her hair goes over, nor what takes the place it's taken from) */
             bool where = (c.action == EA_STROKE && (ch->part == EP_SHOULDER || ch->part == EP_BACK || ch->part == EP_EAR)) ||
                          (k > 0 && x->ch[k - 1].kind == 'w' && !strcmp(x->tok[x->ch[k - 1].head].w, "from"));
@@ -4305,6 +4322,8 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
     if (c.target.kind == ER_NONE && (lp->flags & LX_NEEDT) && x->touchCarry && touch_like(c.action) && actor >= 0 &&
         actor < EMOTE_MAX_ACTORS)
         c.target = x->touchTarget[actor];
+    /* "pulls a flask from her belt and offers it": to someone, not to the flask or the belt */
+    if ((lp->flags & LX_CONTEXT) && c.action == EA_GIVE && (c.target.kind != ER_ACTOR || c.target.id == actor)) c.target = (EmoteRef){ .id = -1 };
     /* "my hand slides lower", "the other drifts up": a hand moving on with nothing named is on
      * whatever it last touched, or (the start of a message) whoever they're with */
     if (c.target.kind == ER_NONE && (lp->flags & LX_CONTEXT) && actor >= 0 && actor < EMOTE_MAX_ACTORS) {
@@ -4331,6 +4350,21 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         if (a >= 0 && lp->tpart) c.target.part = lp->tpart;
     }
     (void)recip;
+    /* "William and Mira turn at once": to whoever has just come in, not each to the wall behind */
+    if (c.action == EA_TURN && c.target.kind == ER_DIR && c.target.id == ED_AROUND && lp->count <= 1 && x->nsubj > 1 && c.count <= 1) {
+        int a = addressee_for(x, actor);
+        for (int i = 0; i < x->nsubj; i++)
+            if (x->subj[i] == a) a = -1;
+        if (a >= 0) c.target = (EmoteRef){ .kind = ER_ACTOR, .id = a };
+    }
+    /* "gives her a kiss on the lips", whoever's: not one's own */
+    if (c.action == EA_KISS && c.target.kind == ER_ACTOR && c.target.id == actor)
+        for (int e = 0; e < pp->n; e++) {
+            const Chunk *on = m->bind[e] >= 0 ? &x->ch[m->bind[e]] : NULL;
+            if (!on || on->kind != 'n' || on->nk != NK_PART || on->owner >= 0 || on->ownerPerson >= 0 || on->ownerPg) continue;
+            int a = addressee_for(x, actor);
+            if (a >= 0 && a != actor) c.target.id = a;
+        }
     if (c.action == EA_MOVE || c.action == EA_APPROACH || c.action == EA_RETREAT || c.action == EA_PACE ||
         c.action == EA_CIRCLE || c.action == EA_CRAWL)
         c.speed *= gait_speed(x, pp, m);

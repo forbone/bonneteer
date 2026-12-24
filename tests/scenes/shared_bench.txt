@@ -1,0 +1,72 @@
+# Company on a bench: a flask from a belt, offered and handed back, someone turning on the seat to face
+# whoever is beside them, a sprawler propping their head on one hand, getting up with a hop.
+# In the room: a bench, a table, two crates and a stool
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), scout
+#   Brann (male, he/him), blacksmith
+
+NARRATOR:
+*Two people look up as the door bangs shut. Brann, a broad man with a scarred chin, is sprawled across the tipped crate as if it were a hammock, one leg dangling. Mira and Brann turn at once.*
+? Brann sitting (crate)
+? Mira standing
+? Mira facing You
+? Brann not near You 1.0
+
+NARRATOR:
+*Mira walks over to the adventurer and reaches to brush a bit of dust from his shoulder, frowning.* "You look a fright."
+? Mira near You 0.9
+? Mira facing You
+? + Mira stroke t=You.shoulder
+? + Mira express frown
+? Brann sitting (crate)
+
+NARRATOR:
+*Mira fusses at the adventurer's collar, smoothing a fold he didn't ask her to fix. Brann shifts just enough to prop his head on one hand.*
+? + Mira stroke t=You
+? - Mira stroke t=Brann
+? + Brann think
+? - Brann lean t=You
+? Brann sitting (crate)
+? Mira near You 0.9
+
+YOU:
+*I sit down on the bench.*
+? You sitting (bench)
+
+NARRATOR:
+*Mira settles onto the bench beside you, pulls a small dented flask from her belt and offers it.*
+? Mira sitting (bench)
+? Mira near You 0.75
+? + Mira touch t=Mira.hip
+? + Mira give t=You
+? - Mira give t=bottle
+
+YOU:
+*I take a sip and hand it back to her.*
+? You sitting (bench)
+? + You drink
+? + You give t=Mira
+
+NARRATOR:
+*Mira's grin softens, and she shifts, turning to face you on the bench. Her fingers fidget in her lap.*
+? Mira sitting (bench)
+? You sitting (bench)
+? Mira near You 0.75
+? Mira facing You 75
+? + Mira turn t=You
+? + Mira arms clasped
+
+NARRATOR:
+*Brann springs off the crate and points a finger at you, then bursts into a grin.*
+? Brann standing
+? + Brann point t=You
+? + Brann express grin
+? Mira sitting (bench)
+
+NARRATOR:
+*Mira hops up from the bench and holds out a hand to you.*
+? Mira standing
+? + Mira offer_hand t=You
+? You sitting (bench)
+? Mira near You 1.1

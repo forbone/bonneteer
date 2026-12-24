@@ -564,7 +564,7 @@ Mira nudges the skull with her boot. "He's right. We almost lost a torch down th
 *William grins, wiping dust off his leather vest.* "Generous of you. Been living off stale bread and hope for days." *He slides onto the bench across from you, reaching eagerly for the offered portion.*
 @expect
 [1] William express grin once
-[1] William stroke t=William.stomach once
+[1] William stroke t=William.chest once
 [2] William sit t=bench hold
 [2] William offer_hand t=You i=1.25 once
 [2] William look t=You hold +
