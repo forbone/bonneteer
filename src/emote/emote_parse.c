@@ -922,6 +922,7 @@ static void apply_joins(Ctx *x)
 }
 
 static bool is_func(const char *w);
+static bool is_det(const char *w);
 
 /* tokens [i, i+n) become the one word `to` */
 static void one_word(Ctx *x, int i, int n, const char *to)
@@ -1077,6 +1078,15 @@ static void reword(Ctx *x)
         int that = i + 3 < x->ntok && !strcmp(t[2].w, "that") ? 1 : 0;
         const Tok *who = &t[2 + that];
         bool starts = !who->punct && (in_list(who->w, WHO) || who->cap) && i + 3 + that < x->ntok && !t[1].punct;
+        /* "thumps the table so hard that the mug jumps": he thumps it hard, and the mug jumps (with
+         * "that he ..." it's a clause of its own already) */
+        if (!strcmp(t->w, "so") && was && i + 4 < x->ntok && !t[1].punct && !is_func(t[1].w) && !strcmp(t[2].w, "that") && is_det(t[3].w)) {
+            t[2].punct = ',';
+            snprintf(t[2].w, WLEN, ",");
+            memmove(&x->tok[i], &x->tok[i + 1], (size_t)(x->ntok - i - 1) * sizeof x->tok[0]);
+            x->ntok--;
+            continue;
+        }
         /* "Mira, who, it seems, loosens her robe": the aside says nothing about what's done */
         if (!strcmp(t->w, "who")) {
             int j = t[1].punct == ',' ? 2 : 1;
@@ -1211,6 +1221,8 @@ static int alike(const Ctx *x, int i)
 
 static void mark_entities(Ctx *x)
 {
+    /* what comes after what someone does, not after a thing: "rocks on her heels", "drinks deep" */
+    static const char *const HOW[] = { "from", "again", "deep", "on", "back", "forward", "against", "over", "up", "down", "off", "away", "at", "into", "out", "it", "them", NULL };
     for (int i = 0; i < x->ntok;) {
         int best = -1, bestN = 0;
         if (!x->tok[i].punct && !x->tok[i].poss) {
@@ -1229,13 +1241,16 @@ static void mark_entities(Ctx *x)
         }
         /* "picks up the mug and drinks": after "and" or "then", a bare "drinks" (no "the", nothing
          * after it but how or from what) is what they do, not drinks to be had */
-        if (best >= 0 && bestN == 1 && x->ent[best].kind == 'p' && i > 0 &&
+        int thing = -1;
+        if (best >= 0 ? bestN == 1 && x->ent[best].kind == 'p' : i > 0 && (thing = alike(x, i)) >= 0) thing = 1;
+        if (thing > 0 && i > 0 &&
             (!strcmp(x->tok[i - 1].w, "and") || !strcmp(x->tok[i - 1].w, "then") ||
              (x->tok[i - 1].punct == ',' && i + 1 < x->ntok && !strcmp(x->tok[i + 1].w, "from"))) && ends_with(x->tok[i].w, "s") &&
             set_has_lem(&g_verbs, &x->tok[i].lem) &&
-            (i + 1 >= x->ntok || x->tok[i + 1].punct || ends_with(x->tok[i + 1].w, "ly") || !strcmp(x->tok[i + 1].w, "from") ||
-             !strcmp(x->tok[i + 1].w, "again") || !strcmp(x->tok[i + 1].w, "deep")))
-            best = -1;
+            (i + 1 >= x->ntok || x->tok[i + 1].punct || ends_with(x->tok[i + 1].w, "ly") || in_list(x->tok[i + 1].w, HOW))) {
+            i++;
+            continue;
+        }
         if (best >= 0) {
             x->tok[i].entEnd = i + bestN;
             x->tok[i].entKind = x->ent[best].kind;
@@ -7563,6 +7578,15 @@ static void fill_gap(Ctx *x, Clause *cl)
 /* "She kisses his cheek, | then his neck", "gives William a mug and | you a book", "bows to William, then
  * | to you", "William bows, then | Mira": the clause before over again, with these in the place of the
  * ones like them. */
+/* a way of getting about */
+static bool goes_somewhere(const Lemmas *l)
+{
+    static const char *const GO[] = { "walk", "step", "slip", "stride", "run", "rush", "dash", "stalk", "storm", "march", "stroll", "saunter", "wander", "crawl",
+                                      "climb", "creep", "sneak", "hurry", "hop", "jump", "leap", "go", "move", "pass", "brush", "push", "head", "stumble",
+                                      "stagger", "limp", "sweep", "glide", "slink", "sidle", "edge", "squeeze", "duck", "cross", "bolt", "sprint", "trudge", NULL };
+    return lem_in(l, GO);
+}
+
 static void same_again(Ctx *x, const Clause *cls, const SynSeg *seg, int n, Clause *cl, int i)
 {
     /* ("his cheek, | his jaw, | and then his neck") */
@@ -7587,6 +7611,27 @@ static void same_again(Ctx *x, const Clause *cls, const SynSeg *seg, int n, Clau
         if (subject_pronoun(first) || prep_at(x, cl->c0 + 1) || !someone) by = cl->c0;
     }
     int own = by >= 0 ? cl->c0 + 1 : cl->c0;
+    /* "slips past him | and out the door", "strides across the room | and up to William": gone on with */
+    static const char *const WAYS[] = { "out", "out_of", "through", "into", "past", "over", "onto", "up", "down", "back", "across", "along",
+                                        "around", "toward", "towards", "to", "away", "off", "inside", "outside", "up_to", "over_to", "down_to", "back_to",
+                                        "out_to", "in_to", "down_into", "up_onto", "back_into", NULL };
+    if (own < cl->c1 && x->ch[own].kind == 'w' && in_list(chunk_word(x, own), WAYS) && goes_somewhere(&x->tok[x->ch[v].head].lem)) {
+        bool same = false;
+        for (int j = v + 1; j < was->c1; j++) same |= x->ch[j].kind == 'w' && !strcmp(chunk_word(x, j), chunk_word(x, own));
+        if (!same || !prep_at(x, own)) {
+            int span[2][2] = { { c0, v + 1 }, { own, cl->c1 } }, subj[MAX_SUBJ], ns = was->nsubj;
+            memcpy(subj, was->subj, sizeof subj);
+            if (by >= 0) span[0][0] = v;
+            if (!splice(x, cl, span, 2)) return;
+            cl->how = 0;
+            cl->nsk = 0;
+            cl->sw = cl->about = cl->from = -1;
+            cl->nsubj = ns;
+            memcpy(cl->subj, subj, sizeof subj);
+            cl->again = true;
+            return;
+        }
+    }
     int prep = prep_at(x, own) ? 1 : 0, k0 = own + prep, nn = cl->c1 - k0;
     if (nn < 1 || nn > 2 || (prep && nn > 1)) return;
     for (int k = k0; k < cl->c1; k++)
@@ -7957,6 +8002,15 @@ static void process_action(Ctx *x, int s, int e)
     thing_in_hand(x);
     reword(x);
     for (int i = 0; i < x->ntok; i++) lemmas(x->tok[i].w, &x->tok[i].lem);
+    /* "dodges to the left", "turns left": the side, no one leaves */
+    for (int i = 1; i < x->ntok; i++) {
+        static const char *const SIDE_OF[] = { "the", "his", "her", "your", "my", "their", "to", "on", "from", "further", "hard", "sharp", "slightly", NULL };
+        const Tok *was = &x->tok[i - 1];
+        if (strcmp(x->tok[i].w, "left") || was->punct) continue;
+        bool theOne = i + 1 < x->ntok && !x->tok[i + 1].punct && (is_det(x->tok[i + 1].w) || pronoun(x->tok[i + 1].w));   /* ("then left the room") */
+        if (in_list(was->w, SIDE_OF) || (!theOne && !is_func(was->w) && !pronoun(was->w) && is_verbish(was) && ends_with(was->w, "s")))
+            x->tok[i].lem.n = 1;
+    }
     mark_entities(x);
     build_chunks(x);
     for (int k = 1; k + 2 < x->nch; k++) {   /* "with a shake of her head": a headshake */
