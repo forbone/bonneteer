@@ -39,3 +39,9 @@ NARRATOR:
 NARRATOR:
 *He squeezes her hand once, then lets go.*
 ? Brann hand not near Mira hand 0.2
+
+NARRATOR:
+*Mira lays her hand over yours.*
+? Mira hand near You hand 0.15
+? Mira upright
+? You upright

@@ -1071,11 +1071,15 @@ static bool close_to(const EmoteStage *s, int ai, float d)
 /* "takes his hand": a hand that's hanging free comes up to meet theirs (EA_OFFER_HAND, sub MEET), so
  * nobody has to bend down to it. Is this such a hold, of that hand of theirs? */
 #define MEET 2
+static bool on_a_hand(const StageAct *x)
+{
+    EmoteAction act = x->cmd.action;
+    return (act == EA_HOLD || act == EA_PLACE || act == EA_STROKE || act == EA_TOUCH) && !x->reaction && x->eff == EP_HAND &&
+           (x->tpart == EP_HAND || x->tpart == EP_FINGER);
+}
 static bool hand_comes(const EmoteStage *s, const StageAct *x, int side)
 {
-    if (x->cmd.action != EA_HOLD || x->tactor < 0 || x->tactor == x->actor || x->reaction || x->eff == EP_FOOT ||
-        (x->tpart != EP_HAND && x->tpart != EP_FINGER) || x->cmd.rel != EREL_NONE)
-        return false;
+    if (!on_a_hand(x) || x->tactor < 0 || x->tactor == x->actor || x->cmd.rel != EREL_NONE) return false;
     const StageActor *a = &s->actors[x->actor], *b = &s->actors[x->tactor];
     if (!upright(a) || !upright(b) || b->hasGoal || b->held[side] >= 0) return false;
     Vector3 to = flatv(vsub(a->ch->position, b->ch->position));
@@ -1439,6 +1443,7 @@ static void setup_contact(EmoteStage *s, StageAct *x)
             tp = vadd(actor_joint(b, BONE_SPINE), vmul(bf, -0.1f));
         }
     }
+    if (x->tactor == x->actor && x->tactor >= 0) samePlace = true;   /* (one's own body is always there) */
     if ((d > reach && !samePlace) || round || (x->tactor >= 0 && c->action == EA_HUG)) {
         float standoff = foot ? 0.42f : x->tactor >= 0 ? 0.40f : x->hasPoint ? 0.42f : 0.36f;
         if (low) standoff = 0.34f;
@@ -2667,7 +2672,7 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
             float r = c->near > 0.0f ? fminf(0.7f, c->near) : c->action == EA_APPROACH ? 0.48f : 0.7f;
             /* (someone kneeling has their shins and feet out behind them) */
             StagePosture bk = s->actors[x->tactor].post.kind;
-            if (bk == SP_KNEEL || bk == SP_KNEEL2) r = fmaxf(r, 0.6f);
+            if (bk == SP_KNEEL || bk == SP_KNEEL2) r = fmaxf(r, 0.56f);
             *spot = direct_spot(s, x->actor, x->tactor, tp, vmul(tf, -1.0f), r * sc, ignore);
             *yaw = tyaw;
         } else {
@@ -4351,7 +4356,7 @@ static void on_run(EmoteStage *s, StageAct *x)
         }
         break;
     }
-    case EA_HOLD:
+    case EA_HOLD: case EA_PLACE: case EA_STROKE: case EA_TOUCH:
         if (carries(x)) lift_up(s, x);
         for (int h = 0; h < 2; h++)
             if ((x->side == 2 || x->side == h) && x->tactor >= 0 && x->tside[h] >= 0 && x->tside[h] < 2 && hand_comes(s, x, x->tside[h])) {
@@ -4629,8 +4634,7 @@ static void step_act(EmoteStage *s, StageAct *x, float dt)
             bool held = false;
             for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !held; i++) {
                 const StageAct *o = &s->acts[i];
-                held = o->live && !o->ending && !o->reaction && o->cmd.action == EA_HOLD && o->actor == x->tactor && o->tactor == x->actor &&
-                       (o->tpart == EP_HAND || o->tpart == EP_FINGER) &&
+                held = o->live && !o->ending && on_a_hand(o) && o->actor == x->tactor && o->tactor == x->actor &&
                        (o->side == 2 ? o->tside[0] == x->side || o->tside[1] == x->side : o->tside[o->side] == x->side);
             }
             if (!held || !upright(a) || !upright(&s->actors[x->tactor])) act_end(s, x, 0.5f);
