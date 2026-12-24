@@ -1,0 +1,49 @@
+# Two people close together, one with her back against a wall: she stays there through a kiss that
+# ends, a forehead on a shoulder, a hug and a head tipped back, until the text has her leave it.
+# In the room: a bed
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Wren (female, she/her), herbalist
+
+NARRATOR:
+*Wren leans against the wall, arms crossed, watching you.*
+? Wren leaning back
+
+YOU:
+I walk up to her and kiss her.
+? Wren leaning back
+? You near Wren 0.6
+? You facing Wren
+
+NARRATOR:
+*Her fingers tighten in your tunic, then slide up to the back of your neck, pulling you closer. When she breaks away, her voice is a low murmur against your jaw.*
+? Wren leaning back
+? You near Wren 0.6
+? Wren hand near You head 0.35
+
+NARRATOR:
+*Wren's head tips back against the stone with a soft thud.*
+? Wren leaning back
+? You near Wren 0.6
+
+NARRATOR:
+*Her fingers dig into your shoulders. Her head falls forward, forehead pressing to your shoulder as her breathing quickens.*
+? Wren leaning back
+? You near Wren 0.6
+? Wren head near You chest 0.4
+
+NARRATOR:
+*A sob tears out of her, muffled against your shoulder as she clings to you. For a long moment, she just sags against the wall, her grip slowly loosening.*
+? Wren leaning back
+? You near Wren 0.6
+
+NARRATOR:
+*When she lifts her head, her face is flushed. She stares at you, then lets out a breathless laugh.*
+? Wren leaning back
+? You near Wren 0.6
+? You facing Wren
+
+NARRATOR:
+*Wren pushes off the wall and steps past you to the bed.*
+? Wren standing
+? Wren near bed 1.5
