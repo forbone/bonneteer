@@ -975,6 +975,147 @@ piece tie_hair length=2.4 once fade=0.3
     key 2.40 head           0    0    0
 end
 
+# ---- a fight
+
+# drawing: across to the hip, and out and up into guard, where it stays
+piece draw_blade length=0.9 hold fade=0.12
+    key 0.00 upperarm.r    -2    0    0
+    key 0.28 upperarm.r    -2   48    4
+    key 0.60 upperarm.r   -52   -8  -34
+    key 0.90 upperarm.r   -34   10  -14
+    key 0.00 forearm.r     -9    0    0
+    key 0.28 forearm.r    -68    0    0
+    key 0.60 forearm.r    -30    0    0
+    key 0.90 forearm.r    -66    0    0
+    key 0.00 spine          0    0    0
+    key 0.28 spine          4   16    0
+    key 0.60 spine          0  -10    0
+    key 0.90 spine          2   -8    0
+end
+
+# ... and back: up, over, and down into it at the hip
+piece sheathe_blade length=1.3 once fade=0.2
+    key 0.00 upperarm.r   -34   10  -14
+    key 0.40 upperarm.r   -30   44    0
+    key 0.80 upperarm.r    -2   48    4
+    key 1.30 upperarm.r    -2    0    0
+    key 0.00 forearm.r    -66    0    0
+    key 0.40 forearm.r    -98    0    0
+    key 0.80 forearm.r    -64    0    0
+    key 1.30 forearm.r     -9    0    0
+    key 0.00 head           0    0    0
+    key 0.50 head          14   10    0
+    key 1.30 head           0    0    0
+end
+
+# a cut across: wound up over the shoulder, the whole body behind it
+piece swing_blade length=1.15 once fade=0.12
+    key 0.00 spine          0    0    0
+    key 0.32 spine         -4  -26    0
+    key 0.58 spine         10   24    0
+    key 0.80 spine          8   20    0
+    key 1.15 spine          0    0    0
+    key 0.00 upperarm.r    -2    0    0
+    key 0.32 upperarm.r   -96  -10  -62
+    key 0.58 upperarm.r   -58   46    0
+    key 0.80 upperarm.r   -36   52    0
+    key 1.15 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.32 forearm.r   -104    0    0
+    key 0.58 forearm.r    -18    0    0
+    key 0.80 forearm.r    -30    0    0
+    key 1.15 forearm.r     -9    0    0
+end
+
+# a bow, drawn: side on, one arm out to where it's aimed, the other hand back at the cheek
+piece draw_bow length=1.1 hold fade=0.25
+    key 0.00 spine          0    0    0
+    key 0.50 spine          0  -30    0
+    key 1.10 spine          0  -34    0
+    key 0.00 chest          0    0    0
+    key 0.50 chest         -2  -22    0
+    key 1.10 chest         -4  -26    0
+    key 0.00 head           0    0    0
+    key 0.50 head           0   50    0
+    key 1.10 head           0   56    0
+    key 0.00 upperarm.l    -2    0    0
+    key 0.50 upperarm.l   -34    0   78
+    key 1.10 upperarm.l   -34    0   82
+    key 0.00 forearm.l     -9    0    0
+    key 0.50 forearm.l     -6    0    0
+    key 1.10 forearm.l     -4    0    0
+    key 0.00 upperarm.r    -2    0    0
+    key 0.50 upperarm.r   -70   40  -40
+    key 1.10 upperarm.r   -16    0  -84
+    key 0.00 forearm.r     -9    0    0
+    key 0.50 forearm.r    -60    0    0
+    key 1.10 forearm.r   -146    0    0
+end
+
+# folded over a blow or a pain in the stomach
+# the free hand wiped along a blade held out across the body
+piece tend_blade length=1.5 loop fade=0.35
+    key 0.00 upperarm.l   -22  -36    6
+    key 1.50 upperarm.l   -22  -36    6
+    key 0.00 forearm.l    -84    0    0
+    key 1.50 forearm.l    -84    0    0
+    key 0.00 upperarm.r   -20   46   -6
+    key 0.75 upperarm.r   -38    8   -8
+    key 1.50 upperarm.r   -20   46   -6
+    key 0.00 forearm.r    -88    0    0
+    key 0.75 forearm.r    -62    0    0
+    key 1.50 forearm.r    -88    0    0
+    key 0.00 head          16    0    0
+end
+
+# both hands at something small and stubborn in front of them: a lock, a knot
+piece work_at length=1.1 loop fade=0.35
+    key 0.00 upperarm     -34   34   -4
+    key 1.10 upperarm     -34   34   -4
+    key 0.00 forearm      -62    0    0
+    key 0.00 hand           0    0    0
+    key 0.28 forearm.r    -68   -6    0
+    key 0.28 hand.r        14   12    0
+    key 0.55 forearm.l    -67    6    0
+    key 0.55 hand.l        10  -10    0
+    key 0.80 hand.r        -8  -10    0
+    key 1.10 forearm      -62    0    0
+    key 1.10 hand           0    0    0
+    key 0.00 head          18    0    0
+    key 0.55 head          20    4    0
+    key 1.10 head          18    0    0
+end
+
+piece fold_over length=0.5 hold add face=pain fade=0.3
+    key 0.00 spine          0    0    0
+    key 0.50 spine         26    0    0
+    key 0.00 chest          0    0    0
+    key 0.50 chest         18    0    0
+    key 0.00 head           0    0    0
+    key 0.50 head          10    0    0
+end
+
+# hand over hand up a ladder, a rope, a wall
+piece climbing length=1.6 loop fade=0.3
+    key 0.00 upperarm.r  -152    0  -10
+    key 0.80 upperarm.r   -88    0  -10
+    key 1.60 upperarm.r  -152    0  -10
+    key 0.00 forearm.r    -24    0    0
+    key 0.80 forearm.r    -92    0    0
+    key 1.60 forearm.r    -24    0    0
+    key 0.00 upperarm.l   -88    0   10
+    key 0.80 upperarm.l  -152    0   10
+    key 1.60 upperarm.l   -88    0   10
+    key 0.00 forearm.l    -92    0    0
+    key 0.80 forearm.l    -24    0    0
+    key 1.60 forearm.l    -92    0    0
+    key 0.00 spine          0    0    4
+    key 0.80 spine          0    0   -4
+    key 1.60 spine          0    0    4
+    key 0.00 head         -20    0    0
+    key 1.60 head         -20    0    0
+end
+
 # ------------------------------------------------------------------ the base behaviours
 
 # nerves: the hands wringing, the eyes dropping away, a swallow
@@ -1110,6 +1251,38 @@ behaviour dancing
     & @: sway i=0.8 loop
 end
 
+# ---- a fight
+
+# the blade down again, or the hand off it
+behaviour lower_blade
+    draw_blade
+    & arms hilt
+end
+
+behaviour double_over
+    arms hug_self hold
+    & fold_over hold
+end
+
+# into something at a run: there, and knocked back off it
+behaviour crash_into
+    move t=@ rel=to spd=1.7 hold
+    flinch i=1.4 once
+    & express pain once
+end
+
+behaviour lunge_at
+    approach t=@ near=0.8 spd=1.8 once
+    strike t=@ once
+end
+
+behaviour shoot_at
+    look t=@ hold
+    & draw_bow hold
+    draw_bow stop
+    & express narrow once
+end
+
 # ------------------------------------------------------------------ positions
 #
 # A position is a behaviour for two: the one doing it and the one it's aimed at (whose lines
@@ -1172,6 +1345,37 @@ define SELFW herself|himself|themselves|themself|myself|yourself|itself
 define WEAPON hilt|sword|blade|weapon|dagger|knife|pommel|axe|mace|scabbard|sheath|rapier|saber|sabre|longsword|staff|wand|club|hammer|spear|crossbow|bow
 define HELD @H
 define GROIN cock|shaft|dick|penis|member|erection|manhood|groin|crotch|bulge|pussy|cunt|clit|clitoris|length|tip
+
+# ---- a bow (it's a weapon too: before "draws his sword", "raises his sword")
+phrase nock|notch|loose|fire|shoot|release #arrow|bolt  =>  draw_bow once
+phrase draw|pull|ready|aim|raise|bend #bow|bowstring|string|longbow ?back|taut|at ?@T  =>  draw_bow gaze hold
+phrase lower|relax|ease #bow|bowstring  =>  draw_bow stop
+phrase shoot|fire|loose ?#arrow|bolt at @T  =>  shoot_at need_target once
+
+# ---- things in the hands: small ones, that the scene doesn't have as props of its own
+define THING key|letter|note|scroll|parchment|paper|map|chart|coin|gold|silver|copper|purse|pouch|ring|amulet|talisman|locket|bracelet|trinket|lantern|torch|lamp|matchstick|match|rope|pack|backpack|rucksack|knapsack|satchel|bag|basket|bundle|package|parcel|gift|present|plate|bowl|spoon|fork|ladle|tray|card|deck|dice|die|pebble|rock|gem|jewel|crystal|orb|feather|quill|pen|flower|rose|bouquet|petal|stick|branch|mirror|comb|brush|pipe|tool|lockpick|pick|object|item|thing|artifact|relic|arrow|bolt|quiver|shield|bucket|pail|lute|flute|drum|doll|toy|ball|snowball|shard|fragment|piece|scrap|envelope|seal|herb|root|mushroom|powder|charm|token|badge|medal|photograph|photo|portrait|picture|cigarette|cigar|phone|flashlight|umbrella|fan|needle|thread|yarn|chain|shackle|manacle|handful
+define EDIBLE bread|food|apple|loaf|fruit|cheese|meat|orange|pear|cake|pie|berry
+define COAT cloak|cape|coat|jacket|robe|shawl|mantle|tunic|vest|jerkin|doublet|armor|armour|breastplate|shirt|sweater|apron|mail
+define HAT hat|cap|hood|helmet|helm|crown|circlet|tiara|mask|veil|bonnet|cowl|bandana
+# ---- a fight
+phrase draw|unsheathe|unsheath|pull|whip|slide ?out #{WEAPON} ?free|out|loose ?from|of|out_of ?#{WEAPON}|belt|back|boot|sleeve|hip  =>  draw_blade hold
+phrase sheathe|sheath|resheathe|holster #{WEAPON}  =>  sheathe_blade once
+phrase put|slide|slip|return|stow|ram|thrust #{WEAPON} ?away|back|home ?in|into|to ?#sheath|scabbard|belt  =>  sheathe_blade once
+phrase point|aim|level|train #{WEAPON}|{THING} ?straight|directly at|toward|towards @T  =>  point need_target gaze hold
+phrase point|aim|level|train #it|them ?straight|directly at|toward|towards @T  =>  point need_target gaze hold
+phrase swing|slash|hack|cut|sweep|whirl ?#{WEAPON} ?hard|wildly|down|around|again|twice|in|through ?#arc|circle|air  =>  swing_blade once
+phrase nock|notch|loose|fire|shoot|release #arrow|bolt|bow|crossbow ?at|into|toward|towards @T  =>  shoot_at need_target once
+phrase raise|lift|hold|bring|ready|heft #shield ?up|high|against|before|in_front_of  =>  block once
+phrase lunge|charge|spring|leap|dive|fly|launch ?forward ?#{SELFW} ?straight at|for @A  =>  lunge_at need_target once
+phrase lunge|surge|spring|charge forward|ahead  =>  move dir=forward spd=1.6 once
+phrase headbutt|head-butt|ram @A  =>  strike tpart=chest need_target gaze once
+phrase disarm @A  =>  strike tpart=hand need_target gaze once
+phrase sweep|kick|knock|take|pull|cut @P ?right|out from_under|out_from_under|out|under ?from ?under ?@A  =>  push rel=down others need_target once
+phrase take|adopt|assume|drop|settle|fall|sink|shift ?into|back|up #stance|guard  =>  arms fists hold
+phrase put|bring|raise|get|hold up #fist|dukes|guard  =>  arms fists hold
+phrase double|fold|bend|crumple|hunch|buckle over ?in|with|from|around|at|clutching|holding ?#pain|laughter|agony|stomach|side|gut  =>  double_over hold
+phrase double|bend over laughing|with ?#laughter  =>  laugh i=1.6 once
+phrase crash|slam|smash|thud|barrel|careen|smack|run|bump|walk ?hard|headfirst|heavily|back ?right|straight into|against @O  =>  crash_into need_target once
 
 # ---- small things people do, one phrase each
 phrase blink ?hard|slowly|rapidly|again|away|back|up ?at ?@A  =>  blink once
@@ -1304,7 +1508,8 @@ phrase restrain|subdue|detain @A ?with|by ?@E  =>  hold tpart=arm both need_targ
 phrase trip @A ?up|over  =>  kick tpart=leg i=0.6 need_target gaze once
 phrase twist|wrench|bend|force|yank|pin|pull|hold|tie|bind|draw|wrap @P ?up|together|back|high behind #back  =>  hold rel=behind others need_target gaze hold
 phrase cut|break|head|shut|call|write|wave|shrug|laugh @A off  =>  nothing
-phrase swing|slash|thrust|stab|hack|lunge|jab|cut ?#{WEAPON} ?hard|wildly|down ?at|toward|towards|into @T ?with ?#{WEAPON}  =>  strike need_target gaze once
+phrase swing|slash|thrust|stab|hack|lunge|jab|cut ?#{WEAPON} ?hard|wildly|down at|toward|towards|into @T ?with ?#{WEAPON}  =>  strike need_target gaze once
+phrase swing|slash|stab|hack|jab|cut @A|@O ?hard|wildly|down ?with ?#{WEAPON}  =>  strike need_target gaze once
 phrase stab|slash|run_through @A ?with|in|across|through ?@Q  =>  strike need_target gaze once
 phrase stand|stop|pause|halt|hover|linger|freeze|wait|stay|sit ?only|just|mere|barely|scant inches_from|a_breath_from @P  =>  approach near=0.4 others need_target gaze once
 phrase stand|stop|pause|halt|hover|linger|freeze|wait|stay ?only|just|mere|barely|scant inches_from|a_breath_from @A  =>  approach near=0.4 need_target gaze once
@@ -1473,7 +1678,7 @@ phrase #hand|finger|fist|palm on|upon|near|over #{WEAPON}  =>  arms hilt own hol
 phrase reach|grab|go|grope|fumble for #{WEAPON}  =>  arms hilt hold
 phrase grip|grasp|clutch|hold|finger|touch|tighten|squeeze|caress|stroke|rub|tap|thumb|clench #{WEAPON}  =>  arms hilt hold
 phrase draw|unsheathe|unsheath|pull|brandish|ready|raise|level|bare|wield|heft|unsling|drag #{WEAPON}  =>  arms hilt i=1.3 hold
-phrase sheathe|sheath|holster|put|lower|stow|return #{WEAPON}  =>  arms hilt stop
+phrase put|lower|drop|stow|return #{WEAPON} ?down|away|aside  =>  lower_blade stop
 phrase bury|hide|cover|cradle #face|head ?in|with|between #hand|palm  =>  arms cover_face own once
 phrase raise|throw|put|hold|lift|fling|shoot #hand|arm|palm up ?in surrender|placation|defeat|peace|innocence  =>  arms raised hold
 phrase raise|lift|hold|show #hand|palm ?up ?in surrender|placation|defeat|peace|gesture_of_peace|placating  =>  arms raised hold
