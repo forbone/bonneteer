@@ -1136,10 +1136,43 @@ static void setup_contact(EmoteStage *s, StageAct *x)
     bool foot = c->eff == EP_FOOT || c->action == EA_KICK;
     x->eff = foot ? EP_FOOT : EP_HAND;
     /* the target */
+    int byWho = c->target.kind == ER_SURFACE && c->obj.kind == ER_ACTOR && !foot ? stage_of(s, c->obj.id) : -1;
+    Vector3 bySpot = v3(0, 0, 0), byFace = bySpot;
     if (c->target.kind == ER_SURFACE) {
         Vector3 pt, n;
         Vector3 chest = actor_joint(a, BONE_CHEST);
-        if (c->target.id == EMS_FLOOR) {
+        if (byWho == x->actor || (byWho >= 0 && !wall_near(s, actor_joint(&s->actors[byWho], BONE_CHEST), 2.6f, &pt, &n, NULL))) byWho = -1;
+        if (byWho >= 0) {
+            /* "plants a hand on the wall beside her head": in front of her, her back to it, the hand
+             * past her on the side they're on (or the side of the hand that's named) */
+            StageActor *b = &s->actors[byWho];
+            n = vnorm(flatv(n));
+            Vector3 her = flatv(b->hasGoal ? b->goal : b->ch->position), lat = v3(n.z, 0, -n.x);
+            if (upright(b) && !b->hasGoal && b->post.kind == SP_STAND && flat_dist(her, pt) > 0.5f) {
+                /* (away from it: she backs up to it) */
+                EmoteCmd back = plain_cmd(b->cast, EA_LEAN, EM_HOLD);
+                back.implied = true;
+                back.target = (EmoteRef){ ER_SURFACE, EMS_WALL, EP_NONE, ES_ANY, false };
+                back.rel = EREL_AGAINST;
+                int serial = s->serial;
+                start_cmd(s, &back);
+                for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && s->serial != serial; i++)
+                    if (s->acts[i].live && s->acts[i].serial == s->serial && s->acts[i].actor == byWho) x->dep = i, x->wait |= WAIT_DEP;
+                her = vadd(flatv(pt), vmul(n, 0.2f));
+            }
+            float sg = Vector3DotProduct(vsub(a->ch->position, her), lat) < 0.0f ? -1.0f : 1.0f;
+            Vector3 mine = left_of(atan2f(-n.x, -n.z));
+            float toLeft = Vector3DotProduct(lat, mine) > 0.0f ? 1.0f : -1.0f;
+            if (c->effSide == ES_LEFT) sg = toLeft;
+            if (c->effSide == ES_RIGHT) sg = -toLeft;
+            x->point = vadd(vsub(her, vmul(n, Vector3DotProduct(vsub(her, flatv(pt)), n))), vmul(lat, sg * 0.25f * b->ch->measure.s));
+            x->point.y = clampf(c->obj.part == EP_NONE ? chest.y : actor_joint(b, BONE_HEAD).y, 0.8f, 1.12f * chest.y);
+            x->normal = n;
+            x->hasPoint = true;
+            bySpot = vadd(vadd(her, vmul(n, 0.42f * a->ch->measure.s)), vmul(lat, sg * 0.08f));
+            byFace = her;
+            x->cmd.effSide = sg == toLeft ? ES_LEFT : ES_RIGHT;
+        } else if (c->target.id == EMS_FLOOR) {
             x->point = vadd(flatv(a->ch->position), vmul(fwd_of(a->ch->yaw), 0.42f));
             x->normal = v3(0, 1, 0);
             x->hasPoint = true;
@@ -1464,6 +1497,10 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         }
     }
     if (x->tactor == x->actor && x->tactor >= 0) samePlace = true;   /* (one's own body is always there) */
+    if (byWho >= 0) {
+        go_to(s, x, bySpot, yaw_to(bySpot, byFace), true);
+        return;
+    }
     if ((d > reach && !samePlace) || round || (x->tactor >= 0 && c->action == EA_HUG)) {
         float standoff = foot ? 0.42f : x->tactor >= 0 ? 0.40f : x->hasPoint ? 0.42f : 0.36f;
         if (low) standoff = 0.34f;
@@ -2115,6 +2152,45 @@ static void setup_sit(EmoteStage *s, StageAct *x)
     const EmoteCmd *c = &x->cmd;
     float sc = a->ch->measure.s;
     int pi = x->prop;
+    /* "sits on the floor, back against the crate": there, facing away from it */
+    if (pi >= 0 && x->tactor < 0 && c->rel == EREL_AGAINST) {
+        const EmoteStageProp *by = &s->props[pi];
+        Vector3 n, e = prop_side(by, a->ch->position, 0.0f, &n);
+        n = vnorm(flatv(n));
+        Vector3 at = vadd(flatv(e), vmul(n, 0.31f * sc));
+        /* (a side of it with room for the legs) */
+        for (int k = 0; k < 4 && !(spot_ok(s, x->actor, at, pi) && floor_fits(s, x->actor, at, atan2f(n.x, n.z), SP_SIT_FLOOR)); k++) {
+            e = prop_side(by, vadd(by->pos, vmul(rot_y(v3(0, 0, 1), by->yaw + 0.5f * PI * (float)k), 3.0f)), 0.0f, &n);
+            n = vnorm(flatv(n));
+            at = vadd(flatv(e), vmul(n, 0.31f * sc));
+        }
+        x->post.kind = SP_SIT_FLOOR;
+        x->post.prop = x->prop = -1;
+        go_to(s, x, at, atan2f(n.x, n.z), true);
+        return;
+    }
+    /* "sits by the fire": the free seat nearest it, or down on the floor in front of it */
+    if (pi >= 0 && x->tactor < 0 && c->rel == EREL_NEXT_TO) {
+        const EmoteStageProp *by = &s->props[pi];
+        int seat = -1;
+        float bd = 1.1f;
+        for (int i = 0; i < s->propCount; i++) {
+            const EmoteStageProp *p = &s->props[i];
+            if (i == pi || !(p->flags & EMOTE_PROP_SEAT) || p->holder >= 0 || p->top > 0.7f || p->pos.y > 0.05f || (prop_taken(s, i, x->actor) && !edge_prop(p))) continue;
+            float d = prop_dist(p, by->pos) - 0.5f * (by->half.x + by->half.z);
+            if (d < bd) { bd = d; seat = i; }
+        }
+        if (seat >= 0) x->prop = seat;
+        pi = seat;
+        if (seat < 0) {   /* (the legs towards it) */
+            Vector3 n, e = prop_side(by, a->ch->position, 0.0f, &n);
+            Vector3 spot = find_spot(s, x->actor, flatv(e), n, 0.92f * sc, -1);
+            x->post.kind = SP_SIT_FLOOR;
+            x->post.prop = -1;
+            go_to(s, x, spot, yaw_to(spot, by->pos), true);
+            return;
+        }
+    }
     if (x->tactor >= 0 && c->rel == EREL_ON) {
         /* "sits on his lap", "straddles her", "sits on her knee", "climbs onto his shoulders":
          * where exactly is worked out once they've stopped moving */

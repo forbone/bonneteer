@@ -5732,13 +5732,15 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
 
     /* "leans on the wall by the chest": that part of it */
     for (int i = x->clauseCmd0; i < x->out->count && made > 0; i++) {
-        static const char *const BY[] = { "by", "near", "beside", "next_to", NULL };
+        static const char *const BY[] = { "by", "near", "beside", "next_to", "above", "over", NULL };
         EmoteCmd *q = &x->out->cmds[i];
-        if ((q->action != EA_LEAN && q->action != EA_SLUMP) || q->target.kind != ER_SURFACE || q->obj.kind != ER_NONE) continue;
+        /* ("plants a hand on the wall beside her head": there, with her between him and it) */
+        bool hand = q->action == EA_PLACE && q->target.id == EMS_WALL;
+        if ((q->action != EA_LEAN && q->action != EA_SLUMP && !hand) || q->target.kind != ER_SURFACE || q->obj.kind != ER_NONE) continue;
         for (int k = cl->c0 + 1; k + 1 < cl->c1; k++) {
             const Chunk *by = &x->ch[k + 1];
             if (x->ch[k - 1].kind != 'n' || x->ch[k - 1].nk != NK_SURFACE || x->ch[k].kind != 'w' || !in_list(chunk_word(x, k), BY) ||
-                by->kind != 'n' || (by->nk != NK_PROP && by->nk != NK_SURFACE))
+                by->kind != 'n' || (by->nk != NK_PROP && by->nk != NK_SURFACE && !(hand && by->actor >= 0 && by->actor != q->actor)))
                 continue;
             q->obj = ref_of(x, by, q->actor);
             break;
