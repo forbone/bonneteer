@@ -4914,7 +4914,12 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                     mv = vsub(mv, vmul(o, in));
                     if (vlen(mv) < 0.35f) mv = vadd(mv, vmul(v3(o.z, 0, -o.x), 0.5f));
                 }
-                Vector3 np = vadd(c->position, vmul(mv, a->speed * dt));
+                /* sent somewhere else halfway, or shoved off course: they slow down and set off that way,
+                 * rather than going one way at full speed and the other in the next frame */
+                Vector3 dv = vsub(vmul(mv, a->speed), a->vel);
+                float most = 7.0f * dt;
+                a->vel = vlen(dv) > most ? vadd(a->vel, vmul(dv, most / vlen(dv))) : vadd(a->vel, dv);
+                Vector3 np = vadd(c->position, vmul(a->vel, dt));
                 if (s->world.blocked && s->world.blocked(s->world.user, np, 0.22f)) {
                     Vector3 nx = v3(np.x, c->position.y, c->position.z), nz = v3(c->position.x, c->position.y, np.z);
                     if (!s->world.blocked(s->world.user, nx, 0.22f)) np = nx;
@@ -4964,6 +4969,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
         }
     }
 
+    if (!a->hasGoal || a->speed <= 0.0f) a->vel = v3(0, 0, 0);
     bool walk = a->speed > 0.08f && !crawl;
     if (walk && c->anim.base != anim_walk()) animator_set_base(&c->anim, anim_walk(), 0.2f);
     else if (!walk && c->anim.base == anim_walk()) animator_set_base(&c->anim, anim_idle(), 0.3f);
@@ -5338,6 +5344,87 @@ static void apply_body(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
     }
 }
 
+/* No body goes from one pose to another in a single frame, whatever the acts ask of it (one ends
+ * and another starts, a posture is left halfway for the next). When the back or the hips are asked
+ * to jump, the difference to how they were is kept, and goes over the next moments: they start out
+ * from where they were seen last. */
+static void smooth_body(StageActor *a, Pose *p, float dt)
+{
+    static const int BONES[5] = { BONE_PELVIS, BONE_SPINE, BONE_CHEST, BONE_NECK, BONE_HEAD };
+    if (dt <= 0.0f) return;
+    const float turn = 330.0f * DEG2RAD * dt, slide = 3.0f * a->ch->measure.s * dt;   /* the fastest that isn't a jump */
+    for (int i = 0; i < 5; i++) {
+        Quaternion q = QuaternionNormalize(p->local[BONES[i]].r);
+        if (a->calmOn) {
+            float d = 2.0f * acosf(clampf(fabsf(q.x * a->calm[i].raw.x + q.y * a->calm[i].raw.y + q.z * a->calm[i].raw.z + q.w * a->calm[i].raw.w), 0.0f, 1.0f));
+            a->calm[i].t += dt;
+            if (d > turn) {
+                a->calm[i].off = QuaternionNormalize(QuaternionMultiply(a->calm[i].shown, QuaternionInvert(q)));
+                float ang = 2.0f * acosf(clampf(fabsf(a->calm[i].off.w), 0.0f, 1.0f));
+                a->calm[i].dur = clampf(ang / (110.0f * DEG2RAD), 0.2f, 0.7f);
+                a->calm[i].t = dt;
+            }
+        } else a->calm[i].dur = 0.0f;
+        a->calm[i].raw = q;
+        if (a->calm[i].t < a->calm[i].dur) {
+            Quaternion o = a->calm[i].off;
+            if (o.w < 0.0f) o = (Quaternion){ -o.x, -o.y, -o.z, -o.w };
+            o = QuaternionSlerp(o, QuaternionIdentity(), rig_smooth(a->calm[i].t / a->calm[i].dur));
+            q = QuaternionNormalize(QuaternionMultiply(o, q));
+            p->local[BONES[i]].r = q;
+        }
+        a->calm[i].shown = q;
+    }
+    Vector3 t = p->local[BONE_PELVIS].t;
+    if (a->calmOn) {
+        a->calmHips.t += dt;
+        if (Vector3Distance(t, a->calmHips.raw) > slide) {
+            a->calmHips.off = vsub(a->calmHips.shown, t);
+            a->calmHips.dur = clampf(vlen(a->calmHips.off) / (0.6f * a->ch->measure.s), 0.2f, 0.7f);
+            a->calmHips.t = dt;
+        }
+    } else a->calmHips.dur = 0.0f;
+    a->calmHips.raw = t;
+    if (a->calmHips.t < a->calmHips.dur) t = vadd(t, vmul(a->calmHips.off, 1.0f - rig_smooth(a->calmHips.t / a->calmHips.dur)));
+    p->local[BONE_PELVIS].t = a->calmHips.shown = t;
+    a->calmOn = true;
+}
+
+/* The same for the arms, once they've been worked out: a hand that's been given somewhere else to
+ * be (one thing let go for another, back to the side) goes there, it isn't suddenly there. */
+static void smooth_arms(StageActor *a, Pose *p, float dt)
+{
+    if (dt <= 0.0f) return;
+    for (int h = 0; h < 2; h++) {
+        const int bones[4] = { RIG_CLAV[h], RIG_UPPER[h], RIG_FORE[h], RIG_HAND[h] };
+        Vector3 at = vsub(rig_jpos(a->world, RIG_HAND[h]), rig_jpos(a->world, BONE_CHEST));
+        bool jumps = a->armsOn && Vector3Distance(at, a->calmArm[h].raw) > 6.5f * a->ch->measure.s * dt;
+        a->calmArm[h].t += dt;
+        if (!a->armsOn) a->calmArm[h].dur = 0.0f;
+        if (jumps) {
+            float most = 0.0f;
+            for (int i = 0; i < 4; i++) {
+                a->calmArm[h].off[i] = QuaternionNormalize(QuaternionMultiply(a->calmArm[h].shown[i], QuaternionInvert(QuaternionNormalize(p->local[bones[i]].r))));
+                if (i < 3) most = fmaxf(most, 2.0f * acosf(clampf(fabsf(a->calmArm[h].off[i].w), 0.0f, 1.0f)));
+            }
+            a->calmArm[h].dur = clampf(most / (200.0f * DEG2RAD), 0.18f, 0.5f);
+            a->calmArm[h].t = dt;
+        }
+        a->calmArm[h].raw = at;
+        for (int i = 0; i < 4; i++) {
+            Quaternion q = QuaternionNormalize(p->local[bones[i]].r);
+            if (a->calmArm[h].t < a->calmArm[h].dur) {
+                Quaternion o = a->calmArm[h].off[i];
+                if (o.w < 0.0f) o = (Quaternion){ -o.x, -o.y, -o.z, -o.w };
+                q = QuaternionNormalize(QuaternionMultiply(QuaternionSlerp(o, QuaternionIdentity(), rig_smooth(a->calmArm[h].t / a->calmArm[h].dur)), q));
+                p->local[bones[i]].r = q;
+            }
+            a->calmArm[h].shown[i] = q;
+        }
+    }
+    a->armsOn = true;
+}
+
 /* how far down a hand has to reach: bend the back, and the knees for the floor */
 static void reach_low(StageActor *a, Vector3 targetM, float w)
 {
@@ -5352,10 +5439,18 @@ static void reach_low(StageActor *a, Vector3 targetM, float w)
     a->crouchW = fmaxf(a->crouchW, crouch * w);
 }
 
+/* `now`, but no more than `up` more, or `down` less, a second than in the last frame */
+static float follow(float *was, float now, float up, float down, float dt)
+{
+    float d = now - *was;
+    if (d < 0.0f) d = -fminf(-d * fminf(dt * 9.0f, 1.0f) + 0.02f * dt, down * dt);
+    *was = fmaxf(*was + fminf(d, up * dt), 0.0f);
+    return *was;
+}
+
 static void apply_bend(StageActor *a, Pose *p)
 {
     if (a->bend <= 0.0f && a->crouchW <= 0.0f) return;
-    if (!upright(a)) return;
     float d = a->bend * RAD2DEG;
     float sc = a->ch->measure.s;
     rig_add(p, BONE_PELVIS, d * 0.3f, 0, 0, 1);
@@ -5363,6 +5458,10 @@ static void apply_bend(StageActor *a, Pose *p)
     rig_add(p, BONE_CHEST, d * 0.3f, 0, 0, 1);
     rig_add(p, BONE_NECK, -d * 0.15f, 0, 0, 1);
     rig_add(p, BONE_HEAD, -d * 0.15f, 0, 0, 1);
+    if (!upright(a)) {   /* (what's left of it as they kneel or sit down from it) */
+        p->local[BONE_PELVIS].t.y -= a->crouchW * rig_leg_len(a->ch) * 0.4f * (1.0f - clampf(a->postT / fmaxf(a->postDur, 0.1f), 0.0f, 1.0f));
+        return;
+    }
     float legX = rig_bind(a->ch, BONE_THIGH_L).x, A = rig_bind(a->ch, BONE_FOOT_L).y;
     float leg = rig_leg_len(a->ch);
     p->local[BONE_PELVIS].t.y -= a->crouchW * leg * 0.4f;
@@ -5375,6 +5474,17 @@ static void apply_bend(StageActor *a, Pose *p)
  * someone's knee) stop short in the air. Bend forward at the waist, from the spine up, until the
  * lowest such hand is in reach: the smallest bend that does it, up to 55 degrees more. */
 static float clear_of_others(const EmoteStage *s, int ai);
+
+/* `v` on its way to `want`: at most `up` (or `down`) a second, getting up to speed and slowing down
+ * again rather than changing direction from one frame to the next (what's wanted can depend on
+ * someone else who's moving, and on where this put them the frame before) */
+static float eased(float v, float *vel, float want, float rate, float up, float down, float dt)
+{
+    *vel += (clampf((want - v) * rate, -down, up) - *vel) * fminf(dt * 14.0f, 1.0f);
+    v += *vel * dt;
+    if (v < 0.0f) v = *vel = 0.0f;
+    return v;
+}
 
 static void reach_fix(EmoteStage *s, int ai, Pose *p, float dt)
 {
@@ -5442,8 +5552,7 @@ static void reach_fix(EmoteStage *s, int ai, Pose *p, float dt)
     a->reachCut += (90.0f - cap - a->reachCut) * fminf(dt * 4.0f, 1.0f);
     want = fminf(want, 90.0f - a->reachCut);
     /* (towards it smoothly, at most 90 degrees a second; letting go is a little quicker) */
-    float diff = want - a->reachLean, step = fminf(fabsf(diff) * fminf(dt * 6.0f, 1.0f), (diff > 0.0f ? 90.0f : 120.0f) * dt);
-    a->reachLean += diff > 0.0f ? step : -step;
+    a->reachLean = eased(a->reachLean, &a->reachVel, want, 6.0f, 90.0f, 120.0f, dt);
     if (a->reachLean < 0.05f) {
         a->reachLean = 0.0f;
         rig_compute(c, p, a->world, NULL);
@@ -5612,8 +5721,7 @@ static void body_clear(EmoteStage *s, int ai, Pose *p, float dt)
         a->shove = vadd(a->shove, vmul(vnorm(away), fminf(in * 3.0f, 0.4f) * dt * 6.0f));
     }
     /* (quick to get out of someone, slower to come back) */
-    float diff = want - a->clearLean, step = fminf(fabsf(diff) * fminf(dt * 8.0f, 1.0f), (diff > 0.0f ? 160.0f : 60.0f) * dt);
-    a->clearLean += diff > 0.0f ? step : -step;
+    a->clearLean = eased(a->clearLean, &a->clearVel, want, 8.0f, 160.0f, 60.0f, dt);
     if (a->clearLean < 0.05f) {
         a->clearLean = 0.0f;
         return;
@@ -6718,6 +6826,9 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
             reach_low(a, to_model(a, tp), x->w * rig_env(x->t * act_sp(x), 0.0f, 0.55f, 0.75f, 1.35f));
         }
     }
+    /* (the thing's in their hand, nothing's low any more: they straighten up, not in one frame) */
+    a->bend = follow(&a->bendWas, upright(a) ? a->bend : 0.0f, 5.0f, 2.2f, dt);
+    a->crouchW = follow(&a->crouchWas, upright(a) ? a->crouchW : 0.0f, 5.0f, 2.2f, dt);
     apply_bend(a, p);
     rig_compute(c, p, a->world, a->skin);
 
@@ -6727,6 +6838,9 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
     apply_manip(s, ai, p, false);   /* someone holding them moves them */
     rig_compute(c, p, a->world, a->skin);
     for (int i = 0; i < n; i++) apply_head_contact(s, a, acts[i], p, dt);
+    rig_compute(c, p, a->world, a->skin);
+
+    smooth_body(a, p, dt);
     rig_compute(c, p, a->world, a->skin);
 
     /* hands holding things rest in front of the body */
@@ -6747,6 +6861,8 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
     for (int h = 0; h < 2; h++) arm_ik_clear(s, ai, p, h, dt);
     for (int h = 0; h < 2; h++) rig_leg_ik(c, p, a->world, h, &a->foot[h]);
     for (int i = 0; i < n; i++) apply_post(s, a, acts[i], p);
+    rig_compute(c, p, a->world, NULL);
+    smooth_arms(a, p, dt);
     rig_compute(c, p, a->world, a->skin);
 
     face_update(s, ai, acts, n, dt);

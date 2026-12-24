@@ -183,6 +183,7 @@ typedef struct StageActor {
     bool waySet;
     float wayT;                  /* seconds since */
     float speed;                 /* current ground speed */
+    Vector3 vel;               /* the way they're moving, in m/s (a walker slows before going the other way) */
     float turnTo;                /* in-place turn target (radians), when turning */
     int behind;                  /* gone to stand behind someone, on purpose (their index + 1; 0: no one) */
     bool turning;
@@ -231,9 +232,17 @@ typedef struct StageActor {
     float bend;                  /* forward bend for reaching low (radians) */
     float reachLean;
     float clearLean;           /* straightened up out of someone else's body (degrees, eased) */
+    float reachVel, clearVel;  /* how fast those two are changing (degrees a second) */
     float reachCut;            /* how much of 90 degrees reach_fix may not bend, to keep off others (eased) */
     float armSwivel[2];        /* each elbow swung round the shoulder-hand line, out of a body (radians, eased) */             /* reach_fix's bend forward to a hand out of reach (degrees), eased */
     float crouchW;               /* extra knee bend for reaching the floor */
+    float bendWas, crouchWas;    /* both as they were in the last frame (they come up again at a body's pace) */
+    /* the hips, spine, chest, neck and head: as posed in the last frame, as shown in it, and what's
+     * still left of a jump between the two (smooth_body) */
+    struct { Quaternion raw, shown, off; float t, dur; } calm[5];
+    struct { Vector3 raw, shown, off; float t, dur; } calmHips;
+    struct { Vector3 raw; Quaternion shown[4], off[4]; float t, dur; } calmArm[2];   /* the same for each arm (smooth_arms) */
+    bool calmOn, armsOn;
     Matrix world[MAX_BONES], skin[MAX_BONES];
 } StageActor;
 
