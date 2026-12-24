@@ -1,0 +1,33 @@
+# "Steps closer" from close up is closer still, never back out to where a talk is had from.
+# In the room: a crate
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), knight
+#   Brann (male, he/him), blacksmith
+
+NARRATOR:
+*Brann steps up close to you.*
+? Brann near You 0.7
+? Brann facing You
+
+NARRATOR:
+*Mira steps in and rests a hand on Brann's shoulder.*
+? Mira near Brann 0.8
+? Brann near You 0.7
+
+NARRATOR:
+*Brann exhales slowly, then steps closer to you, his shadow falling over you.*
+? Brann near You 0.5
+? Brann facing You
+
+NARRATOR:
+*Mira walks over to you.*
+? Mira near You 1.0
+? Mira facing You
+? Brann near You 0.6
+
+NARRATOR:
+*Mira takes your hand, then rests her head on your shoulder.*
+? Mira near You 0.6
+? Mira hand near You hand 0.2
+? Mira head near You chest 0.4

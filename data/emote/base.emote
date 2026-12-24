@@ -2407,6 +2407,8 @@ phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|quickly between @T  =>  move r
 phrase keep|stay|put|wedge|interpose|place|plant ?#{SELFW} ?squarely|firmly|carefully between @T  =>  move rel=between need_target hold
 phrase {MV} ?#{SELFW} ?back|quickly|slowly|hastily|warily away_from|out_of_reach_of @T  =>  move rel=away need_target hold
 phrase {MVX} ?#{SELFW} {MVDIR} ?back|quickly|slowly|hastily|warily away_from|out_of_reach_of @T  =>  move rel=away need_target hold weak
+# "steps closer to you": nearer than they were, however near that was
+phrase {MV} ?#{SELFW} ?slowly|quickly|right|even|a_step|a_little|a_bit closer|nearer to|toward|towards @A  =>  approach need_target gaze once
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|quickly|briskly|straight|purposefully|right|directly|across to|toward|towards|up_to|over_to|for|into|onto|across_to|at @T  =>  move rel=to need_target gaze hold
 phrase {MVX} ?#{SELFW} {MVDIR} ?over|back|slowly|forward|closer|quickly|briskly|straight|purposefully|right|directly|across to|toward|towards|up_to|over_to|for|into|onto|across_to|at @T  =>  move rel=to need_target gaze hold weak
 phrase {MVX} ?#{SELFW} over_to|across_to|up_to @T  =>  move rel=to need_target gaze hold weak

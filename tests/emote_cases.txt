@@ -5711,3 +5711,13 @@ I can't not take a quick glance at William.
 @expect
 [1] Mira look t=William spd=1.4 once
 @end
+
+@case steps-closer-to
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira steps closer to you.*
+@expect
+[1] Mira approach t=You once
+[1] Mira look t=You hold +
+@end

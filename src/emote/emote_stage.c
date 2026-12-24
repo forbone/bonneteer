@@ -2662,7 +2662,17 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
             /* "steps closer": nearer than they are, whatever the distance (only so near, unless
              * the text said how near) */
             float d = flat_dist(me, tp);
-            if (d <= r + 0.05f) r = fmaxf(c->near > 0.0f ? c->near * sc : 0.55f * sc, d - 0.3f * sc * act_I(x));
+            if (d <= r + 0.05f) r = fmaxf(c->near > 0.0f ? c->near * sc : (d < 0.62f * sc ? 0.42f : 0.55f) * sc, d - 0.3f * sc * act_I(x));
+            if (r >= d - 0.05f) {
+                *spot = me;
+                *yaw = yaw_to(me, tp);
+                return true;
+            }
+        }
+        /* already nearer than that ("walks up to you", from right in front of you): no backing off */
+        if (person && c->action == EA_MOVE && c->near <= 0.0f && upright(a) && upright(&s->actors[x->tactor])) {
+            float d = flat_dist(me, tp);
+            if (d > 0.3f * sc && d < r) r = d;
             if (r >= d - 0.05f) {
                 *spot = me;
                 *yaw = yaw_to(me, tp);
@@ -3918,6 +3928,15 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     }
     if (!x->live) return;
     if (x->dur > 0.0f && x->block > x->dur) x->block = x->dur;
+    /* going up to someone, their eyes go there, off whoever they were on ("flicks a hand toward
+     * her, then steps closer to you") */
+    if ((act == EA_APPROACH || (act == EA_MOVE && (cmd->rel == EREL_TO || cmd->rel == EREL_FRONT))) && x->tactor >= 0 && a->hasGoal)
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+            StageAct *o = &s->acts[i];
+            if (o != x && o->live && !o->ending && o->actor == ai && o->cmd.action == EA_LOOK && o->tactor >= 0 &&
+                o->tactor != x->tactor && o->dur <= 0.0f && (o->play != x->play || o->cmd.group < cmd->group))
+                act_end(s, o, 0.4f);
+        }
     /* a moment's sigh, laugh or flinch from someone whose mouth is held on someone (a kiss
      * that goes on, a mouth on them in a position): it doesn't take the mouth off them */
     if (x->dur > 0.0f && !(x->chans & (CH_LOCO | CH_POSTURE | CH_ARMS | CH_LEGS)))
