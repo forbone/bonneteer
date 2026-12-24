@@ -56,6 +56,23 @@ static float going(const Trip *t, Vector3 p)
     return cost;
 }
 
+/* is someone standing on the straight line there (not right where they start or end up)? */
+static bool someone_between(const Trip *t)
+{
+    const EmoteStage *s = t->s;
+    Vector3 d = { t->goal.x - t->from.x, 0, t->goal.z - t->from.z };
+    float l2 = d.x * d.x + d.z * d.z;
+    for (int i = 0; i < s->actorCount && l2 > 0.01f; i++) {
+        if (i == t->ai || i == t->to || s->actors[i].hasGoal) continue;
+        Vector3 p = { s->actors[i].ch->position.x, 0, s->actors[i].ch->position.z };
+        float u = ((p.x - t->from.x) * d.x + (p.z - t->from.z) * d.z) / l2;
+        if (u <= 0.0f || u >= 1.0f) continue;
+        Vector3 at = { t->from.x + d.x * u, 0, t->from.z + d.z * u };
+        if (flat_dist(at, p) < 0.33f) return true;
+    }
+    return false;
+}
+
 /* can they walk from a straight to b? */
 static bool straight(const Trip *t, Vector3 a, Vector3 b, float most)
 {
@@ -75,8 +92,13 @@ int stage_find_way(const EmoteStage *s, int ai, int to, Vector3 goal, Vector3 *w
     static bool done[CELLS][CELLS];
     static struct { float f; short c; } heap[CELLS * CELLS * 8];
     const Vector3 from = s->actors[ai].ch->position;
+    /* (round behind the one they're going to: they're in the way then, like anyone else) */
+    if (to >= 0) {
+        Vector3 b = s->actors[to].ch->position;
+        if (flat_dist(goal, b) > 0.25f && (goal.x - b.x) * (from.x - b.x) + (goal.z - b.z) * (from.z - b.z) < 0.0f) to = -1;
+    }
     Trip t = { s, ai, to, { from.x, 0, from.z }, { goal.x, 0, goal.z } };
-    if (straight(&t, t.from, t.goal, 1e9f)) return 0;
+    if (straight(&t, t.from, t.goal, 1e9f) && !someone_between(&t)) return 0;
 
     /* the part of the room it could take, and how finely it's looked at */
     const float room = 2.2f;

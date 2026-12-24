@@ -2225,6 +2225,15 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
         tp = s->actors[x->tactor].ch->position;
         tyaw = s->actors[x->tactor].ch->yaw;
         radius = 0.25f;
+        /* they're on their way somewhere themself ("follows her to the door", someone dragged
+         * along): to where they'll be, not where they were */
+        const StageActor *b = &s->actors[x->tactor];
+        const StageAct *w = b->hasGoal && b->goalAct >= 0 ? &s->acts[b->goalAct] : NULL;
+        bool toUs = w && w->tactor == x->actor && w->cmd.action != EA_RETREAT && w->cmd.rel != EREL_AWAY;
+        if (w && !toUs && rel != EREL_AWAY && flat_dist(b->goal, tp) > 0.4f) {
+            tp = v3(b->goal.x, tp.y, b->goal.z);
+            if (b->goalFace) tyaw = b->goalYaw;
+        }
     } else if (x->prop >= 0) {
         const EmoteStageProp *p = &s->props[x->prop];
         tp = p->pos;
@@ -4356,6 +4365,19 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                     }
                 }
                 Vector3 mv = vnorm(vadd(dir, push));
+                /* and never right through someone: past them, a shoulder's breadth off (or as near
+                 * as where they're going is to them) */
+                for (int i = 0; i < s->actorCount; i++) {
+                    if (i == ai) continue;
+                    Vector3 o = flatv(vsub(s->actors[i].ch->position, c->position));
+                    float od = vlen(o), keep = fminf(0.4f * a->ch->measure.s, flat_dist(a->goal, s->actors[i].ch->position));
+                    if (od >= keep || od < 1e-3f || !upright(&s->actors[i])) continue;
+                    o = vmul(o, 1.0f / od);
+                    float in = Vector3DotProduct(mv, o);
+                    if (in <= 0.0f) continue;
+                    mv = vsub(mv, vmul(o, in));
+                    if (vlen(mv) < 0.35f) mv = vadd(mv, vmul(v3(o.z, 0, -o.x), 0.5f));
+                }
                 Vector3 np = vadd(c->position, vmul(mv, a->speed * dt));
                 if (s->world.blocked && s->world.blocked(s->world.user, np, 0.22f)) {
                     Vector3 nx = v3(np.x, c->position.y, c->position.z), nz = v3(c->position.x, c->position.y, np.z);
