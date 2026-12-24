@@ -998,6 +998,66 @@ static void everyone_but(Ctx *x)
     }
 }
 
+/* "takes the hat from his head and puts it on her own", "covers her hand with his own", "his
+ * forehead against her own": what's left out is what was named just before */
+static void own_what(Ctx *x)
+{
+    static const char *const WHOSE[] = { "his", "her", "their", "my", "your", NULL };
+    for (int i = 2; i < x->ntok && x->ntok < MAX_TOK - 1; i++) {
+        if (strcmp(x->tok[i].w, "own") || !in_list(x->tok[i - 1].w, WHOSE) || !strcmp(x->tok[i - 2].w, "in")) continue;
+        if (i + 1 < x->ntok && !x->tok[i + 1].punct && strcmp(x->tok[i + 1].w, "and") && strcmp(x->tok[i + 1].w, "while")) continue;
+        int from = -1;
+        for (int k = i - 2; k > 0 && from < 0 && strcmp(x->tok[k].w, "."); k--) {
+            if (!in_list(x->tok[k - 1].w, WHOSE) && !x->tok[k - 1].poss) continue;
+            for (int p = 0; LEX_PARTS[p].w && from < 0; p++)
+                if (!strcmp(x->tok[k].w, LEX_PARTS[p].w)) from = k;
+        }
+        if (from < 0) continue;
+        memmove(&x->tok[i + 2], &x->tok[i + 1], (size_t)(x->ntok - i - 1) * sizeof x->tok[0]);
+        x->ntok++;
+        int start = x->tok[i].start, end = x->tok[i].end;
+        x->tok[i + 1] = x->tok[from];
+        x->tok[i + 1].start = start;
+        x->tok[i + 1].end = end;
+    }
+}
+
+/* "Mug in hand, she wanders over", "sits, a book in her hands", "stands there with a sword in one
+ * hand": holding it */
+static void thing_in_hand(Ctx *x)
+{
+    static const char *const WHOSE[] = { "a", "an", "the", "his", "her", "their", "my", "your", "one", "each", "both", "still", "another", NULL };
+    for (int i = 0; i + 2 < x->ntok; i++) {
+        bool with = !strcmp(x->tok[i].w, "with");
+        if (x->tok[i].punct || !(with || i == 0 || x->tok[i - 1].punct)) continue;
+        int j = i + with, noun = -1;
+        while (j < x->ntok && in_list(x->tok[j].w, WHOSE)) j++;
+        for (int m = 0; m < 3 && j < x->ntok && !x->tok[j].punct && !x->tok[j].poss && strcmp(x->tok[j].w, "in"); m++, j++) noun = j;
+        if (noun < 0 || j + 1 >= x->ntok || strcmp(x->tok[j].w, "in")) continue;
+        bool part = is_func(x->tok[noun].w) || pronoun(x->tok[noun].w);
+        for (int k = i; k <= noun && !part; k++) {
+            part = ends_with(x->tok[k].w, "ing") || ends_with(x->tok[k].w, "ed");
+            static const char *const ARMS[] = { "sword", "blade", "dagger", "knife", "axe", "mace", "staff", "wand", "spear", "bow", "rapier", "hammer", "club", NULL };
+            for (int p = 0; LEX_PARTS[p].w && !part; p++) part = !strcmp(x->tok[k].w, LEX_PARTS[p].w) && LEX_PARTS[p].a != EP_CHEST && !in_list(x->tok[k].w, ARMS);
+        }
+        int h = j + 1;
+        while (h < x->ntok && in_list(x->tok[h].w, WHOSE)) h++;
+        if (part || h >= x->ntok || (strcmp(x->tok[h].w, "hand") && strcmp(x->tok[h].w, "hands"))) continue;
+        if (h + 1 < x->ntok && !x->tok[h + 1].punct && strcmp(x->tok[h + 1].w, "and")) continue;
+        /* "in her hands" goes; "holding" comes first */
+        int end = x->tok[h].end;
+        memmove(&x->tok[j], &x->tok[h + 1], (size_t)(x->ntok - h - 1) * sizeof x->tok[0]);
+        x->ntok -= h + 1 - j;
+        x->tok[j - 1].end = end;
+        if (!with) {
+            memmove(&x->tok[i + 1], &x->tok[i], (size_t)(x->ntok - i) * sizeof x->tok[0]);
+            x->ntok++;
+        }
+        snprintf(x->tok[i].w, WLEN, "holding");
+        x->tok[i].cap = false;
+    }
+}
+
 /* A few ways to say something plainer, put the plain way before anything is read:
  *   "the moment he sits", "the instant that he sits"  as soon as he sits
  *   "every time he bows"                              whenever he bows
@@ -1462,8 +1522,11 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             bool absolute = tmp.nk == NK_PART && (k == 0 || x->tok[k - 1].punct) && k + 1 < b && !x->tok[k + 1].punct &&
                             (ends_with(x->tok[k + 1].w, "ed") || ends_with(x->tok[k + 1].w, "ing"));
             if (!det && k == j && is_verbish(u) && !absolute) return 0;
-            /* "gloved hand on the rail", "gauntleted fist raised": a hand with a glove on */
-            if (!det && k == j && tmp.nk == NK_OTHER && ends_with(u->w, "ed") && k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].entEnd) {
+            /* "gloved hand on the rail", "gauntleted fist raised": a hand with a glove on; "gold eyes
+             * lifting", "silver hair loose": what colour, though gold's also a thing to pick up */
+            static const char *const COLOUR[] = { "gold", "silver", "copper", "bronze", "orange", "rose", "crystal", "iron", "steel", "stone",
+                                                  "snow", "honey", "amber", "ivory", "emerald", "sapphire", "ruby", "violet", "chestnut", "coal", NULL };
+            if (!det && k == j && tmp.nk == NK_OTHER && (ends_with(u->w, "ed") || in_list(u->w, COLOUR)) && k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].entEnd) {
                 Chunk t2;
                 chunk_clear(&t2);
                 if (noun_info(x, k + 1, &t2) && t2.nk == NK_PART) {
@@ -2751,6 +2814,25 @@ static int subject_actors(Ctx *x, Clause *cl, int *out)
         /* (whom the clause before took them for, as it had them: a stranger stays no one) */
         if (!cl->described) resolve_chunk(x, c, -1, true);
         else if (c->actor < 0) cl->how = 'x';
+        /* "He gives William a coin", "She takes Mira's hand": someone else's doing, not William's own */
+        if (c->nk == NK_ACTOR && (c->pg == PG_HE || c->pg == PG_SHE) && c->actor >= 0 && !cl->described) {
+            bool named = false;
+            for (int k = cl->sk[s] + 1; k < cl->c1 && !named; k++) {
+                const Chunk *d = &x->ch[k];
+                named = d->kind == 'n' && ((d->nk == NK_ACTOR && !d->pg && d->person < 0 && d->actor == c->actor) ||
+                                           (d->nk == NK_PART && !d->ownerPg && d->ownerPerson < 0 && d->owner == c->actor));
+            }
+            if (named) {
+                int who = -1;
+                for (int i = 0; i < x->nrecent && who < 0; i++)
+                    if (x->recent[i] != c->actor && gender_is(x, x->recent[i], c->pg)) who = x->recent[i];
+                if (who < 0 && x->me >= 0 && x->me != c->actor && gender_is(x, x->me, c->pg)) who = x->me;
+                for (int a = 0; a < x->cast->actorCount && who < 0; a++)
+                    if (a != c->actor && gender_is(x, a, c->pg)) who = a;
+                c->actor = who;
+                if (who < 0) cl->how = 'x';
+            }
+        }
         if (c->actor >= 0) {
             bool dup = false;
             for (int i = 0; i < n; i++) dup |= out[i] == c->actor;
@@ -5894,6 +5976,36 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             q->target.id = q->actor == subj[0] ? subj[1] : subj[0];
         }
 
+    /* "She offers him her hand. He takes it": it's her hand he takes */
+    if (made == 1 && x->out->cmds[x->out->count - 1].action == EA_TREMBLE && ns == 1 && s0 >= 0 && s0 < EMOTE_MAX_ACTORS)
+        for (int k = cl->c0; k + 1 < cl->c1; k++)   /* ("shakes it": not what's shaking) */
+            if (x->ch[k].kind == 'w' && lem_has(&x->tok[x->ch[k].head].lem, "shake") && x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_IT) {
+                x->out->count--;
+                made--;
+                break;
+            }
+    if (made == 0 && negs == 0 && ns == 1 && s0 >= 0 && s0 < EMOTE_MAX_ACTORS) {
+        static const char *const TAKES[] = { "take", "accept", "grasp", "clasp", "grab", "grip", "clutch", "seize", NULL };
+        int by = -1;
+        for (int i = x->out->count - 1; i >= 0 && i >= x->out->count - 6 && by < 0; i--) {
+            const EmoteCmd *q = &x->out->cmds[i];
+            if (q->action == EA_OFFER_HAND && q->actor != s0) by = q->actor;
+            else if (q->actor == s0 && body_moves(q->action)) break;
+        }
+        for (int k = cl->c0; k + 1 < cl->c1 && by >= 0; k++) {
+            bool shake = lem_has(&x->tok[x->ch[k].head].lem, "shake");
+            if (x->ch[k].kind != 'w' || !(shake || lem_in(&x->tok[x->ch[k].head].lem, TAKES)) || x->ch[k + 1].kind != 'n' || x->ch[k + 1].nk != NK_IT) continue;
+            EmoteCmd m;
+            cmd_init(&m, s0, shake ? EA_HANDSHAKE : EA_HOLD, shake ? EM_ONCE : EM_HOLD);
+            m.target.kind = ER_ACTOR;
+            m.target.id = by;
+            if (!shake) m.target.part = EP_HAND;
+            boundary(x);
+            emit(x, &m);
+            made++;
+            break;
+        }
+    }
     /* "She waves him over, and he comes": to her */
     if (made == 0 && negs == 0 && ns == 1 && s0 >= 0 && s0 < EMOTE_MAX_ACTORS) {
         static const char *const COMES[] = { "come", "obey", "comply", "approach", NULL };
@@ -7841,6 +7953,8 @@ static void process_action(Ctx *x, int s, int e)
     tokenize(x, s, e);
     apply_joins(x);
     everyone_but(x);
+    own_what(x);
+    thing_in_hand(x);
     reword(x);
     for (int i = 0; i < x->ntok; i++) lemmas(x->tok[i].w, &x->tok[i].lem);
     mark_entities(x);
