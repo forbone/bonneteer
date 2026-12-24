@@ -503,6 +503,7 @@ typedef struct Tok {
     int entEnd;           /* > 0: a name starts here and runs to entEnd */
     char entKind;         /* 'a' actor, 'p' prop */
     int entId;
+    unsigned but;               /* "everyone except William": bit per one of the cast who isn't in it */
 } Tok;
 
 enum { NK_NONE, NK_ACTOR, NK_PART, NK_PROP, NK_SURFACE, NK_ACTNOUN, NK_IT, NK_DIRNOUN, NK_GROUP, NK_OTHER };
@@ -929,6 +930,72 @@ static void one_word(Ctx *x, int i, int n, const char *to)
     x->tok[i].end = x->tok[i + n - 1].end;
     memmove(&x->tok[i + 1], &x->tok[i + n], (size_t)(x->ntok - i - n) * sizeof x->tok[0]);
     x->ntok -= n - 1;
+}
+
+/* the one of the cast named at token i ("William", "the elf"), and how many words that takes; -1 */
+static int named_at(const Ctx *x, int i, int *n)
+{
+    int the = i + 1 < x->ntok && !strcmp(x->tok[i].w, "the") ? 1 : 0, best = -1;
+    *n = 0;
+    for (int j = 0; j < x->nent; j++) {
+        const Ent *en = &x->ent[j];
+        if (en->kind != 'a' || en->n + the <= *n || i + the + en->n > x->ntok) continue;
+        bool ok = true;
+        for (int m = 0; m < en->n && ok; m++) ok = !x->tok[i + the + m].punct && !strcmp(x->tok[i + the + m].w, en->w[m]);
+        if (ok) best = en->id, *n = en->n + the;
+    }
+    if (best < 0 && (!strcmp(x->tok[i].w, "you") || !strcmp(x->tok[i].w, "me"))) {
+        best = x->tok[i].w[0] == 'y' ? x->you : x->me;
+        *n = 1;
+    }
+    return best;
+}
+
+/* "everyone except William", "all of them but Mira and you": everyone, and who isn't in it; "nobody
+ * but William": William */
+static void everyone_but(Ctx *x)
+{
+    static const char *const ALL[] = { "everyone", "everybody", "all", NULL }, *const NONE[] = { "nobody", "none", "no_one", NULL };
+    static const char *const BUT[] = { "but", "except", "save", "besides", "excluding", "bar", NULL };
+    for (int i = 0; i + 2 < x->ntok; i++) {
+        bool no = !strcmp(x->tok[i].w, "no") && !strcmp(x->tok[i + 1].w, "one");
+        bool none = no || in_list(x->tok[i].w, NONE);
+        if (x->tok[i].punct || !(none || in_list(x->tok[i].w, ALL))) continue;
+        int j = i + (no ? 2 : 1);
+        if (j < x->ntok && !strcmp(x->tok[j].w, "else")) j++;
+        if (j + 1 < x->ntok && !strcmp(x->tok[j].w, "of")) j += 2;
+        bool aside = j < x->ntok && x->tok[j].punct == ',';
+        j += aside;
+        if (j + 1 >= x->ntok || x->tok[j].punct || !in_list(x->tok[j].w, BUT)) continue;
+        int but = j++, n;
+        if (j < x->ntok && !strcmp(x->tok[j].w, "for")) j++;
+        if (none) {
+            if (named_at(x, j, &n) < 0) continue;
+            memmove(&x->tok[i], &x->tok[j], (size_t)(x->ntok - j) * sizeof x->tok[0]);
+            x->ntok -= j - i;
+            continue;
+        }
+        /* ("all but one of them kneel": nobody knows which) */
+        static const char *const SOME[] = { "one", "two", "three", "four", "five", NULL };
+        if (in_list(x->tok[j].w, SOME) && j + 1 < x->ntok) {
+            bool of = !strcmp(x->tok[j + 1].w, "of");
+            one_word(x, i, j + (of ? 3 : 1) - i, "somebody");
+            continue;
+        }
+        unsigned out = 0;
+        while (j < x->ntok) {
+            int who = named_at(x, j, &n);
+            if (who < 0) break;
+            out |= 1u << who;
+            j += n;
+            if (j + 1 < x->ntok && (x->tok[j].punct == ',' || !strcmp(x->tok[j].w, "and")) && named_at(x, j + 1, &n) >= 0) j++;
+            else break;
+        }
+        if (!out || j <= but) continue;
+        if (aside && j < x->ntok && x->tok[j].punct == ',') j++;
+        one_word(x, i, j - i, "everyone");
+        x->tok[i].but = out;
+    }
 }
 
 /* A few ways to say something plainer, put the plain way before anything is read:
@@ -2608,19 +2675,40 @@ static int subject_actors(Ctx *x, Clause *cl, int *out)
             const char *next = c->t1 < x->ntok ? x->tok[c->t1].w : "";
             bool narratorPlayer = x->cast->speaker < 0;
             bool anyThey = false;
+            /* "William and Mira nod. They sit", "they look at you", "they walk to the door together":
+             * more than one, whoever goes by "they" */
+            static const char *const AS_ONE[] = { "together", "arm_in_arm", "side_by_side", "hand_in_hand", "in_unison", NULL };
+            bool toYou = false, asOne = false, byOne = false;
+            for (int k = cl->sk[s] + 1; k < cl->c1; k++) {
+                toYou |= x->ch[k].nk == NK_ACTOR && x->ch[k].kind == 'n' && !strcmp(chunk_word(x, k), "you") && x->you >= 0;
+                asOne |= in_list(chunk_word(x, k), AS_ONE);
+            }
+            for (int t = c->t0 - 1; t >= 2 && t >= c->t0 - 5; t--)
+                byOne |= !strcmp(x->tok[t].w, "one") && !strcmp(x->tok[t - 1].w, "by") && !strcmp(x->tok[t - 2].w, "one");
+            const bool several = x->nplural >= 2 || toYou || asOne || byOne;
             for (int a = 0; a < x->cast->actorCount; a++)
-                anyThey |= gender_is(x, a, PG_THEY) && !(narratorPlayer && x->cast->actors[a].player);
+                anyThey |= gender_is(x, a, PG_THEY) && !((narratorPlayer || several) && x->cast->actors[a].player);
             bool both = !strcmp(x->tok[c->head].w, "they_both");   /* (said of the two who came up last) */
             group = !anyThey || !strcmp(next, "both") || !strcmp(next, "all") || !strcmp(next, "together");
             /* "They bow to each other", "They kiss": it takes two */
-            static const char *const MUTUAL[] = { "kiss", "hug", "embrace", "cuddle", NULL };
-            bool mutual = both;
+            static const char *const MUTUAL[] = { "kiss", "hug", "embrace", "cuddle", NULL }, *const TRADE[] = { "clink", "exchange", "trade", "swap", NULL };
+            static const char *const JOIN[] = { "shake", "join", "clasp", "link", "hold", "lock", NULL }, *const PAIR[] = { "hands", "eyes", "arms", "fingers", "gazes", NULL };
+            bool mutual = both || asOne;
             for (int k = cl->sk[s] + 1; k < cl->c1; k++) mutual |= x->ch[k].nk == NK_GROUP && !strcmp(chunk_word(x, k), "each_other");
             int v = cl->sk[s] + 1;
+            if (v < cl->c1 && x->ch[v].kind == 'w') {
+                const Lemmas *l = &x->tok[x->ch[v].head].lem;
+                mutual |= lem_in(l, TRADE) || (lem_in(l, JOIN) && v + 1 < cl->c1 && !x->ch[v + 1].ownerPg && in_list(chunk_word(x, v + 1), PAIR));
+            }
             if (v < cl->c1 && x->ch[v].kind == 'w' && lem_in(&x->tok[x->ch[v].head].lem, MUTUAL)) {
                 bool whom = false;
                 for (int k = v + 1; k < cl->c1; k++) whom |= x->ch[k].kind == 'n';
                 mutual |= !whom;
+            }
+            if (toYou && (mutual || group) && !x->nplural) {   /* (both of them look at you: not you) */
+                for (int a = 0; a < x->cast->actorCount && n < MAX_SUBJ; a++)
+                    if (a != x->you) out[n++] = a;
+                continue;
             }
             if (mutual && !x->nplural && x->nrecent >= 2) {
                 out[n++] = x->recent[1];
@@ -2635,8 +2723,18 @@ static int subject_actors(Ctx *x, Clause *cl, int *out)
             const char *said = x->tok[c->head].w;
             bool every = !strcmp(said, "everyone") || !strcmp(said, "everybody");
             every |= !strcmp(said, "they") && c->t1 < x->ntok && !strcmp(x->tok[c->t1].w, "all") && x->nplural < 3;
+            unsigned but = x->tok[c->head].but;
+            /* ("everyone else laughs": all but whoever the text was on, or whose message it is) */
+            if (every && c->t1 < x->ntok && !strcmp(x->tok[c->t1].w, "else")) {
+                for (int i = 0; i < x->nsubj; i++) but |= 1u << x->subj[i];
+                if (!x->nsubj && x->me >= 0) but |= 1u << x->me;
+            }
             if (every && x->cast->speaker >= 0) {
-                for (int a = 0; a < x->cast->actorCount && n < MAX_SUBJ; a++) out[n++] = a;
+                for (int a = 0; a < x->cast->actorCount && n < MAX_SUBJ; a++)
+                    if (!(but >> a & 1u)) out[n++] = a;
+            } else if (but) {   /* (a narrator's "everyone except Mira") */
+                for (int a = 0; a < x->cast->actorCount && n < MAX_SUBJ; a++)
+                    if (!(but >> a & 1u) && !x->cast->actors[a].player) out[n++] = a;
             } else if (x->nplural) {
                 for (int i = 0; i < x->nplural && n < MAX_SUBJ; i++) out[n++] = x->plural[i];
             } else if (c->plural && cl->nsk == 1 && crowd_noun(said)) {
@@ -5548,7 +5646,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             int before = x->out->count;
             if (m->pat >= 0) emit_pattern(x, cl, m, a, &cu);
             else {
-                static const char *const mutual[] = { "exchange", "share", "trade", "swap", NULL };
+                static const char *const mutual[] = { "exchange", "share", "trade", "swap", "lock", "meet", NULL };
                 int other = -1;
                 if (ns > 1 && m->lvTarget < 0) {
                     const Lemmas *l = &x->tok[x->ch[m->first].head].lem;
@@ -5787,6 +5885,15 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         }
         break;
     }
+    /* "They lock eyes", "their eyes meet": each other's */
+    if (ns == 2 && subj[0] != subj[1] && clause_has_any(x, cl, (const char *const[]){ "lock", "locks", "locked", NULL }))
+        for (int i = x->clauseCmd0; i < x->out->count; i++) {
+            EmoteCmd *q = &x->out->cmds[i];
+            if (q->action != EA_LOOK || q->target.kind != ER_NONE) continue;
+            q->target.kind = ER_ACTOR;
+            q->target.id = q->actor == subj[0] ? subj[1] : subj[0];
+        }
+
     /* "She waves him over, and he comes": to her */
     if (made == 0 && negs == 0 && ns == 1 && s0 >= 0 && s0 < EMOTE_MAX_ACTORS) {
         static const char *const COMES[] = { "come", "obey", "comply", "approach", NULL };
@@ -7733,6 +7840,7 @@ static void process_action(Ctx *x, int s, int e)
     x->nquote = x->quoteNext = 0;
     tokenize(x, s, e);
     apply_joins(x);
+    everyone_but(x);
     reword(x);
     for (int i = 0; i < x->ntok; i++) lemmas(x->tok[i].w, &x->tok[i].lem);
     mark_entities(x);
