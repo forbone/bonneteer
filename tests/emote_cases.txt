@@ -5552,3 +5552,55 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira hold t=William.arm rel=behind hold
 [1] Mira look t=William hold +
 @end
+
+@case seen-thing-does-it
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira hears the rain fall. She feels the ground shake, then kneels.*
+@expect
+[1] Mira kneel hold
+@end
+
+@case seen-thing-and-then
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira watches the cat jump and shivers.*
+@expect
+[1] Mira look t=You hold
+[1] Mira shudder once
+@end
+
+@case felt-entering
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Feeling the cold enter, Mira shivers.*
+@expect
+[1] Mira shudder once
+@end
+
+@case one-hand-and-the-other
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira touches the table with one hand and the wall with the other.*
+@expect
+[1] Mira touch eff=hand t=table once
+[1] Mira look t=table hold +
+[1] Mira touch eff=hand t=wall once
+@end
+
+@case left-hand-and-right
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira pats William's shoulder with her left hand, and yours with her right.*
+@expect
+[1] Mira pat eff=hand.l t=William.shoulder once
+[1] Mira look t=William hold +
+[1] Mira pat eff=hand.r t=You.shoulder once
+[1] Mira look t=You hold +
+@end
+

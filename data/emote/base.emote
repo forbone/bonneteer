@@ -2046,7 +2046,7 @@ phrase #forehead|brow touch|press|rest|bump|lean ?against|to|on|into @T  =>  pla
 phrase press|rest|touch|lean|bump|put #forehead|brow to|against|on|upon @T  =>  place part=forehead need_target hold
 phrase #nose|cheek touch|press|rest|brush|bump|nuzzle|lean ?against|to|on|into @T  =>  place part=cheek need_target hold
 phrase nuzzle|nuzzle_into|burrow|bury_face_in @T  =>  place part=cheek need_target hold
-phrase pat ?@T ?on|upon ?@Q  =>  pat need_target gaze once
+phrase pat ?@T ?on|upon ?@Q ?with ?@E  =>  pat need_target gaze once
 phrase give @A #pat on @Q  =>  pat need_target gaze once
 phrase run|trail|drag|slide|skim|draw|brush #hand|finger|fingertip|knuckle|thumb|palm|nail along|over|across|down|up|through|against|on @T  =>  stroke need_target gaze once
 # working at muscles goes on: "kneads his shoulders", "your fingers work her knee"

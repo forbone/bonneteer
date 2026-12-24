@@ -4456,6 +4456,56 @@ static bool gapped(Ctx *x, Clause *cls, int ci, int start, int end)
     return true;
 }
 
+/* "rubs his shoulder with her left hand, and yours with her right", "touches the table with one hand
+ * and the wall with the other": what the verb before it does, with that hand, to that */
+static bool hand_each(Ctx *x, Clause *cls, int ci, int start, int end)
+{
+    const Clause *cl = &cls[ci];
+    if (ci == 0 || cl->sw < 0 || x->ch[cl->sw].kind != 'w' || strcmp(chunk_word(x, cl->sw), "and") || cl->c1 - cl->c0 < 3 ||
+        cls[ci - 1].nsubj != 1)
+        return false;
+    const Chunk *on = &x->ch[cl->c0], *by = &x->ch[cl->c0 + 2];
+    if (on->kind != 'n' || !(on->nk == NK_ACTOR || on->nk == NK_PART || on->nk == NK_PROP || on->nk == NK_SURFACE) ||
+        !word_at(x, cl->c0 + 1, cl->c1, "with"))
+        return false;
+    /* the hand: "my right hand", "her right", "the other" */
+    int last = x->ch[cl->c1 - 1].t1 - 1;
+    const char *w = x->tok[last].w;
+    bool hand = by->kind == 'n' && by->nk == NK_PART && (by->part == EP_HAND || by->part == EP_FINGER || by->part == EP_FIST) && cl->c1 == cl->c0 + 3;
+    bool other = !strcmp(w, "other") || (hand && by->t1 - by->t0 > 1 && !strcmp(x->tok[by->head - 1].w, "other"));
+    if (last - by->t0 > 2 || !(hand || other || !strcmp(w, "left") || !strcmp(w, "right"))) return false;
+    int doer = cls[ci - 1].subj[0];
+    const EmoteCmd *pc = NULL;
+    for (int i = x->out->count - 1; i >= 0 && !pc; i--) {
+        const EmoteCmd *q = &x->out->cmds[i];
+        if (q->clause != x->clauseIdx) break;
+        if (q->actor == doer && !q->implied && contact_action(q->action)) pc = q;
+    }
+    if (doer < 0 || !pc) return false;
+    EmoteCmd c = *pc;
+    resolve_chunk(x, &x->ch[cl->c0], doer, false);
+    EmoteRef to = ref_of(x, on, doer);
+    if (to.kind == ER_NONE) return false;
+    static const char *const THEIRS[] = { "hers", "his", "theirs", "yours", "mine", NULL };
+    if (to.kind == ER_ACTOR && !to.part && pc->target.kind == ER_ACTOR && pc->target.part) {   /* ("and yours": your shoulder) */
+        const char *whose = x->tok[on->head].w;
+        if (in_list(whose, THEIRS) || (on->t1 > on->head + 1 && x->tok[on->t1 - 1].poss)) to.part = pc->target.part, to.side = ES_ANY;
+    }
+    Cues cu;
+    scan_cues(x, x->ch[cl->c0].t0, x->ch[cl->c1 - 1].t1, &cu);
+    x->clauseIdx = record_clause(x, start, end, ECS_MATCHED, doer);
+    x->clauseCmd0 = x->out->count;
+    c.target = to;
+    c.eff = hand ? by->part : EP_HAND;
+    c.effSide = !strcmp(w, "left") ? ES_LEFT : !strcmp(w, "right") ? ES_RIGHT : hand && by->side ? by->side
+                : other && pc->effSide == ES_LEFT ? ES_RIGHT : other && pc->effSide == ES_RIGHT ? ES_LEFT : ES_ANY;
+    c.clause = -1;
+    c.group = 0;
+    finish_cmd(x, &c, &cu, true, false);
+    if (c.target.kind == ER_ACTOR) push_recent(x, c.target.id);
+    return true;
+}
+
 static void process_clause(Ctx *x, Clause *cls, int n, int ci)
 {
     Clause *cl = &cls[ci];
@@ -4463,7 +4513,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     int start = x->tok[t0].start, end = x->tok[t1 - 1].end;
     if (cl->saidFrom >= 0) start = cl->saidFrom;
     if (cl->saidTo >= 0) end = cl->saidTo;
-    if (cl->how == 'a' && gapped(x, cls, ci, start, end)) {
+    if ((cl->how == 'a' && gapped(x, cls, ci, start, end)) || hand_each(x, cls, ci, start, end)) {
         cl->how = 0;
         cl->nsubj = cls[ci - 1].nsubj;
         memcpy(cl->subj, cls[ci - 1].subj, sizeof cl->subj);
@@ -6255,6 +6305,22 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
                 verb = true;
                 continue;
             }
+        }
+        /* "watches the cat jump", "feels the wind lift her hair": the cat's and the wind's doing, and
+         * not a thing anyone here does (but "feels the floor and kneels" is) */
+        if (k - 2 >= start && x->ch[k - 1].kind == 'n' && (x->ch[k - 1].nk == NK_OTHER || x->ch[k - 1].nk == NK_PROP || x->ch[k - 1].nk == NK_SURFACE || x->ch[k - 1].nk == NK_IT) &&
+            x->ch[k - 2].kind == 'w' && lem_in(&x->tok[x->ch[k - 2].head].lem, SEES) && verb_at(x, k, k) == SV_BASE) {
+            /* (watching it is looking at it; feeling it move isn't touching it) */
+            int from = lem_has(&x->tok[x->ch[k - 2].head].lem, "feel") ? k - 1 : k;
+            PIECE(from);
+            cls[n - 1].governs = true;
+            q.seg.lead = EL_TO;
+            q.seg.ofObject = true;
+            q.seg.frame = SF_TOLD;
+            q.about = k - 1;
+            start = from;
+            verb = true;
+            continue;
         }
         if (k > start && !strcmp(w, "with") && q.seg.lead == EL_TO && q.seg.ofObject && q.seg.frame == SF_HAPPENS && k + 1 < c1 &&
             x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_ACTNOUN) {
