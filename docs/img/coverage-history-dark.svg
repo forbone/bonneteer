@@ -26,11 +26,11 @@
 <circle cx="252.7" cy="127.6" r="5" fill="#338ced" stroke="#191919" stroke-width="2"><title>Grammar, 2026-12-07: 87% correct</title></circle>
 <circle cx="421.3" cy="121.1" r="5" fill="#338ced" stroke="#191919" stroke-width="2"><title>Grammar, 2026-12-23: 91% correct</title></circle>
 <circle cx="590.0" cy="112.4" r="5" fill="#338ced" stroke="#191919" stroke-width="2"><title>Grammar, 2026-12-24: 97% correct</title></circle>
-<polyline points="84.0,139.4 252.7,128.8 421.3,128.8 590.0,109.6" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="84.0,139.4 252.7,128.8 421.3,128.8 590.0,109.1" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="84.0" cy="139.4" r="5" fill="#e76624" stroke="#191919" stroke-width="2"><title>Everyday prose, 2026-11-22: 79% correct</title></circle>
 <circle cx="252.7" cy="128.8" r="5" fill="#e76624" stroke="#191919" stroke-width="2"><title>Everyday prose, 2026-12-07: 86% correct</title></circle>
 <circle cx="421.3" cy="128.8" r="5" fill="#e76624" stroke="#191919" stroke-width="2"><title>Everyday prose, 2026-12-23: 86% correct</title></circle>
-<circle cx="590.0" cy="109.6" r="5" fill="#e76624" stroke="#191919" stroke-width="2"><title>Everyday prose, 2026-12-24: 99% correct</title></circle>
-<text x="602.0" y="113.6" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Everyday prose 99%</text>
-<text x="602.0" y="129.6" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Grammar 97%</text>
+<circle cx="590.0" cy="109.1" r="5" fill="#e76624" stroke="#191919" stroke-width="2"><title>Everyday prose, 2026-12-24: 99% correct</title></circle>
+<text x="602.0" y="113.1" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Everyday prose 99%</text>
+<text x="602.0" y="129.1" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Grammar 97%</text>
 </svg>

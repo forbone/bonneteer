@@ -1786,7 +1786,7 @@ phrase nock|notch|loose|fire|shoot|release #arrow|bolt|bow|crossbow ?at|into|tow
 phrase raise|lift|hold|bring|ready|heft #shield ?up|high|against|before|in_front_of  =>  block once
 phrase lunge|charge|spring|leap|dive|fly|launch ?forward ?#{SELFW} ?straight at|for @A  =>  lunge_at need_target once
 phrase lunge|surge|spring|charge forward|ahead  =>  move dir=forward spd=1.6 once
-phrase headbutt|head-butt|ram @A  =>  strike tpart=chest need_target gaze once
+phrase ram @A  =>  strike tpart=chest need_target gaze once
 phrase disarm @A  =>  strike tpart=hand need_target gaze once
 phrase sweep|kick|knock|take|pull|cut @P ?right|out from_under|out_from_under|out|under ?from ?under ?@A  =>  push rel=down others need_target once
 phrase take|adopt|assume|drop|settle|fall|sink|shift ?into|back|up #stance|guard  =>  arms fists hold
@@ -2889,7 +2889,7 @@ phrase slam|bang|pound|hammer|thump|smack|beat|bring|crash|drive #fist|hand|palm
 phrase pound|bang|slam|hammer|beat|thump on|at|against|upon @O  =>  strike part=fist need_target once
 phrase punch|sock|clout|thump|box|jab @T ?in|on ?@Q  =>  strike part=fist need_target gaze once
 phrase slap|smack|cuff|swat|backhand|whack|bop|clip|hit|strike|wallop @T ?across|on|in ?@Q  =>  strike part=hand need_target gaze once
-phrase headbutt @T  =>  strike part=head need_target gaze once
+phrase headbutt|head-butt @T  =>  strike part=head need_target gaze once
 phrase knee @A ?in ?@Q  =>  kick i=0.7 need_target gaze once
 phrase nudge|prod|tap|scuff|toe|poke|push @T with #foot|toe|boot  =>  kick i=0.4 need_target once
 # working a thing: a lid, a latch, a door that won't give (walk over, hands on it)
