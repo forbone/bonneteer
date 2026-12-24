@@ -1520,6 +1520,8 @@ phrase stare at|into|toward|towards|over_at|across_at|down_at|up_at|upon @T  => 
 phrase look|gaze|peer|stare at|into|upon|on|toward|towards|to|over_at|across_at|down_at|up_at|back_at|round_at|around_at @T  =>  look need_target hold
 phrase look|eye|study|measure|watch @A up_and_down  =>  look need_target hold
 phrase look|eye|size|check|scan|run ?#eye|gaze ?over @A over|up ?slowly|once|briefly|again  =>  look need_target hold
+# (from where they are, not at it)
+phrase watch|observe|look_on ?on|silently|quietly from  =>  look hold
 phrase watch|study|regard|eye|observe|survey|scrutinize|scrutinise|examine|inspect|appraise|assess|consider|size|follow|track|fix|stare|gaze|search|scan|contemplate|beholds|behold @T  =>  look need_target hold
 # "watches the conflict play out across his face", "sees the hurt flicker over her face"
 phrase watch|study|see|observe|read|catch|notice play|flicker|flit|pass|cross|war|move|settle|dawn|ripple|twist ?out|over|across ?across|over|on|in @P  =>  look need_target hold
@@ -1697,6 +1699,7 @@ phrase #lip|mouth|corner curl|twist|quirk|twitch|tug|lift|tick|tilt ?up|upward|i
 phrase #mouth|jaw fall|drop|hang|gape ?open  =>  express surprised once
 phrase #jaw clench|tighten|set|harden|tense|work|tick|lock|flex  =>  express angry i=0.7 hold
 phrase clench|set|tighten|grit|grind|gnash|lock #jaw|teeth  =>  express angry i=0.8 hold
+phrase bare|show|flash|reveal #teeth|fang in ?a #grin|smile|smirk  =>  express grin once
 phrase bare|show #teeth|fang  =>  express angry i=1.3 once
 phrase #face|expression|feature|countenance ?carefully|perfectly|utterly|still|almost unreadable|blank|neutral|impassive|guarded|composed|calm|schooled|careful|smooth|stony|flat|unchanged|intent|unbothered|placid  =>  express neutral once
 phrase #expression|face|feature flicker|waver|shift|change|twitch|tighten_briefly  =>  express surprised i=0.4 once
@@ -1970,6 +1973,8 @@ phrase swing|kick|dangle|bounce #leg|foot|feet|heel  =>  sway i=0.5 loop
 phrase sway|rock|bob ?gently|slowly|back_and_forth|side_to_side|to_the_music|on #foot|heel  =>  sway loop
 phrase sway|wobble|teeter|totter|weave ?once|slightly|gently|slowly|lightly|a_little|unsteadily|drunkenly|in_place|back  =>  sway once
 phrase #hand|finger fidget|twist|twine|knot|wring|fuss|pluck in|on #lap  =>  arms clasped hold
+# (on a seat, so on it: someone who got up to reach for something is back in it)
+phrase fidget|squirm|wriggle|shift|bounce ?about|around|a_little|slightly on|in|atop #stool|chair|seat|bench|crate|barrel|throne  =>  sit hold + sway
 phrase fidget|squirm|wriggle|shift ?#weight  =>  sway i=0.5 once
 # pouring: from what's named or in hand (a bottle), into what's named (a mug)
 phrase pour|splash|slosh|tip|decant ?#{SELFW} ?@A ?some|a|more ?{HELD} into|in|over|onto|to @O  =>  pour gaze once
@@ -2566,6 +2571,7 @@ phrase drag|trail|sweep|slice|swish|cut|float through #air  =>  nothing
 phrase drag|suck|pull|gulp|haul|draw|take|heave ?in|down #breath|breathful|lungful|air  =>  sigh i=0.8 once
 # a hand flying to someone: "his hand shoots to her arm"
 phrase #hand|palm|finger|fist fly|dart|snap|shoot|jerk|flash ?up|down|out|back to|toward|towards|onto|into|over|around|under|between|at|for @T  =>  touch need_target gaze once
+phrase #hand|palm|finger|fingertip|thumb slide|slip|drift|glide|move|pull|draw|lift|come|fall|drop away_from @P  =>  release need_target gaze once
 phrase #hand|palm|arm drop|fall|slip|come_away|retreat|withdraw ?away|free|back|first|aside|loose|limp  =>  release once
 # a hand at it with nothing named: "I slide one hand lower", "I slide my palms up"
 phrase slide|snake|slip|ease|inch|work|run|creep|press|bring @E ?further|slowly|gently lower|higher|deeper|around|inside|in|further|up|down|between|beneath|under|faster  =>  stroke context once

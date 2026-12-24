@@ -6549,3 +6549,43 @@ I can't not take a quick glance at William.
 [1] William approach t=You n=1 once
 [1] William tilt_head once
 @end
+
+@case teeth-in-a-grin
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira shows her teeth in a grin.*
+@expect
+[1] Mira express grin once
+@end
+
+@case fingers-slide-away
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira's fingers slide away from William's chin and tap twice against her own chest.*
+@expect
+[1] Mira release t=William.chin once
+[1] Mira look t=William hold +
+[1] Mira poke t=Mira.chest i=0.7 n=2 once
+@end
+
+@case watches-from-the-wall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira watches from the wall, arms crossed.*
+@expect
+[1] Mira look hold
+[1] Mira arms crossed hold
+@end
+
+@case shifts-on-her-stool
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira shifts on her stool.*
+@expect
+[1] Mira sit t=stool hold
+[1] Mira sway once
+@end
