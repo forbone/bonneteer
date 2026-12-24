@@ -22,10 +22,10 @@ The parser turns text into an `EmoteScript`: a list of `EmoteCmd`s, plus how eac
 | `action` | second word | What they do: a built-in action (below), or a piece or behaviour from the vocabulary files (`EA_PIECE` / `EA_BEHAVIOUR`, with `ext` saying which). |
 | `expr` | after `express` | The face, for `express`. |
 | `arms` | after `arms` | The arm pose, for `arms`. |
-| `target` | `t=` | What it's aimed at: a person (optionally a part of them, and a side), a prop, a surface (wall, floor, door, ceiling) or a direction. `t=William.shoulder.l`, `t=crate`, `t=wall`, `t=dir:up`. A side of the whole body is a place beside them: `move t=William.body.l rel=next_to` stands at his left. `t=bench.other` is "the other bench", not the one somebody is at. |
-| `obj` | `obj=` | The thing involved when it isn't the target: what's handed over (`give`), put down (`release`), thrown (`throw`), poured from (`pour`), or sat on next to someone (`sit t=William obj=bench rel=next_to`). |
+| `target` | `t=` | What it's aimed at: a person (optionally a part of them, and a side), a prop, a surface (`wall`, `floor`, `door`, `ceiling`, `window`) or a direction (`dir:` and `up` `down` `away` `forward` `back` `left` `right` `around` `closer` `aside`, or `middle`: the middle of the room). `t=William.shoulder.l`, `t=crate`, `t=wall`, `t=dir:up`. A side of the whole body is a place beside them: `move t=William.body.l rel=next_to` stands at his left. `t=bench.other` is "the other bench", not the one somebody is at. |
+| `obj` | `obj=` | The thing involved when it isn't the target: what's handed over (`give`), put down (`release`), thrown (`throw`), poured from (`pour`), sat on next to someone (`sit t=William obj=bench rel=next_to`), or beside which (`lean t=wall obj=door`: the wall by the door). |
 | `eff`, `effSide` | `eff=hand.r`, `side=l` | What does it: a hand, a foot, the head... and which side. None means the realizer picks. |
-| `rel` | `rel=` | Where, relative to the target: `to`, `next_to`, `behind`, `front`, `away`, `around`, `between`, `past`, `on` (sit on someone), `against` (push against the wall behind them), `down`, `up`. |
+| `rel` | `rel=` | Where, relative to the target: `to`, `next_to`, `behind`, `front`, `away`, `around`, `between`, `past` (`move t=door rel=past` leaves the room), `on` (sit on someone; `stand t=table rel=on` climbs up onto it), `against` (push against the wall behind them), `down`, `up`. |
 | `axis` | `axis=` | Which way something shakes or slides: `fwd_back`, `side`, `up_down`. |
 | `intensity` | `i=` | 1 is normal; 0.5 slight, 1.5 vigorous. From adverbs ("firmly", "gently") and verbs ("slams"). |
 | `speed` | `spd=` | 1 is normal; 0.6 slow, 1.5 quick. From adverbs and verbs (someone who sprints is quicker than someone who walks). |
@@ -59,8 +59,8 @@ What each one means for a body, in short:
 - **Looks** turn the eyes, then head, neck and chest toward the target. `look ... hold` keeps watching; `glance` comes back.
 - **Touches** reach a hand (or `eff`) to the target: a part of a person, a prop, a wall. If it's out of reach, walk to it first. `hold` grips and keeps holding; holding a part of someone and moving it (`rel=up`, `rel=down`, `rel=behind` for an arm behind their back, `axis=`) moves them. `hug`, `kiss` and `handshake` involve the other person: a hug is hugged back, a handshake taken, and a free hand that's held or covered comes up to meet the other. `release` with nobody named lets go of whoever is held.
 - **Props:** `hold t=mug` picks it up; `release obj=mug t=table` puts it down there; `give obj=mug t=William` hands it over; `push t=crate axis=side` slides it aside.
-- **Postures** hold until replaced. `sit t=crate` sits on it; `sit t=William rel=next_to obj=bench` sits beside him on the bench; `sit t=William rel=on` sits astride him; `kneel eff=knee.r` (from "takes a knee") is on one knee, a plain `kneel` on both. With no target, sit, kneel or lie where they are, or on the prop they just walked to.
-- **Moving:** `move t=X rel=behind` walks to that spot; `approach` closes in on a person (to `near`); `retreat` backs away; `pace` and `circle` loop.
+- **Postures** hold until replaced. `sit t=crate` sits on it; `sit t=William rel=next_to obj=bench` sits beside him on the bench; `sit t=William rel=on` sits astride him; `kneel eff=knee.r` (from "takes a knee") is on one knee, a plain `kneel` on both. With no target, sit, kneel or lie where they are, or on the prop they just walked to. `stand t=table rel=on` is up on the table, and `stand` after that is back down.
+- **Moving:** `move t=X rel=behind` walks to that spot; `approach` closes in on a person (to `near`); `retreat` backs away; `pace` and `circle` loop. `move t=door rel=past` goes out through the door: they are gone until the next thing they do, which brings them back in by it. `move t=dir:middle` is the middle of the room.
 
 ## Clauses
 
@@ -127,3 +127,5 @@ Fields that don't apply are left out: `expression`, `arms`, `target`, `object`, 
 ## Pieces: the bones
 
 A piece keys rotations on these bones, in degrees from the rest pose (arms hanging at the sides, facing +Z, left is +X): `root` `pelvis` `spine` `chest` `neck` `head`, and `shoulder` `upperarm` `forearm` `hand` `thigh` `shin` `foot` with `.l` or `.r`. A realizer maps them to its own rig. `emote_piece_get()` gives the keys; see the header of `data/emote/base.emote` for the axes.
+
+Three pieces are only names, because where the legs go depends on what someone is sitting or leaning on: `cross_legs`, `cross_ankles` and `ankle_on_knee`. The stage poses them itself (`apply_cross` in [emote_stage.c](../src/emote/emote_stage.c)); a realizer of your own should too, or leave them out.

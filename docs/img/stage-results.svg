@@ -19,49 +19,49 @@
 <text x="549.8" y="228.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">75%</text>
 <line x1="668.0" y1="90" x2="668.0" y2="212" stroke="#e7e7e7" stroke-width="1"/>
 <text x="668.0" y="228.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">100%</text>
-<text x="183.0" y="110.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Real play: narrator (22)</text>
+<text x="183.0" y="110.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Real play: narrator (50)</text>
 <clipPath id="c0"><rect x="195" y="96" width="473" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c0)">
-<rect x="195.0" y="96" width="148.5" height="20" fill="#1757ac"><title>Real play: narrator (22): 7 fully right of 22</title></rect>
-<text x="269.2" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">7</text>
-<rect x="345.5" y="96" width="84.0" height="20" fill="#84b9f3"><title>Real play: narrator (22): 4 small misses only of 22</title></rect>
-<text x="387.5" y="110.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">4</text>
-<rect x="431.5" y="96" width="236.5" height="20" fill="#ec4647"><title>Real play: narrator (22): 11 something visibly wrong of 22</title></rect>
-<text x="549.8" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">11</text>
+<rect x="195.0" y="96" width="206.1" height="20" fill="#1757ac"><title>Real play: narrator (50): 22 fully right of 50</title></rect>
+<text x="298.1" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">22</text>
+<rect x="403.1" y="96" width="54.8" height="20" fill="#84b9f3"><title>Real play: narrator (50): 6 small misses only of 50</title></rect>
+<text x="430.5" y="110.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">6</text>
+<rect x="459.9" y="96" width="208.1" height="20" fill="#ec4647"><title>Real play: narrator (50): 22 something visibly wrong of 50</title></rect>
+<text x="563.9" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">22</text>
 </g>
-<text x="680.0" y="110.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">32%</text>
-<text x="716.0" y="110.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 22</text>
-<text x="183.0" y="140.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Real play: player (18)</text>
+<text x="680.0" y="110.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">44%</text>
+<text x="716.0" y="110.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 50</text>
+<text x="183.0" y="140.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Real play: player (30)</text>
 <clipPath id="c1"><rect x="195" y="126" width="473" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c1)">
-<rect x="195.0" y="126" width="287.1" height="20" fill="#1757ac"><title>Real play: player (18): 11 fully right of 18</title></rect>
-<text x="338.5" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">11</text>
-<rect x="484.1" y="126" width="50.6" height="20" fill="#84b9f3"><title>Real play: player (18): 2 small misses only of 18</title></rect>
-<text x="509.3" y="140.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">2</text>
-<rect x="536.6" y="126" width="131.4" height="20" fill="#ec4647"><title>Real play: player (18): 5 something visibly wrong of 18</title></rect>
-<text x="602.3" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">5</text>
+<rect x="195.0" y="126" width="360.6" height="20" fill="#1757ac"><title>Real play: player (30): 23 fully right of 30</title></rect>
+<text x="375.3" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">23</text>
+<rect x="557.6" y="126" width="45.3" height="20" fill="#84b9f3"><title>Real play: player (30): 3 small misses only of 30</title></rect>
+<text x="580.3" y="140.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">3</text>
+<rect x="604.9" y="126" width="63.1" height="20" fill="#ec4647"><title>Real play: player (30): 4 something visibly wrong of 30</title></rect>
+<text x="636.5" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">4</text>
 </g>
-<text x="680.0" y="140.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">61%</text>
-<text x="716.0" y="140.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 18</text>
-<text x="183.0" y="170.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Real play: all (40)</text>
+<text x="680.0" y="140.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">77%</text>
+<text x="716.0" y="140.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 30</text>
+<text x="183.0" y="170.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Real play: all (80)</text>
 <clipPath id="c2"><rect x="195" y="156" width="473" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c2)">
-<rect x="195.0" y="156" width="210.8" height="20" fill="#1757ac"><title>Real play: all (40): 18 fully right of 40</title></rect>
-<text x="300.4" y="170.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">18</text>
-<rect x="407.9" y="156" width="69.0" height="20" fill="#84b9f3"><title>Real play: all (40): 6 small misses only of 40</title></rect>
-<text x="442.3" y="170.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">6</text>
-<rect x="478.8" y="156" width="189.2" height="20" fill="#ec4647"><title>Real play: all (40): 16 something visibly wrong of 40</title></rect>
-<text x="573.4" y="170.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">16</text>
+<rect x="195.0" y="156" width="264.1" height="20" fill="#1757ac"><title>Real play: all (80): 45 fully right of 80</title></rect>
+<text x="327.0" y="170.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">45</text>
+<rect x="461.1" y="156" width="51.2" height="20" fill="#84b9f3"><title>Real play: all (80): 9 small misses only of 80</title></rect>
+<text x="486.7" y="170.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">9</text>
+<rect x="514.3" y="156" width="153.7" height="20" fill="#ec4647"><title>Real play: all (80): 26 something visibly wrong of 80</title></rect>
+<text x="591.1" y="170.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">26</text>
 </g>
-<text x="680.0" y="170.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">45%</text>
-<text x="716.0" y="170.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 40</text>
-<text x="183.0" y="200.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Stage scenes (334)</text>
+<text x="680.0" y="170.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">56%</text>
+<text x="716.0" y="170.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 80</text>
+<text x="183.0" y="200.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Stage scenes (346)</text>
 <clipPath id="c3"><rect x="195" y="186" width="473" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c3)">
-<rect x="195.0" y="186" width="462.5" height="20" fill="#1757ac"><title>Stage scenes (334): 328 fully right of 334</title></rect>
-<text x="426.3" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">328</text>
-<rect x="659.5" y="186" width="8.5" height="20" fill="#ec4647"><title>Stage scenes (334): 6 something visibly wrong of 334</title></rect>
+<rect x="195.0" y="186" width="462.8" height="20" fill="#1757ac"><title>Stage scenes (346): 340 fully right of 346</title></rect>
+<text x="426.4" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">340</text>
+<rect x="659.8" y="186" width="8.2" height="20" fill="#ec4647"><title>Stage scenes (346): 6 something visibly wrong of 346</title></rect>
 </g>
 <text x="680.0" y="200.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">98%</text>
-<text x="716.0" y="200.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 334</text>
+<text x="716.0" y="200.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 346</text>
 </svg>

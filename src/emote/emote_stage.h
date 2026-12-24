@@ -84,7 +84,7 @@ typedef struct EmoteStageProp {
     int slideBy;         /* the stage actor making way */
 } EmoteStageProp;
 
-/* The level, for walls and walking. Both callbacks are optional. */
+/* The level, for walls and walking. All of these callbacks are optional. */
 typedef struct EmoteStageWorld {
     void *user;
     /* The wall face nearest to p within maxDist: a point on it at p's height and its normal
