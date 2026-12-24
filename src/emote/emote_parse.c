@@ -7667,6 +7667,9 @@ static void same_again(Ctx *x, const Clause *cls, const SynSeg *seg, int n, Clau
             return;
         }
     }
+    /* ("then the chest again") */
+    static const char *const AGAIN[] = { "again", "too", "instead", "once_more", NULL };
+    while (cl->c1 - own > 1 && x->ch[cl->c1 - 1].kind == 'w' && in_list(chunk_word(x, cl->c1 - 1), AGAIN)) cl->c1--;
     int prep = prep_at(x, own) ? 1 : 0, k0 = own + prep, nn = cl->c1 - k0;
     if (nn < 1 || nn > 2 || (prep && nn > 1)) return;
     for (int k = k0; k < cl->c1; k++)
@@ -7688,7 +7691,11 @@ static void same_again(Ctx *x, const Clause *cls, const SynSeg *seg, int n, Clau
                 if (x->ch[j].nk == x->ch[k].nk) break;
             }
             /* ("raises an eyebrow, then her mug") */
-            if (j >= was->c1 && any >= 0 && seg[i].then && nn == 1 && x->ch[k].nk != NK_ACTOR) j = any;
+            /* (and "looks at the chest, then her", "points at Mira, then the door": aimed at anything) */
+            static const char *const AIMED[] = { "eye", "study", "watch", "regard", "survey", "examine", "inspect", "consider", NULL };
+            bool aimed = any > 0 && (word_at(x, any - 1, any, "at") || word_at(x, any - 1, any, "toward") || word_at(x, any - 1, any, "towards") ||
+                                     lem_in(&x->tok[x->ch[v].head].lem, AIMED));
+            if (j >= was->c1 && any >= 0 && seg[i].then && nn == 1 && (x->ch[k].nk != NK_ACTOR || aimed)) j = any;
             if (j >= was->c1) {
                 /* ("bows, then Mira": no one it's done to, so she does it) */
                 if (by >= 0 || any >= 0 || nn > 1 || x->ch[k].nk != NK_ACTOR || was->how != 'a') return;

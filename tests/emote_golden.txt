@@ -45,7 +45,8 @@ Mira peers over his shoulder. "That's a fine find. Could fetch a good price."
 @text
 *She lifts the small box, gives it a sharp tap, and flips open a hidden compartment in the bottom.* "Bet you didn't see that one coming. Perfect for stashing little secrets."
 @expect
-[1] Mira hold t=box i=0.75 hold
+[1] Mira hold t=box i=0.6 hold
+[1] Mira study_thing i=1.25 once
 @end
 
 @case harvest-1795205349-4
@@ -56,6 +57,7 @@ Mira peers over his shoulder. "That's a fine find. Could fetch a good price."
 @expect
 [1] William sigh once
 [1] William arms hips side=r hold
+[2] William work_at loop
 [2] William give t=Mira.hand once
 [2] William look t=Mira hold +
 @end
@@ -347,6 +349,7 @@ William walks over and kneels beside the chest, running a hand over its iron ban
 @expect
 [1] William sigh once
 [1] William arms hips side=r hold
+[1] William work_at loop
 @end
 
 @case harvest-1795205349-29
