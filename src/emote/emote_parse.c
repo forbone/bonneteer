@@ -2701,6 +2701,28 @@ static void detect_subject(Ctx *x, Clause *cl)
     }
 }
 
+/* "William, | Mira, | and Brann laugh": the names before it that are a clause of nothing else do it
+ * too (first in the list, so the last one stays the one the verb comes after) */
+static void listed_subjects(const Ctx *x, Clause *cls, int i)
+{
+    Clause *cl = &cls[i];
+    if (cl->how != 'a' || cl->nsk < 1 || i < 1) return;
+    int k = cl->sk[cl->nsk - 1];
+    if (k < 1 || !word_at(x, k - 1, k, "and")) return;
+    for (int j = i - 1; j >= 0 && cl->nsk < MAX_SUBJ; j--) {
+        const Clause *b = &cls[j];
+        int at = -1, others = 0;
+        for (int q = b->c0; q < b->c1; q++) {
+            if (x->ch[q].kind == 'p') others += x->tok[x->ch[q].t0].punct != ',';
+            else if (at < 0 && actorish(&x->ch[q]) && x->ch[q].pc != PC_OBJ && x->ch[q].pc != PC_POSS) at = q;
+            else others++;
+        }
+        if (at < 0 || others || at + 1 >= x->nch || x->ch[at + 1].kind != 'p' || x->tok[x->ch[at + 1].t0].punct != ',') return;
+        for (int q = cl->nsk++; q > 0; q--) cl->sk[q] = cl->sk[q - 1];
+        cl->sk[0] = at;
+    }
+}
+
 /* does the clause open on a body part (nobody's said whose: "Amber eyes trace...")? */
 static bool part_first(Ctx *x, const Clause *cl)
 {
@@ -3236,7 +3258,8 @@ static void leaf(Search *s, int score)
     /* "head dropping back against the stone": a head, a hand or a chest doesn't walk or sit
      * anyone down (legs, knees, hips and the body as a whole do) */
     /* (but a back landing on something is the body lying back on it: "his back hits the lid") */
-    if (s->subjPart != EP_NONE && body_moves(lp->action) && !part_carries(s->subjPart) &&
+    /* (a phrase that opens on the part says itself what comes of it: "her elbows on her knees") */
+    if (s->subjPart != EP_NONE && s->pp->el[0].kind != 'n' && body_moves(lp->action) && !part_carries(s->subjPart) &&
         !(lp->action == EA_LIE && s->subjPart == EP_BACK))
         return;
     /* "her fingers ..., slide down to grip your sleeve", "one hand drifts over her ribs, wandering
@@ -4698,7 +4721,7 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         gait_style(x, pp, m, c.actor);
     if (lp->also) {
         EmoteCmd a;
-        cmd_init(&a, actor, lp->also, lp->also == EA_EXPRESS && c.mode == EM_HOLD ? EM_HOLD : EM_ONCE);
+        cmd_init(&a, actor, lp->also, (lp->also == EA_EXPRESS || lp->also == EA_SLUMP || lp->also == EA_THINK) && c.mode == EM_HOLD ? EM_HOLD : EM_ONCE);
         a.expr = lp->alsoExpr;
         a.ext = lp->alsoExt;
         if (lp->also == EA_PIECE) a.mode = emote_piece_get(a.ext)->mode;
@@ -4726,7 +4749,7 @@ static bool said_apart(const Ctx *x, const Clause *cl, int k)
 
 /* "waves happily", "walks angrily to the door": a feeling adverb on something done shows on the
  * face too, from the "manner" lines (adjectives there: "happily" is looked up as "happy") */
-static void manner_face(Ctx *x, const Clause *cl, const int *subj, int ns)
+static void manner_face(Ctx *x, const Clause *cl, const int *subj, int ns, bool alone)
 {
     for (int k = cl->c0; k < cl->c1; k++) {
         const Chunk *c = &x->ch[k];
@@ -4737,7 +4760,7 @@ static void manner_face(Ctx *x, const Clause *cl, const int *subj, int ns)
                                                  "simply", "merely", "fairly", "rarely", "scarcely", "lately",
                                                  "shortly", "directly", "closely", "mostly", "fully", "wholly",
                                                  "deadly", "hourly", "lonely", NULL };
-        bool apart = !ends_with(w, "ly") && said_apart(x, cl, k);
+        bool apart = !ends_with(w, "ly") && (alone || said_apart(x, cl, k));
         if (L < 3 || L >= WLEN || (!apart && (L < 5 || !ends_with(w, "ly"))) || in_list(w, notManner)) continue;
         char cand[4][WLEN];
         int nc = 0;
@@ -5687,7 +5710,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             int at = o->count;
             while (prevInSentence && at > 0 && o->cmds[at - 1].clause == o->clauseCount - 1) at--;
             x->clauseCmd0 = at;
-            manner_face(x, cl, subj, ns);
+            manner_face(x, cl, subj, ns, false);
         }
         return;
     }
@@ -5950,7 +5973,19 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             q->ext = down;
         }
     }
-    if (made > 0) manner_face(x, cl, subj, ns);
+    if (made > 0) manner_face(x, cl, subj, ns, false);
+    else if (nm == 0 && cl->how == 'a' && ci > 0 && cl->c1 - cl->c0 <= 3 && x->ch[cl->c1 - 1].kind == 'w' && !negs && !cu.nneg) {
+        /* "Mira, furious, storms out", "William, still angry, sits down": only how they are */
+        static const char *const STILL[] = { "still", "now", "all", "so", "very", "quite", "suddenly", "rather", "too", "almost", NULL };
+        bool only = true;
+        for (int k = cl->c0; k < cl->c1 - 1; k++) {
+            const char *w = x->tok[x->ch[k].head].w;
+            only &= x->ch[k].kind == 'p' || (x->ch[k].kind == 'n' && k == cl->sk[0]) || ends_with(w, "ly") || in_list(w, STILL);
+        }
+        int was = x->out->count;
+        if (only) manner_face(x, cl, subj, ns, true);
+        if (x->out->count > was) matched++;
+    }
 
     /* "leans on the wall by the chest": that part of it */
     for (int i = x->clauseCmd0; i < x->out->count && made > 0; i++) {
@@ -7860,6 +7895,7 @@ static void process_sentence(Ctx *x, int c0, int c1)
     for (int i = 0; i < n; i++) {
         detect_subject(x, &cls[i]);
         if (seg[i].ofObject && cls[i].about >= 0) cls[i].how = 0, cls[i].nsk = 0;   /* ("makes her | smile": she's named) */
+        listed_subjects(x, cls, i);
     }
     read_verbs(x, cls, seg, n);
     syn_tree(seg, n);
