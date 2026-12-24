@@ -1095,6 +1095,21 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         x->dep = act_idx(s, upOn);
         x->wait |= WAIT_WALK;
     }
+    /* "steps back and touches his cheek", "eases back just enough to trace his lips": back as far
+     * as an arm reaches, not off across the room with nothing under the hand */
+    if (!samePlace && !foot && x->tactor >= 0 && x->tactor != x->actor && a->hasGoal && a->goalAct >= 0) {
+        StageAct *w = &s->acts[a->goalAct];
+        if (w != x && w->live && !w->ending && w->play == x->play && w->cmd.action == EA_RETREAT && w->cmd.target.kind != ER_PROP &&
+            d < reach + 0.35f * a->ch->measure.s) {
+            Vector3 at = a->ch->position, off = vsub(a->goal, at);
+            float t = 1.0f;
+            while (t > 0.0f && Vector3Distance(vadd(v3(at.x, from.y, at.z), vmul(flatv(off), t)), tp) > reach * 0.85f) t -= 0.05f;
+            a->goal = vadd(at, vmul(off, fmaxf(t, 0.0f)));
+            samePlace = true;
+            x->dep = a->goalAct;
+            x->wait |= WAIT_WALK;
+        }
+    }
     /* already on the way there ("moves round behind him, one hand on his shoulder"): the hand
      * goes out once they arrive, rather than a walk of its own from where they stood */
     if (!samePlace && a->hasGoal && a->goalAct >= 0 && c->action != EA_HUG) {
@@ -2049,6 +2064,46 @@ static void setup_lie(EmoteStage *s, StageAct *x)
     go_to(s, x, spot, yaw, true);
 }
 
+/* Room to lean on the edge of prop pi at spot: no wall there, no other furniture, and nobody
+ * already leaning, bending over it or standing that close. */
+static bool lean_room(const EmoteStage *s, int ai, Vector3 spot, int pi)
+{
+    if (!spot_ok(s, ai, spot, pi)) return false;
+    for (int i = 0; i < s->actorCount; i++) {
+        const StageActor *b = &s->actors[i];
+        if (i != ai && flat_dist(b->hasGoal ? b->goal : b->ch->position, spot) < 0.52f) return false;
+    }
+    return true;
+}
+
+/* Where on the edge of prop pi to lean the backside: the nearest place, or when that's taken (by
+ * someone bent over the table there) or in the wall (a bench along it), the nearest one that isn't. */
+static Vector3 lean_edge(const EmoteStage *s, int ai, int pi, float off, Vector3 *n)
+{
+    const StageActor *a = &s->actors[ai];
+    const EmoteStageProp *p = &s->props[pi];
+    float top = p->pos.y + p->top;
+    Vector3 pt = prop_side(p, a->ch->position, top, n), at = pt;
+    if (lean_room(s, ai, vadd(flatv(pt), vmul(*n, off)), pi)) return pt;
+    float best = 1e9f;
+    for (int k = 0; k < 4; k++) {
+        bool alongX = k >= 2;   /* (the sides facing z run along x) */
+        float len = (p->flags & EMOTE_PROP_ROUND) ? 0.0f : fmaxf((alongX ? p->half.x : p->half.z) - 0.15f, 0.0f), sg = k & 1 ? -1.0f : 1.0f;
+        for (int j = -2; j <= 2; j++) {
+            if (len < 0.05f && j) continue;
+            float along = len * 0.5f * (float)j;
+            Vector3 l = alongX ? v3(along, 0, sg * (p->half.z + 0.1f)) : v3(sg * (p->half.x + 0.1f), 0, along), n2;
+            Vector3 e = prop_side(p, prop_to_world(p, l), top, &n2), spot = vadd(flatv(e), vmul(n2, off));
+            float d = flat_dist(spot, a->ch->position);
+            if (d >= best || !lean_room(s, ai, spot, pi)) continue;
+            best = d;
+            at = e;
+            *n = n2;
+        }
+    }
+    return at;
+}
+
 static void setup_lean(EmoteStage *s, StageAct *x)
 {
     StageActor *a = &s->actors[x->actor];
@@ -2066,7 +2121,7 @@ static void setup_lean(EmoteStage *s, StageAct *x)
             x->post.kind = SP_LEAN_BACK;
         } else if ((p->top >= 0.65f || c->rel == EREL_AGAINST) && c->eff != EP_HAND && c->rel != EREL_FRONT) {
             /* backside against a table or barrel ("leans against the crate": a low one too) */
-            pt = prop_side(p, a->ch->position, top, &n);
+            pt = lean_edge(s, x->actor, x->prop, 0.2f * sc, &n);
             pt.y = top;
             x->post.kind = SP_LEAN_EDGE;
             x->post.height = top;
