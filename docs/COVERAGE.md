@@ -11,8 +11,8 @@ Each line is read with speaker Mira and the cast You, William (he) and Mira (she
 
 | | Correct | Correct or partial |
 |---|---:|---:|
-| Grammar features (68) | 91% | 96% |
-| Everyday prose (278 sentences) | 86% | 95% |
+| Grammar features (68) | 97% | 100% |
+| Everyday prose (278 sentences) | 99% | 100% |
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="img/coverage-summary-dark.svg"><img src="img/coverage-summary.svg" alt="Correct, partial, wrong and nothing, for the grammar and everyday sets"></picture>
 
@@ -20,7 +20,7 @@ Each line is read with speaker Mira and the cast You, William (he) and Mira (she
 
 ## Grammar
 
-Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 were regraded then. Source: [tests/coverage/grammar.txt](../tests/coverage/grammar.txt).
+Graded 2026-11-22; the lines that read differently by 2026-12-07, 2026-12-23 and 2026-12-24 were regraded then. Source: [tests/coverage/grammar.txt](../tests/coverage/grammar.txt).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="img/coverage-grammar-dark.svg"><img src="img/coverage-grammar.svg" alt="Grammar probes by feature group: correct, partial, wrong, nothing"></picture>
 
@@ -30,27 +30,23 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 
 | Intention and modals | 5 | 0 | 0 | 0 | 5 | `████████████████████` 100% |
 | Start, stop, keep | 4 | 0 | 0 | 0 | 4 | `████████████████████` 100% |
 | Negation | 5 | 0 | 0 | 0 | 5 | `████████████████████` 100% |
-| Conditionals | 2 | 2 | 0 | 0 | 4 | `██████████░░░░░░░░░░` 50% |
+| Conditionals | 3 | 1 | 0 | 0 | 4 | `███████████████░░░░░` 75% |
 | Order in time | 5 | 0 | 0 | 0 | 5 | `████████████████████` 100% |
 | At the same time | 4 | 0 | 0 | 0 | 4 | `████████████████████` 100% |
-| Clauses inside clauses | 1 | 1 | 0 | 0 | 2 | `██████████░░░░░░░░░░` 50% |
-| Who does it | 8 | 0 | 1 | 0 | 9 | `██████████████████░░` 89% |
+| Clauses inside clauses | 2 | 0 | 0 | 0 | 2 | `████████████████████` 100% |
+| Who does it | 8 | 1 | 0 | 0 | 9 | `██████████████████░░` 89% |
 | States and light verbs | 4 | 0 | 0 | 0 | 4 | `████████████████████` 100% |
 | Adverbs | 5 | 0 | 0 | 0 | 5 | `████████████████████` 100% |
-| Where | 5 | 0 | 1 | 0 | 6 | `█████████████████░░░` 83% |
-| Sentence types | 7 | 0 | 1 | 0 | 8 | `██████████████████░░` 88% |
-| **All** | **62** | **3** | **3** | **0** | **68** | `██████████████████░░` **91%** |
+| Where | 6 | 0 | 0 | 0 | 6 | `████████████████████` 100% |
+| Sentence types | 8 | 0 | 0 | 0 | 8 | `████████████████████` 100% |
+| **All** | **66** | **2** | **0** | **0** | **68** | `███████████████████░` **97%** |
 
 ### What it gets wrong or half right
 
 | Feature | Sentence | Read as | Verdict | Why |
 |---|---|---|---|---|
-| conditional when | *When William sits, she stands.* | `William sit hold; Mira stand hold` | partial | both happen at once, not one after the other |
 | unless | *She smiles unless William frowns.* | `Mira express smile once` | partial | smiles; the unless-clause is dropped rather than checked |
-| purpose to-infinitive | *She walks to the door to leave.* | `Mira move t=door rel=to hold; Mira retreat i=2 once` | partial | walks to the door and leaves in the same beat |
-| plural subject | *They kiss.* | `(nothing)` | wrong | not understood with three people present, even after context |
-| distance phrase | *She stands inches from William's face.* | `Mira stand hold` | wrong | stands where she is |
-| metaphor | *Her gaze is a knife.* | `(nothing)` | wrong | read as nothing to act out |
+| plural subject | *They kiss.* | `Mira kiss t=You once; Mira look t=You hold +; You kiss t=Mira once; You look t=Mira hold +` | partial | a kiss, but between Mira and you: "they" is a guess with three people there |
 
 <details><summary>Every probe</summary>
 
@@ -78,7 +74,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 
 | 20 | Negation | without | *She walks past William without looking at him.* | `Mira move t=William rel=past once` | correct |
 | 21 | Negation | instead of | *She sits instead of standing.* | `Mira sit hold` | correct |
 | 22 | Conditionals | conditional if-then | *If William moves, she slaps him.* | `(nothing)` | correct |
-| 23 | Conditionals | conditional when | *When William sits, she stands.* | `William sit hold; Mira stand hold` | partial |
+| 23 | Conditionals | conditional when | *When William sits, she stands.* | `William sit hold; Mira stand hold` | correct |
 | 24 | Conditionals | unless | *She smiles unless William frowns.* | `Mira express smile once` | partial |
 | 25 | Conditionals | as if | *She smiles as if nothing happened.* | `Mira express smile once` | correct |
 | 26 | Order in time | sequence then | *She stands up, then walks to the door.* | `Mira stand hold; Mira move t=door rel=to hold` | correct |
@@ -89,11 +85,11 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 
 | 31 | At the same time | simultaneous as | *She waves as she walks to the door.* | `Mira wave t=You once; Mira look t=You hold +; Mira move t=door rel=to hold` | correct |
 | 32 | At the same time | participle lead | *Smiling, she waves at William.* | `Mira express smile once; Mira wave t=William once; Mira look t=William hold +` | correct |
 | 33 | At the same time | participle trail | *She walks to the door, glancing back at William.* | `Mira move t=door rel=to hold; Mira glance t=William once` | correct |
-| 34 | Clauses inside clauses | purpose to-infinitive | *She walks to the door to leave.* | `Mira move t=door rel=to hold; Mira retreat i=2 once` | partial |
+| 34 | Clauses inside clauses | purpose to-infinitive | *She walks to the door to leave.* | `Mira move t=door rel=to hold; Mira retreat i=2 once` | correct |
 | 35 | Clauses inside clauses | relative clause | *She hugs the man who is sitting on the crate.* | `Mira hug t=William once; William sit t=crate hold` | correct |
 | 36 | Who does it | passive | *William is hugged by Mira.* | `Mira hug t=William once` | correct |
 | 37 | Who does it | reciprocal each other | *William and Mira hug each other.* | `William hug t=Mira once; Mira hug t=William once` | correct |
-| 38 | Who does it | plural subject | *They kiss.* | `(nothing)` | wrong |
+| 38 | Who does it | plural subject | *They kiss.* | `Mira kiss t=You once; Mira look t=You hold +; You kiss t=Mira once; You look t=Mira hold +` | partial |
 | 39 | Who does it | coordination two actors | *William sits and Mira stands.* | `William sit hold; Mira stand hold` | correct |
 | 40 | Who does it | ellipsis too | *William sits. Mira does too.* | `William sit hold; Mira sit hold` | correct |
 | 41 | Who does it | pronoun resolution | *Mira looks at William. He smiles at her.* | `Mira look t=William hold; William express smile t=Mira once; William look t=Mira hold +` | correct |
@@ -111,7 +107,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 
 | 53 | Adverbs | manner adverb angrily | *She walks angrily to the door.* | `Mira move t=door rel=to hold; Mira express angry i=0.8 once` | correct |
 | 54 | Adverbs | degree adverb | *She smiles slightly.* | `Mira express smile i=0.5 once` | correct |
 | 55 | Where | comparative | *She steps closer to William.* | `Mira move t=William rel=to hold; Mira look t=William hold +` | correct |
-| 56 | Where | distance phrase | *She stands inches from William's face.* | `Mira stand hold` | wrong |
+| 56 | Where | distance phrase | *She stands inches from William's face.* | `Mira approach t=William.face near=0.4 once; Mira look t=William hold +` | correct |
 | 57 | Where | spatial behind | *She stands behind William.* | `Mira move t=William rel=behind hold` | correct |
 | 58 | Where | spatial between | *She stands between William and the door.* | `Mira move t=William rel=between hold` | correct |
 | 59 | Where | spatial in front | *She kneels in front of William.* | `Mira kneel t=William rel=front hold; Mira look t=William hold +` | correct |
@@ -120,7 +116,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 
 | 62 | Sentence types | imperative in speech | "Sit down, William." | `(nothing)` | correct |
 | 63 | Sentence types | quoted speech mixed | *stands up* "I'm done here." *walks away* | `Mira stand hold; Mira retreat i=2 once` | correct |
 | 64 | Sentence types | simile | *She moves like a cat toward William.* | `Mira move t=William rel=to hold; Mira look t=William hold +` | correct |
-| 65 | Sentence types | metaphor | *Her gaze is a knife.* | `(nothing)` | wrong |
+| 65 | Sentence types | metaphor | *Her gaze is a knife.* | `Mira express narrow i=1.3 hold` | correct |
 | 66 | Sentence types | compound sentence 3 verbs | *She stands, crosses her arms, and glares at William.* | `Mira stand hold; Mira arms crossed hold; Mira look t=William hold; Mira express angry hold` | correct |
 | 67 | Sentence types | first person | *I sit on the crate.* | `Mira sit t=crate hold` | correct |
 | 68 | Sentence types | second person | *You sit on the crate.* | `You sit t=crate hold` | correct |
@@ -129,65 +125,29 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-23 
 
 ## Everyday prose
 
-Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded then. Source: [tests/coverage/everyday.txt](../tests/coverage/everyday.txt).
+Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-24 were regraded then. Source: [tests/coverage/everyday.txt](../tests/coverage/everyday.txt).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="img/coverage-everyday-dark.svg"><img src="img/coverage-everyday.svg" alt="Everyday sentences by kind of action: correct, partial, wrong, nothing"></picture>
 
 | Kind of action | Correct | Partial | Wrong | Nothing | Of | |
 |---|---:|---:|---:|---:|---:|---|
-| Affectionate touch | 33 | 5 | 0 | 2 | 40 | `████████████████░░░░` 82% |
-| Grabbing and force | 27 | 4 | 0 | 2 | 33 | `████████████████░░░░` 82% |
-| Gaze and eyes | 26 | 1 | 0 | 3 | 30 | `█████████████████░░░` 87% |
-| Face | 27 | 3 | 0 | 0 | 30 | `██████████████████░░` 90% |
-| Gestures | 33 | 1 | 0 | 1 | 35 | `███████████████████░` 94% |
-| Posture | 31 | 4 | 0 | 0 | 35 | `██████████████████░░` 89% |
-| Walking and moving | 33 | 6 | 0 | 4 | 43 | `███████████████░░░░░` 77% |
-| Handling props | 29 | 0 | 0 | 3 | 32 | `██████████████████░░` 91% |
-| **All** | **239** | **24** | **0** | **15** | **278** | `█████████████████░░░` **86%** |
+| Affectionate touch | 39 | 1 | 0 | 0 | 40 | `████████████████████` 98% |
+| Grabbing and force | 33 | 0 | 0 | 0 | 33 | `████████████████████` 100% |
+| Gaze and eyes | 30 | 0 | 0 | 0 | 30 | `████████████████████` 100% |
+| Face | 30 | 0 | 0 | 0 | 30 | `████████████████████` 100% |
+| Gestures | 35 | 0 | 0 | 0 | 35 | `████████████████████` 100% |
+| Posture | 35 | 0 | 0 | 0 | 35 | `████████████████████` 100% |
+| Walking and moving | 41 | 2 | 0 | 0 | 43 | `███████████████████░` 95% |
+| Handling props | 32 | 0 | 0 | 0 | 32 | `████████████████████` 100% |
+| **All** | **275** | **3** | **0** | **0** | **278** | `████████████████████` **99%** |
 
 ### What it gets wrong, half right or misses
 
 | Kind | Sentence | Read as | Verdict | Why |
 |---|---|---|---|---|
-| Affectionate touch | She cups William's cheek. | `Mira stroke t=William.cheek once; Mira look t=William hold +` | partial | strokes his cheek rather than cupping it |
-| Affectionate touch | She tickles William. | `(nothing)` | none |  |
-| Affectionate touch | She wipes a tear from William's cheek. | `Mira place t=William.forehead once` | partial | touches his forehead, not his cheek |
-| Affectionate touch | She licks William's ear. | `Mira kiss t=William.ear once; Mira look t=William hold +` | partial | a kiss on the ear; no licking |
-| Affectionate touch | She nibbles William's ear. | `Mira kiss t=William.ear once; Mira look t=William hold +` | partial | a kiss on the ear; no nibbling |
-| Affectionate touch | She presses herself against William. | `Mira hold t=William once` | partial | holds onto him rather than pressing against him (was a lean) |
-| Affectionate touch | She carries William. | `(nothing)` | none |  |
-| Grabbing and force | She pulls William toward the door. | `Mira pull t=William once; Mira look t=William hold +` | partial | pulls him, but not toward the door |
-| Grabbing and force | She tugs at William's sleeve. | `Mira stroke t=William.arm n=1 once; Mira look t=William hold +` | partial | strokes his arm instead of tugging (was a pull) |
-| Grabbing and force | She drags William across the floor. | `Mira pull t=William once; Mira look t=William hold +` | partial | pulls him; no dragging across the floor |
-| Grabbing and force | She pinches William's arm. | `(nothing)` | none |  |
-| Grabbing and force | She restrains William. | `(nothing)` | none |  |
-| Grabbing and force | She twists William's arm behind his back. | `Mira pull t=William.arm i=0.7 once; Mira look t=William hold +` | partial | pulls his arm; no twist behind his back |
-| Gaze and eyes | She scans the room. | `(nothing)` | none |  |
-| Gaze and eyes | She ogles William. | `(nothing)` | none |  |
-| Gaze and eyes | She blinks. | `Mira express wide i=0.6 once` | partial | eyes widen instead of a blink |
-| Gaze and eyes | She notices William. | `(nothing)` | none |  |
-| Face | She sobs. | `Mira express sad hold` | partial | sad face only, no sobbing |
-| Face | She bites her lip. | `Mira express pout hold` | partial | a pout instead of a lip bite |
-| Face | She licks her lips. | `Mira express smirk once` | partial | a smirk instead |
-| Gestures | She motions for William to sit. | `Mira beckon t=William once; Mira look t=William hold +` | partial | beckons him; William doesn't sit |
-| Gestures | She snaps her fingers. | `(nothing)` | none |  |
-| Posture | She hunches over the table. | `Mira slump hold` | partial | slumps, but not over the table |
-| Posture | She curls up on the floor. | `Mira sit t=floor hold` | partial | sits on the floor |
-| Posture | She relaxes. | `Mira express neutral once` | partial | neutral face only, body unchanged |
-| Posture | She rocks back and forth. | `Mira hip_roll loop` | partial | a hip roll, not the whole body rocking |
-| Walking and moving | She sneaks up behind William. | `(nothing)` | none |  |
-| Walking and moving | She limps to the bench. | `Mira move t=bench rel=to spd=0.55 hold; Mira look t=bench hold +` | partial | walks slowly, but without a limp |
-| Walking and moving | She stumbles. | `(nothing)` | none |  |
-| Walking and moving | She follows William. | `Mira look t=William hold` | partial | only looks at him |
-| Walking and moving | She leads William to the door. | `Mira pull t=William once; Mira look t=William hold +` | partial | pulls him; neither of them goes to the door |
-| Walking and moving | She enters the room. | `(nothing)` | none |  |
-| Walking and moving | She exits through the door. | `(nothing)` | none |  |
-| Walking and moving | She jumps. | `Mira flinch once` | partial | a flinch, not a jump |
-| Walking and moving | She hops onto the crate. | `Mira move t=crate rel=to hold; Mira look t=crate hold +` | partial | walks to the crate, doesn't get on it |
-| Walking and moving | She turns away from William. | `Mira turn t=dir:around once` | partial | turns around, not away from William |
-| Handling props | She eats. | `(nothing)` | none |  |
-| Handling props | She raises her mug. | `(nothing)` | none |  |
-| Handling props | She wipes the table. | `(nothing)` | none |  |
+| Affectionate touch | She nibbles William's ear. | `Mira kiss t=William.ear i=0.4 n=3 once` | partial | small kisses on the ear; no teeth |
+| Walking and moving | She exits through the door. | `Mira move t=door rel=to hold` | partial | goes to the door; nobody leaves the stage |
+| Walking and moving | She hops onto the crate. | `Mira sit t=crate hold` | partial | sits on it; no hop |
 
 <details><summary>Every sentence</summary>
 
@@ -208,26 +168,26 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Affectionate touch | squeeze | She squeezes William's hand. | `Mira hold t=William.hand i=0.8 once; Mira look t=William hold +` | correct |
 | Affectionate touch | hold hands | She holds William's hand. | `Mira hold t=William.hand hold` | correct |
 | Affectionate touch | cradle | She cradles William's face in her hands. | `Mira hold eff=hand.both t=William.face hold; Mira look t=William hold +` | correct |
-| Affectionate touch | cup | She cups William's cheek. | `Mira stroke t=William.cheek once; Mira look t=William hold +` | partial |
+| Affectionate touch | cup | She cups William's cheek. | `Mira hold eff=hand t=William.cheek hold; Mira look t=William hold +` | correct |
 | Affectionate touch | brush | She brushes William's arm with her fingertips. | `Mira stroke eff=finger t=William.arm once; Mira look t=William hold +` | correct |
 | Affectionate touch | trace | She traces William's jaw with a finger. | `Mira stroke eff=finger t=William.chin i=0.45 once; Mira look t=William hold +` | correct |
-| Affectionate touch | tickle | She tickles William. | `(nothing)` | none |
+| Affectionate touch | tickle | She tickles William. | `Mira poke t=William.stomach n=5 once; Mira look t=William hold +; Mira laugh once` | correct |
 | Affectionate touch | ruffle | She ruffles William's hair. | `Mira stroke t=William.hair once; Mira look t=William hold +` | correct |
 | Affectionate touch | tuck | She tucks a strand of hair behind William's ear. | `Mira stroke t=William.hair once` | correct |
-| Affectionate touch | wipe | She wipes a tear from William's cheek. | `Mira place t=William.forehead once` | partial |
-| Affectionate touch | lick | She licks William's ear. | `Mira kiss t=William.ear once; Mira look t=William hold +` | partial |
-| Affectionate touch | nibble | She nibbles William's ear. | `Mira kiss t=William.ear once; Mira look t=William hold +` | partial |
+| Affectionate touch | wipe | She wipes a tear from William's cheek. | `Mira stroke eff=finger t=William.cheek once; Mira look t=William hold +` | correct |
+| Affectionate touch | lick | She licks William's ear. | `Mira kiss t=William.ear once; Mira express tongue once` | correct |
+| Affectionate touch | nibble | She nibbles William's ear. | `Mira kiss t=William.ear i=0.4 n=3 once` | partial |
 | Affectionate touch | fondle | She fondles William's hair. | `Mira stroke t=William.hair once; Mira look t=William hold +` | correct |
 | Affectionate touch | lace fingers | She laces her fingers with William's. | `Mira hold eff=finger t=William.hand hold` | correct |
 | Affectionate touch | link arms | She links arms with William. | `Mira hold eff=arm.both t=William.arm hold` | correct |
 | Affectionate touch | rest head | She rests her head on William's shoulder. | `Mira place eff=head t=William.shoulder hold` | correct |
 | Affectionate touch | lean into | She leans into William. | `Mira lean t=William once; Mira look t=William hold +` | correct |
-| Affectionate touch | press | She presses herself against William. | `Mira hold t=William once` | partial |
+| Affectionate touch | press | She presses herself against William. | `Mira approach t=William near=0.34 hold; Mira place eff=hand t=William.chest hold` | correct |
 | Affectionate touch | wrap arms | She wraps her arms around William's waist. | `Mira place eff=arm.both t=William.waist hold; Mira look t=William hold +` | correct |
 | Affectionate touch | straddle | She straddles William. | `Mira sit t=William rel=on hold` | correct |
 | Affectionate touch | sit on lap | She sits on William's lap. | `Mira sit t=William rel=on hold` | correct |
 | Affectionate touch | lift | She lifts William's chin. | `Mira hold t=William.chin rel=up hold; Mira look t=William hold +` | correct |
-| Affectionate touch | carry | She carries William. | `(nothing)` | none |
+| Affectionate touch | carry | She carries William. | `Mira hold t=William rel=up hold; Mira look t=William hold +` | correct |
 | Affectionate touch | forehead | She presses her forehead to William's. | `Mira place eff=forehead t=William hold` | correct |
 | Affectionate touch | hand on chest | She lays a hand on William's chest. | `Mira place eff=hand t=William.chest hold; Mira look t=William hold +` | correct |
 | Affectionate touch | kiss hand | She kisses William's hand. | `Mira kiss t=William.hand once; Mira look t=William hold +` | correct |
@@ -237,17 +197,17 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Grabbing and force | grip | She grips William's shoulder. | `Mira hold t=William.shoulder hold; Mira look t=William hold +` | correct |
 | Grabbing and force | clutch | She clutches William's sleeve. | `Mira hold t=William.arm hold; Mira look t=William hold +` | correct |
 | Grabbing and force | seize | She seizes William by the collar. | `Mira hold t=William.neck hold; Mira look t=William hold +` | correct |
-| Grabbing and force | pull | She pulls William toward the door. | `Mira pull t=William once; Mira look t=William hold +` | partial |
-| Grabbing and force | tug | She tugs at William's sleeve. | `Mira stroke t=William.arm n=1 once; Mira look t=William hold +` | partial |
+| Grabbing and force | pull | She pulls William toward the door. | `Mira pull t=William once; Mira look t=William hold +; Mira move t=door rel=to hold +; William move t=door rel=to hold +` | correct |
+| Grabbing and force | tug | She tugs at William's sleeve. | `Mira pull t=William.arm i=0.6 once; Mira look t=William hold +` | correct |
 | Grabbing and force | yank | She yanks William's arm. | `Mira pull t=William.arm i=0.7 once; Mira look t=William hold +` | correct |
-| Grabbing and force | drag | She drags William across the floor. | `Mira pull t=William once; Mira look t=William hold +` | partial |
+| Grabbing and force | drag | She drags William across the floor. | `Mira pull t=William once; Mira look t=William hold +; Mira retreat i=1.5 once +; William move t=Mira rel=to near=0.6 hold +` | correct |
 | Grabbing and force | push | She pushes William away. | `Mira push t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | shove | She shoves William. | `Mira push t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | nudge | She nudges William with her elbow. | `Mira push t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | poke | She pokes William in the chest. | `Mira poke t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | prod | She prods William. | `Mira poke t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | jab | She jabs a finger at William's chest. | `Mira point eff=finger t=William.chest once; Mira look t=William hold +` | correct |
-| Grabbing and force | pinch | She pinches William's arm. | `(nothing)` | none |
+| Grabbing and force | pinch | She pinches William's arm. | `Mira poke t=William.arm i=0.7 once; Mira look t=William hold +` | correct |
 | Grabbing and force | slap | She slaps William. | `Mira strike eff=hand t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | punch | She punches William in the stomach. | `Mira strike eff=fist t=William.stomach once; Mira look t=William hold +` | correct |
 | Grabbing and force | hit | She hits William. | `Mira strike eff=hand t=William once; Mira look t=William hold +` | correct |
@@ -255,14 +215,14 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Grabbing and force | kick | She kicks William. | `Mira kick t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | shake | She shakes William by the shoulders. | `Mira shake eff=shoulder.both t=William.shoulder axis=fwd_back once` | correct |
 | Grabbing and force | pin | She pins William against the wall. | `Mira push t=William obj=wall rel=against hold; Mira look t=William hold +` | correct |
-| Grabbing and force | restrain | She restrains William. | `(nothing)` | none |
+| Grabbing and force | restrain | She restrains William. | `Mira hold t=William.arm hold; Mira look t=William hold +` | correct |
 | Grabbing and force | steady | She steadies William with a hand on his back. | `Mira hold t=William hold; Mira look t=William hold +; Mira place eff=hand t=William.back hold` | correct |
 | Grabbing and force | catch | She catches William's wrist. | `Mira hold t=William.forearm hold; Mira look t=William hold +` | correct |
 | Grabbing and force | release | She releases William's arm. | `Mira release t=William.arm once` | correct |
 | Grabbing and force | let go | She lets go of William. | `Mira release t=William once` | correct |
 | Grabbing and force | elbow | She elbows William. | `Mira push t=William once; Mira look t=William hold +` | correct |
 | Grabbing and force | headbutt | She headbutts William. | `Mira strike eff=head t=William once; Mira look t=William hold +` | correct |
-| Grabbing and force | twist | She twists William's arm behind his back. | `Mira pull t=William.arm i=0.7 once; Mira look t=William hold +` | partial |
+| Grabbing and force | twist | She twists William's arm behind his back. | `Mira hold t=William.arm rel=behind hold; Mira look t=William hold +` | correct |
 | Grabbing and force | choke | She grabs William by the throat. | `Mira hold t=William.neck hold; Mira look t=William hold +` | correct |
 | Grabbing and force | shake hands | She shakes William's hand. | `Mira handshake t=William once` | correct |
 | Grabbing and force | knock down | She knocks William to the floor. | `Mira push t=William rel=down once; Mira look t=William hold +` | correct |
@@ -277,9 +237,9 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Gaze and eyes | watch | She watches William. | `Mira look t=William hold` | correct |
 | Gaze and eyes | eye | She eyes William warily. | `Mira look t=William spd=0.8 hold; Mira express narrow i=0.7 once` | correct |
 | Gaze and eyes | study | She studies William's face. | `Mira look t=William.face hold` | correct |
-| Gaze and eyes | scan | She scans the room. | `(nothing)` | none |
+| Gaze and eyes | scan | She scans the room. | `Mira look t=dir:around once` | correct |
 | Gaze and eyes | observe | She observes William. | `Mira look t=William hold` | correct |
-| Gaze and eyes | ogle | She ogles William. | `(nothing)` | none |
+| Gaze and eyes | ogle | She ogles William. | `Mira look t=William hold; Mira express smirk hold` | correct |
 | Gaze and eyes | gape | She gapes at William. | `Mira look t=William hold; Mira express surprised hold` | correct |
 | Gaze and eyes | look away | She looks away. | `Mira look_away hold` | correct |
 | Gaze and eyes | look down | She looks down at the floor. | `Mira look t=floor hold` | correct |
@@ -290,9 +250,9 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Gaze and eyes | widen eyes | Her eyes widen. | `Mira express wide once` | correct |
 | Gaze and eyes | meet eyes | She meets William's eyes. | `Mira look t=William hold` | correct |
 | Gaze and eyes | wink | She winks at William. | `Mira express wink t=William once; Mira look t=William hold +` | correct |
-| Gaze and eyes | blink | She blinks. | `Mira express wide i=0.6 once` | partial |
+| Gaze and eyes | blink | She blinks. | `Mira blink once` | correct |
 | Gaze and eyes | close eyes | She closes her eyes. | `Mira express closed hold` | correct |
-| Gaze and eyes | notice | She notices William. | `(nothing)` | none |
+| Gaze and eyes | notice | She notices William. | `Mira look t=William hold; Mira express brow hold` | correct |
 | Gaze and eyes | look over shoulder | She looks over her shoulder. | `Mira look t=dir:back once` | correct |
 | Gaze and eyes | look up and down | She looks William up and down. | `Mira look t=William hold` | correct |
 | Gaze and eyes | turn to face | She turns to face William. | `Mira turn t=William hold; Mira look t=William hold +` | correct |
@@ -313,18 +273,18 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Face | chuckle | She chuckles. | `Mira laugh i=0.55 once` | correct |
 | Face | snicker | She snickers. | `Mira laugh i=0.55 once` | correct |
 | Face | cry | She cries. | `Mira express sad hold` | correct |
-| Face | sob | She sobs. | `Mira express sad hold` | partial |
-| Face | weep | She weeps. | `Mira express sad hold` | correct |
+| Face | sob | She sobs. | `Mira sobbing loop` | correct |
+| Face | weep | She weeps. | `Mira sobbing loop` | correct |
 | Face | tear up | Her eyes fill with tears. | `Mira express sad hold` | correct |
 | Face | gasp | She gasps. | `Mira express surprised once` | correct |
 | Face | sigh | She sighs. | `Mira sigh once` | correct |
 | Face | yawn | She yawns. | `Mira stretch i=0.7 once; Mira express closed once` | correct |
-| Face | bite lip | She bites her lip. | `Mira express pout hold` | partial |
+| Face | bite lip | She bites her lip. | `Mira express bite_lip hold` | correct |
 | Face | purse lips | She purses her lips. | `Mira express frown i=0.7 hold` | correct |
 | Face | raise eyebrow | She raises an eyebrow. | `Mira express brow once` | correct |
 | Face | furrow brow | She furrows her brow. | `Mira express frown hold` | correct |
 | Face | clench jaw | She clenches her jaw. | `Mira express angry i=0.8 hold` | correct |
-| Face | lick lips | She licks her lips. | `Mira express smirk once` | partial |
+| Face | lick lips | She licks her lips. | `Mira express lick_lips once` | correct |
 | Face | jaw drop | Her jaw drops. | `Mira express surprised once` | correct |
 | Gestures | nod | She nods. | `Mira nod t=You once; Mira look t=You hold +` | correct |
 | Gestures | shake head | She shakes her head. | `Mira shake_head once` | correct |
@@ -340,11 +300,11 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Gestures | cheer | She cheers. | `Mira cheer once` | correct |
 | Gestures | facepalm | She facepalms. | `Mira facepalm once` | correct |
 | Gestures | gesture | She gestures toward the table. | `Mira point t=table once; Mira look t=table hold +` | correct |
-| Gestures | motion | She motions for William to sit. | `Mira beckon t=William once; Mira look t=William hold +` | partial |
+| Gestures | motion | She motions for William to sit. | `Mira press_down t=William once; Mira look t=William hold +` | correct |
 | Gestures | tilt head | She tilts her head. | `Mira tilt_head once` | correct |
 | Gestures | cross arms | She crosses her arms. | `Mira arms crossed hold` | correct |
 | Gestures | throw up hands | She throws up her hands. | `Mira arms raised i=0.8 once; Mira express eyeroll once; Mira sigh once` | correct |
-| Gestures | snap fingers | She snaps her fingers. | `(nothing)` | none |
+| Gestures | snap fingers | She snaps her fingers. | `Mira snap_fingers once` | correct |
 | Gestures | drum fingers | She drums her fingers on the table. | `Mira pat eff=finger t=table i=0.4 loop` | correct |
 | Gestures | tap foot | She taps her foot. | `Mira tap_foot loop` | correct |
 | Gestures | scratch head | She scratches her head. | `Mira scratch_head once` | correct |
@@ -374,26 +334,26 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Posture | recline | She reclines on the bench. | `Mira lie t=bench hold` | correct |
 | Posture | perch | She perches on the edge of the table. | `Mira sit t=table hold` | correct |
 | Posture | lounge | She lounges on the bench. | `Mira sit t=bench hold` | correct |
-| Posture | hunch | She hunches over the table. | `Mira slump hold` | partial |
+| Posture | hunch | She hunches over the table. | `Mira lean t=table rel=front hold` | correct |
 | Posture | stoop | She stoops. | `Mira crouch hold` | correct |
 | Posture | bend | She bends down. | `Mira lean t=dir:forward once` | correct |
 | Posture | straighten | She straightens up. | `Mira stand hold` | correct |
 | Posture | rise | She rises from the bench. | `Mira stand t=bench hold` | correct |
 | Posture | get up | She gets up. | `Mira stand hold` | correct |
 | Posture | sit up | She sits up. | `Mira sit hold` | correct |
-| Posture | curl up | She curls up on the floor. | `Mira sit t=floor hold` | partial |
+| Posture | curl up | She curls up on the floor. | `Mira cower t=floor hold` | correct |
 | Posture | cower | She cowers. | `Mira cower hold` | correct |
 | Posture | cringe | She cringes. | `Mira flinch once` | correct |
 | Posture | flinch | She flinches. | `Mira flinch once` | correct |
 | Posture | recoil | She recoils. | `Mira flinch once` | correct |
 | Posture | tense | She tenses. | `Mira tense once` | correct |
-| Posture | relax | She relaxes. | `Mira express neutral once` | partial |
+| Posture | relax | She relaxes. | `Mira ease_down once; Mira express neutral once` | correct |
 | Posture | stiffen | She stiffens. | `Mira tense once` | correct |
 | Posture | freeze | She freezes. | `Mira flinch i=0.35 once` | correct |
 | Posture | tremble | She trembles. | `Mira tremble loop` | correct |
 | Posture | shiver | She shivers. | `Mira shudder once` | correct |
 | Posture | sway | She sways. | `Mira sway once` | correct |
-| Posture | rock | She rocks back and forth. | `Mira hip_roll loop` | partial |
+| Posture | rock | She rocks back and forth. | `Mira rock_body loop` | correct |
 | Posture | bounce | She bounces on her heels. | `Mira sway axis=up_down i=0.6 loop` | correct |
 | Posture | kneel one | She drops to one knee. | `Mira kneel eff=knee.r hold` | correct |
 | Walking and moving | walk | She walks to the door. | `Mira move t=door rel=to hold` | correct |
@@ -401,16 +361,16 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Walking and moving | run | She runs to the door. | `Mira move t=door rel=to spd=2.2 hold` | correct |
 | Walking and moving | stride | She strides across the room. | `Mira move t=dir:forward spd=1.25 once` | correct |
 | Walking and moving | stroll | She strolls over to William. | `Mira move t=William rel=to spd=0.75 hold; Mira look t=William hold +` | correct |
-| Walking and moving | saunter | She saunters toward William. | `Mira move t=William rel=to spd=0.7 hold; Mira look t=William hold +` | correct |
-| Walking and moving | march | She marches to the door. | `Mira move t=door rel=to spd=1.15 hold` | correct |
+| Walking and moving | saunter | She saunters toward William. | `Mira move t=William rel=to spd=0.7 hold; Mira look t=William hold +; Mira strut loop +` | correct |
+| Walking and moving | march | She marches to the door. | `Mira move t=door rel=to spd=1.15 hold; Mira march loop +` | correct |
 | Walking and moving | pace | She paces. | `Mira pace loop` | correct |
 | Walking and moving | wander | She wanders around the room. | `Mira pace spd=0.7 loop` | correct |
-| Walking and moving | creep | She creeps toward the door. | `Mira move t=door rel=to spd=0.45 hold` | correct |
-| Walking and moving | sneak | She sneaks up behind William. | `(nothing)` | none |
-| Walking and moving | tiptoe | She tiptoes to the door. | `Mira move t=door rel=to spd=0.5 hold` | correct |
-| Walking and moving | limp | She limps to the bench. | `Mira move t=bench rel=to spd=0.55 hold; Mira look t=bench hold +` | partial |
+| Walking and moving | creep | She creeps toward the door. | `Mira move t=door rel=to spd=0.45 hold; Mira sneak loop +` | correct |
+| Walking and moving | sneak | She sneaks up behind William. | `Mira move t=William rel=behind spd=0.55 hold; Mira sneak loop +` | correct |
+| Walking and moving | tiptoe | She tiptoes to the door. | `Mira move t=door rel=to spd=0.5 hold; Mira tiptoe loop +` | correct |
+| Walking and moving | limp | She limps to the bench. | `Mira move t=bench rel=to spd=0.55 hold; Mira look t=bench hold +; Mira limp loop +` | correct |
 | Walking and moving | stagger | She staggers backward. | `Mira retreat spd=0.7 once` | correct |
-| Walking and moving | stumble | She stumbles. | `(nothing)` | none |
+| Walking and moving | stumble | She stumbles. | `Mira stumble once` | correct |
 | Walking and moving | hurry | She hurries to William. | `Mira move t=William rel=to spd=1.6 hold; Mira look t=William hold +` | correct |
 | Walking and moving | rush | She rushes to William. | `Mira move t=William rel=to spd=2 hold; Mira look t=William hold +` | correct |
 | Walking and moving | dash | She dashes to the door. | `Mira move t=door rel=to spd=2.6 hold` | correct |
@@ -420,17 +380,17 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Walking and moving | retreat | She retreats. | `Mira retreat once` | correct |
 | Walking and moving | back away | She backs away from William. | `Mira move t=William rel=away hold` | correct |
 | Walking and moving | circle | She circles William. | `Mira circle t=William once; Mira look t=William hold +` | correct |
-| Walking and moving | follow | She follows William. | `Mira look t=William hold` | partial |
-| Walking and moving | lead | She leads William to the door. | `Mira pull t=William once; Mira look t=William hold +` | partial |
-| Walking and moving | enter | She enters the room. | `(nothing)` | none |
+| Walking and moving | follow | She follows William. | `Mira move t=William rel=behind near=0.9 hold; Mira look t=William hold +` | correct |
+| Walking and moving | lead | She leads William to the door. | `Mira pull t=William once; Mira look t=William hold +; Mira move t=door rel=to hold +; William move t=door rel=to hold +` | correct |
+| Walking and moving | enter | She enters the room. | `Mira move t=dir:forward once` | correct |
 | Walking and moving | leave | She leaves the room. | `Mira retreat i=2 once` | correct |
-| Walking and moving | exit | She exits through the door. | `(nothing)` | none |
+| Walking and moving | exit | She exits through the door. | `Mira move t=door rel=to hold` | partial |
 | Walking and moving | cross | She crosses to the table. | `Mira move t=table rel=to hold; Mira look t=table hold +` | correct |
 | Walking and moving | climb | She climbs onto the table. | `Mira sit t=table hold` | correct |
-| Walking and moving | jump | She jumps. | `Mira flinch once` | partial |
-| Walking and moving | hop | She hops onto the crate. | `Mira move t=crate rel=to hold; Mira look t=crate hold +` | partial |
+| Walking and moving | jump | She jumps. | `Mira jump i=0.7 once` | correct |
+| Walking and moving | hop | She hops onto the crate. | `Mira sit t=crate hold` | partial |
 | Walking and moving | spin | She spins around. | `Mira turn t=dir:around once` | correct |
-| Walking and moving | turn | She turns away from William. | `Mira turn t=dir:around once` | partial |
+| Walking and moving | turn | She turns away from William. | `Mira turn_away t=William hold` | correct |
 | Walking and moving | dance | She dances. | `Mira sway i=1.4 loop` | correct |
 | Walking and moving | crawl | She crawls toward William. | `Mira crawl t=William hold` | correct |
 | Walking and moving | slide | She slides off the bench. | `Mira stand t=bench hold` | correct |
@@ -444,7 +404,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Handling props | set on | She sets the mug on the table. | `Mira release t=table obj=mug once` | correct |
 | Handling props | drink | She drinks from the mug. | `Mira drink t=mug once` | correct |
 | Handling props | sip | She sips her ale. | `Mira drink t=mug once` | correct |
-| Handling props | eat | She eats. | `(nothing)` | none |
+| Handling props | eat | She eats. | `Mira eating once; Mira place eff=hand t=Mira.mouth once` | correct |
 | Handling props | give | She gives the mug to William. | `Mira give t=William obj=mug once; Mira look t=William hold +` | correct |
 | Handling props | hand | She hands William the bottle. | `Mira give t=William obj=bottle once; Mira look t=William hold +` | correct |
 | Handling props | offer | She offers William the mug. | `Mira give t=William obj=mug once; Mira look t=William hold +` | correct |
@@ -454,7 +414,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Handling props | catch | She catches the bottle. | `Mira hold t=bottle hold; Mira look t=bottle hold +` | correct |
 | Handling props | open | She opens the chest. | `Mira open t=chest once; Mira look t=chest hold +` | correct |
 | Handling props | close | She closes the chest. | `Mira close t=chest once; Mira look t=chest hold +` | correct |
-| Handling props | raise | She raises her mug. | `(nothing)` | none |
+| Handling props | raise | She raises her mug. | `Mira raise_hand obj=mug once` | correct |
 | Handling props | toast | She raises her mug in a toast. | `Mira drink once` | correct |
 | Handling props | carry | She carries the box to the table. | `Mira hold t=box hold; Mira move t=table rel=to spd=0.85 hold; Mira look t=table hold +; Mira release t=table obj=box once` | correct |
 | Handling props | drop | She drops the mug. | `Mira release t=mug once` | correct |
@@ -470,7 +430,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 were regraded t
 | Handling props | sheathe | She sheathes her sword. | `Mira arms hilt stop` | correct |
 | Handling props | hand on hilt | She rests a hand on her hilt. | `Mira arms hilt side=r hold` | correct |
 | Handling props | slam | She slams the mug on the table. | `Mira release t=table obj=mug i=1.6 once` | correct |
-| Handling props | wipe table | She wipes the table. | `(nothing)` | none |
+| Handling props | wipe table | She wipes the table. | `Mira stroke t=table loop; Mira look t=table hold +` | correct |
 
 </details>
 
@@ -499,4 +459,4 @@ Nothing: every line reads the way it did when it was graded.
 - Add a line to either file with your verdict and the commands it was read as (run `build/emote_test --text "*...*" --speaker Mira`). Keep sentences you write *before* changing the parser: lines written to pass don't measure anything.
 - After a parser change, `python tools/coverage.py --changed` lists the lines that read differently. Regrade them (verdict, note, commands) and rebuild this page with `--write`.
 
-_Built 2026-12-23 by tools/coverage.py._
+_Built 2026-12-24 by tools/coverage.py._

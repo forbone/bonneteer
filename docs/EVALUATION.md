@@ -6,13 +6,13 @@ What's measured, how, and how to reproduce it. Every number in the README comes 
 
 | File | What it is | Size |
 |---|---|---|
-| `tests/emote_cases.txt` | Hand-written texts with the exact commands they must give. Each pins down one piece of grammar. | 341 cases |
-| `tests/tree_cases.txt` | Sentences with the tree of clauses they must be read as: what hangs from what, and what happens. | 66 |
+| `tests/emote_cases.txt` | Hand-written texts with the exact commands they must give. Each pins down one piece of grammar. | 553 cases |
+| `tests/tree_cases.txt` | Sentences with the tree of clauses they must be read as: what hangs from what, and what happens. | 92 |
 | `tests/emote_corpus.txt` | Real replies recorded from a cheap model (deepseek/deepseek-v4-flash), prompted the way a game would. No expected output. | 48 replies |
 | `tests/emote_golden.txt` | Snapshots of how the parser reads every corpus reply, so a grammar change shows exactly what it changed. | 48 |
 | `tests/emote_key_cases.txt` | Whole scenes paraphrased from play logs, read as conversations. Each lists the key clauses that must be acted (`+ Mira kneel t=William`) and what mustn't be (`- Mira hold t=Nyra`), checked by hand. The adult scenes are in `emote_key_cases_nsfw.txt`, kept out of the repository; `emote_test` scores it too when it's there. | 53 cases, 132 checks (20 cases and 44 checks in the repository) |
 | `tests/emote_mod_cases.txt` | The example mod on top of the base vocabulary. | 10 |
-| `tests/scenes/*.txt` | Conversations in a furnished room, with what should be true on the stage after each message: postures, distances, readings. Written for this repository to catch the failures seen in real play. | 33 scenes, 205 messages, 527 checks |
+| `tests/scenes/*.txt` | Conversations in a furnished room, with what should be true on the stage after each message: postures, distances, readings. Written for this repository to catch the failures seen in real play. | 35 scenes, 223 messages, 555 checks |
 | `tests/scenes/realplay.txt` | Counts from a hand grading of real play (the conversations themselves are private). | 40 messages |
 | `tests/chats/*.txt` | Whole chats played with the SillyTavern plug-in, imported with `tools/st_chat.py`, with checks written after the messages. Your own go in `tests/chats/local/`, which git ignores, and are scored the same way. See [tests/chats](../tests/chats/README.md). | none shared yet |
 
@@ -26,7 +26,7 @@ The numbers further down score the grammar, a sentence or a clause at a time. A 
 - *minor*: small misses only (a nod, an expression), nothing wrong;
 - *wrong*: something visibly wrong (the wrong person, posture or target, people apart who should be touching, a glitch), or the main action missing.
 
-A message is graded on what it should change; a mistake left over from an earlier message isn't counted again. Result (2026-12-09, after fixes to the main verb of a sentence, weak moves by seated people, posture words and verb + preposition pairs): **18 right (45%), 6 minor (15%), 16 wrong (40%)**, up from 13, 6 and 21 on 2026-12-07 (and 12, 5 and 23 before the who-is-who, seated-posture and contact fixes). Split by who wrote it, the narrator's messages (long, several people, told to "you") came out 7 right, 4 minor, 11 wrong (from 2, 4, 16); the player's (short, first person) 11, 2 and 5, unchanged. A narrator message usually has two or three different things wrong, so it takes several fixes before one becomes fully right. Some of the sessions had been read while the grammar was written, which if anything flatters it. The conversations are a player's own, so only the counts are published (`tests/scenes/realplay.txt`); the grading was done with the game's `tools/realplay.py`, which samples, replays and scores. It hasn't been graded again since sentences are read as trees of clauses.
+A message is graded on what it should change; a mistake left over from an earlier message isn't counted again. Result (2026-12-09, after fixes to the main verb of a sentence, weak moves by seated people, posture words and verb + preposition pairs): **18 right (45%), 6 minor (15%), 16 wrong (40%)**, up from 13, 6 and 21 on 2026-12-07 (and 12, 5 and 23 before the who-is-who, seated-posture and contact fixes). Split by who wrote it, the narrator's messages (long, several people, told to "you") came out 7 right, 4 minor, 11 wrong (from 2, 4, 16); the player's (short, first person) 11, 2 and 5, unchanged. A narrator message usually has two or three different things wrong, so it takes several fixes before one becomes fully right. Some of the sessions had been read while the grammar was written, which if anything flatters it. The conversations are a player's own, so only the counts are published (`tests/scenes/realplay.txt`); the grading was done with the game's `tools/realplay.py`, which samples, replays and scores. It hasn't been graded again since sentences are read as trees of clauses, and the fixes made since then used these same conversations: grading it again needs a fresh draw.
 
 What went wrong in the first grading, roughly in order of how often:
 
@@ -43,7 +43,7 @@ After those fixes, confident wrong readings (1) are most of what's left, each it
 ./build/stage_test tests/scenes/*.txt --score
 ```
 
-Currently 516 of 527 checks hold (98%), and 198 of 205 messages have all their checks holding (97%). (The first ten scenes began at 92 of 138 checks and 25 of 59 messages.) The ctest `stage_scenes` fails below a floor of 85%.
+Currently 551 of 555 checks hold (99%), and 219 of 223 messages have all their checks holding (98%). (The first ten scenes began at 92 of 138 checks and 25 of 59 messages.) The ctest `stage_scenes` fails below a floor of 85%.
 
 **Chats.** A chat played with the SillyTavern plug-in is real play too, and a long run of it: the cast, the furniture and everyone's posture carry through dozens of messages, and the plug-in's Fix bar and flags mark where the stage got it wrong. `tools/st_chat.py import` turns one into a `stage_test` case (speech left out), and checks are written under the messages, as in the scenes. Chats are personal, so they're kept in `tests/chats/local/`, out of the repository, and scored there; one shared with invented names goes in `tests/chats/` and counts for everyone. `run` keeps a history of the scores, run by run, with the commit each ran on:
 
@@ -60,7 +60,7 @@ The ctest `stage_chats` scores the shared chats against a floor; `stage_chats_lo
 ./build/emote_test
 ```
 
-Runs the cases, the trees, the snapshots and the mod cases (all must pass: currently 465), then scores the key clauses: **98%** (130 of 132; the 44 in the repository all hold). That score has a floor in the file (85%) below which the test fails, so it can rise but not silently fall. A wrong reading counts against it as much as a missed one: for a game, a character doing the wrong thing is worse than one standing still.
+Runs the cases, the trees, the snapshots and the mod cases (all must pass: currently 703), then scores the key clauses: **98%** (130 of 132; the 44 in the repository all hold). That score has a floor in the file (85%) below which the test fails, so it can rise but not silently fall. A wrong reading counts against it as much as a missed one: for a game, a character doing the wrong thing is worse than one standing still.
 
 ## Coverage of real model output
 
@@ -68,9 +68,17 @@ Runs the cases, the trees, the snapshots and the mod cases (all must pass: curre
 ./build/emote_test --coverage
 ```
 
-For every action clause in the recorded replies: understood, not understood, about scenery, or correctly left out (negated or not happening). Currently **92%** understood (153 of 167), 4% not understood. The list after the numbers is the work queue: the most common words in the clauses it missed.
+For every action clause in the recorded replies: understood, not understood, about scenery, or correctly left out (negated or not happening). Currently **92%** understood (155 of 169), 4% not understood. The list after the numbers is the work queue: the most common words in the clauses it missed.
 
 **Caveat.** The corpus was used while developing the grammar, so these numbers are optimistic. The next section is the fix.
+
+## Sentences it hasn't seen
+
+A sentence that was wrong gets fixed, so the sets above drift toward 100% whatever the parser would do with new text. To see that, 180 everyday sentences were written in three batches of 60, each with what it should do, and read once by the parser as it stood before anything was fixed for that batch: **143 right (79%)**: 45, 50 and 48 of 60. The version from before that round of work, run on the same sentences with its own vocabulary, got 134 (74%), and the one before clause trees 121 (67%).
+
+Two cautions. The same hand wrote the sentences and the fixes, so they are plainer and more alike than what a model writes. And once a batch has been looked at it's worked through like everything else (172 of the 180 are right now), so the next measurement needs new sentences.
+
+When comparing two versions of the parser, give each its own copy of the repository to run in: `emote_test` reads `data/emote/base.emote` from the folder it's run in, and an old program with today's vocabulary scores better than the old version did.
 
 ## Held-out text, across models
 
@@ -109,8 +117,8 @@ Parses every text in the test files 30 times, timing each parse (the cast is bui
 | | |
 |---|---|
 | Vocabulary load + pattern compile | 9 ms, once |
-| Per message: mean / median / p99 / max | 0.59 / 0.45 / 2.3 / 5.4 ms |
-| Throughput | ~1,700 messages per second on one thread |
+| Per message: mean / median / p99 / max | 0.33 / 0.25 / 1.3 / 4.0 ms |
+| Throughput | ~3,000 messages per second on one thread |
 
 ## Robustness
 
@@ -126,6 +134,6 @@ A mutation fuzzer that runs anywhere: it takes every test text and feeds the par
 ./build/emote_test --phrases          # --list prints the phrases no test reaches
 ```
 
-How many of the vocabulary's phrases the test texts actually make the parser use: **37%** (327 of 883; 34%, 298, from the tests in the repository). A phrase no test reaches can break without anything noticing, so this is a number to raise: one short case per unreached phrase in `emote_cases.txt`.
+How many of the vocabulary's phrases the test texts actually make the parser use: **40%** (454 of 1,122; 38%, 427, from the tests in the repository). A phrase no test reaches can break without anything noticing, so this is a number to raise: one short case per unreached phrase in `emote_cases.txt`.
 
 A phrase that is reached can still be reached with words nobody tested: its verbs and prepositions are a cross product. `tools/lint_pairs.py --logs DIR` lists, phrase by phrase, the verb + preposition pairs real conversations use that no test text does. On the recorded conversations of a game built on it (December 2026) it found 478 pairs in use, 364 untested; reviewing them turned up a dozen wrong readings (a hand slid into someone's hair read as stroking their groin, "forcing him to follow" as a push to the floor, "her voice drops near his ear" as sitting down beside him), now fixed and tested.

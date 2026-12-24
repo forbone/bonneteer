@@ -52,20 +52,20 @@ So **contributions are very welcome**, from one phrase to a new behaviour on the
 
 **Short version: single sentences mostly read right; whole scenes mostly don't, yet.** The numbers that matter are measured on the stage, by what happens to the bodies, a whole message at a time. [docs/EVALUATION.md](docs/EVALUATION.md) has the method and how to reproduce every number.
 
-![Stacked bars of messages played on the stage. Real play, narrator messages: 7 fully right, 4 small misses, 11 wrong of 22. Player messages: 11 right, 2 small misses, 5 wrong of 18. All real play: 18 right, 6 small misses, 16 wrong of 40 (45%). Stage scenes: 198 fully right, 7 with something wrong, of 205 (97%)](docs/img/stage-results.svg)
+![Stacked bars of messages played on the stage. Real play, narrator messages: 7 fully right, 4 small misses, 11 wrong of 22. Player messages: 11 right, 2 small misses, 5 wrong of 18. All real play: 18 right, 6 small misses, 16 wrong of 40 (45%). Stage scenes: 219 fully right, 4 with something wrong, of 223 (98%)](docs/img/stage-results.svg)
 
 | What you see | |
 |---|---|
 | Real play: 40 messages drawn at random from a game built on bonneteer, replayed on the stage and graded by hand | **45%** fully right, 15% small misses, **40% something visibly wrong** |
 | ...narrator messages (long, several people, told to "you") | 7 of 22 fully right |
 | ...player messages (short, first person) | 11 of 18 fully right |
-| Stage scenes ([tests/scenes](tests/scenes/)): 205 messages with 527 checks of posture, distance and reading | 97% of messages fully right; 98% of checks |
+| Stage scenes ([tests/scenes](tests/scenes/)): 223 messages with 555 checks of posture, distance and reading | 98% of messages fully right; 99% of checks |
 
-The scenes score far higher than real play because they were written from real play's failures and those failures were then fixed: they show the fixes hold, not how often a new message plays right. Real play is the honest number. It was graded on 2026-12-09, before sentences were read as trees of clauses and before feet took steps, so it says nothing yet about either.
+The scenes score far higher than real play because they were written from real play's failures and those failures were then fixed: they show the fixes hold, not how often a new message plays right. Real play is the honest number. It was graded on 2026-12-09, before sentences were read as trees of clauses, before feet took steps and before the fixes since, so it says nothing yet about any of them.
 
 What goes wrong, most often first:
 
-- **Readings that are wrong, not missing.** "Feeling the stretch" stretches; "her chest heaving" leans on the treasure chest; a thigh pressed against someone becomes a hand on their hip. The parser matched a phrase, so the sentence-level numbers below count these as understood. Each is its own phrase to fix, and this is now most of what's left.
+- **Readings that are wrong, not missing.** "Feeling the stretch" stretched, "her chest heaving" leaned on the treasure chest, "all of the bottles fall" made the speaker fall. The parser matched a phrase, so "understood" below counts readings like these too. Each is its own phrase to fix: those three are fixed, others like them are most of what's left.
 - **The wrong person** (less often since the latest fixes). In narration that mixes "you", "his" and "her", an action can still go to the wrong body.
 - **Posture.** "Leans back on the bench" and someone seated who gestures are fixed; lying down, sitting astride and some kneeling still go wrong.
 - **Contact and distance.** Contact now lets go when the other person walks off, but people who should be touching still sometimes end up apart, or walk somewhere nobody asked them to.
@@ -80,31 +80,32 @@ Each layer is harder than the one before, and closer to what a player sees:
 2. **The stage.** Played on the bodies, in a room, after everything before it: does it *look* right? Who's sitting on what, who's touching whom, who's still upright. Written scenes with checks after each message ([tests/scenes](tests/scenes/)).
 3. **Flags.** A message that looked wrong in real play is cut out of its log, with everything before it, and gets the same checks, so it stays fixed. Anyone can do this with their own logs ([CONTRIBUTING](CONTRIBUTING.md#on-the-stage) has how).
 
-Until recently nearly all the development ran against the first layer, which is why it scores in the 80s while real play is around a third. A narrator message holds five to ten actions, and one wrong one spoils it: at 90% an action, a seven-action message comes out fully right less than half the time. The work now is on layers two and three.
+Until recently nearly all the development ran against the first layer, which is why it scores far higher than real play. A narrator message holds five to ten actions, and one wrong one spoils it: at 90% an action, a seven-action message comes out fully right less than half the time. The work now is on layers two and three.
 
 ### Parsing, a sentence at a time
 
-These measure the grammar alone: one sentence, or one clause, with nobody already sitting anywhere. It's the easier half of the job, and the text overlaps what the grammar was developed against, so read them as upper bounds.
+These measure the grammar alone: one sentence, or one clause, with nobody already sitting anywhere. It's the easier half of the job. The two graded sets have been worked through: what they got wrong was looked at and fixed, so they now say what's covered, not how a new sentence fares. For that, see the unseen sentences.
 
-![Stacked bars: grammar features 62 correct, 3 partial, 3 wrong of 68 (91%); everyday prose 239 correct, 24 partial, 15 nothing of 278 (86%)](docs/img/coverage-summary.svg)
+![Stacked bars: grammar features 66 correct, 2 partial of 68 (97%); everyday prose 275 correct, 3 partial of 278 (99%)](docs/img/coverage-summary.svg)
 
 | | |
 |---|---|
-| Grammar probes, one per feature a roleplay reply uses, hand-graded ([COVERAGE](docs/COVERAGE.md)) | 91% correct, 96% correct or partial (68) |
-| Everyday body-language sentences, one at a time, hand-graded | 86% correct, 95% correct or partial (278) |
-| Action clauses in 48 recorded replies (deepseek-v4-flash) that matched a phrase | 92% (153 of 167): matched, not necessarily right |
+| **Unseen sentences**, read once before anything was fixed for them ([how](docs/EVALUATION.md#sentences-it-hasnt-seen)) | **79%** right (143 of 180) |
+| Grammar probes, one per feature a roleplay reply uses, hand-graded, worked through ([COVERAGE](docs/COVERAGE.md)) | 97% correct, the rest partial (68) |
+| Everyday body-language sentences, one at a time, hand-graded, worked through | 99% correct, the rest partial (278) |
+| Action clauses in 48 recorded replies (deepseek-v4-flash) that matched a phrase | 92% (155 of 169): matched, not necessarily right |
 | Hand-picked key clauses (who does what to whom) that hold, 53 scenes (20 in the repository) | 98% (130 of 132) |
 
-The graded sentences are re-read every time the charts are rebuilt, and any that read differently since they were graded are flagged ([docs/EVALUATION.md](docs/EVALUATION.md)). Still missing even sentence by sentence: plural "they" with three people present, distance phrases ("inches from his face"), metaphor, and a second clause with its verb left out ("she smiles at him, and he at her").
+The graded sentences are re-read every time the charts are rebuilt, and any that read differently since they were graded are flagged ([docs/EVALUATION.md](docs/EVALUATION.md)). Still missing even sentence by sentence: "they" with three people present when it isn't said which of them, "everyone but Mira", "unless", metaphor, and things the vocabulary has no word for (a window, a fire, a cloak).
 
 ### Engineering
 
 | | |
 |---|---|
-| Regression cases | 465, all passing |
-| Time per message (mean / median / p99, one thread, Release build) | 0.59 / 0.45 / 2.3 ms |
+| Regression cases | 703, all passing |
+| Time per message (mean / median / p99, one thread, Release build) | 0.33 / 0.25 / 1.3 ms |
 | Mutated inputs fuzzed without a crash (portable fuzzer, no sanitizers; CI adds ASan + UBSan) | 200,000 |
-| Vocabulary phrases the tests reach | 37% (327 of 883; 34% from the tests in the repository) |
+| Vocabulary phrases the tests reach | 40% (454 of 1,122; 38% from the tests in the repository) |
 
 The tools for a held-out comparison across models, and against an LLM doing the same translation job, are ready ([tools/eval_models.py](tools/eval_models.py), [tools/llm_baseline.py](tools/llm_baseline.py)); their results will go here.
 

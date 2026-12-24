@@ -46,7 +46,7 @@ These are what a realizer implements in code. Everything else (pieces, behaviour
 | Group | Actions |
 |---|---|
 | Gaze and head | `look` `glance` `look_away` `turn` `turn_away` `nod` `shake_head` `tilt_head` `lower_head` `raise_head` |
-| Face | `express` with a face: `neutral` `smile` `grin` `laugh` `smirk` `frown` `angry` `sad` `surprised` `scared` `disgust` `blush` `narrow` `wide` `brow` `closed` `wink` `eyeroll` `pout` `pain` |
+| Face | `express` with a face: `neutral` `smile` `grin` `laugh` `smirk` `frown` `angry` `sad` `surprised` `scared` `disgust` `blush` `narrow` `wide` `brow` `closed` `wink` `eyeroll` `pout` `pain` `bite_lip` `tongue` `lick_lips` |
 | Gestures | `wave` `point` `beckon` `shrug` `bow` `curtsy` `salute` `clap` `facepalm` `cheer` `raise_hand` `sigh` `laugh` `flinch` `tremble` `stretch` `stomp` `tap_foot` `think` `scratch_head` `offer_hand` `fist` `jump` `sway` `drink` |
 | Arm poses | `arms` with a pose: `crossed` `hips` `behind` `clasped` `heart` `hilt` `raised` `spread` `fists` `hug_self` `cover_face` |
 | Touching | `place` `touch` `pat` `stroke` `hold` `shake` `push` `pull` `hug` `poke` `strike` `kick` `handshake` `give` `release` `knock` `kiss` |
@@ -57,7 +57,7 @@ These are what a realizer implements in code. Everything else (pieces, behaviour
 What each one means for a body, in short:
 
 - **Looks** turn the eyes, then head, neck and chest toward the target. `look ... hold` keeps watching; `glance` comes back.
-- **Touches** reach a hand (or `eff`) to the target: a part of a person, a prop, a wall. If it's out of reach, walk to it first. `hold` grips and keeps holding; holding a part of someone and moving it (`rel=up`, `rel=down`, `axis=`) moves them. `hug`, `kiss` and `handshake` involve the other person: a hug is hugged back, a handshake taken.
+- **Touches** reach a hand (or `eff`) to the target: a part of a person, a prop, a wall. If it's out of reach, walk to it first. `hold` grips and keeps holding; holding a part of someone and moving it (`rel=up`, `rel=down`, `rel=behind` for an arm behind their back, `axis=`) moves them. `hug`, `kiss` and `handshake` involve the other person: a hug is hugged back, a handshake taken.
 - **Props:** `hold t=mug` picks it up; `release obj=mug t=table` puts it down there; `give obj=mug t=William` hands it over; `push t=crate axis=side` slides it aside.
 - **Postures** hold until replaced. `sit t=crate` sits on it; `sit t=William rel=next_to obj=bench` sits beside him on the bench; `sit t=William rel=on` sits astride him; `kneel eff=knee.r` (from "takes a knee") is on one knee, a plain `kneel` on both. With no target, sit, kneel or lie where they are, or on the prop they just walked to.
 - **Moving:** `move t=X rel=behind` walks to that spot; `approach` closes in on a person (to `near`); `retreat` backs away; `pace` and `circle` loop.

@@ -24,88 +24,68 @@
 <text x="148.0" y="110.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Affectionate touch</text>
 <clipPath id="c0"><rect x="160" y="96" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c0)">
-<rect x="160.0" y="96" width="417.1" height="20" fill="#1757ac"><title>Affectionate touch: 33 correct of 40</title></rect>
-<text x="368.6" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">33</text>
-<rect x="579.1" y="96" width="61.5" height="20" fill="#84b9f3"><title>Affectionate touch: 5 partial of 40</title></rect>
-<text x="609.9" y="110.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">5</text>
-<rect x="642.6" y="96" width="25.4" height="20" fill="#dadada"><title>Affectionate touch: 2 nothing of 40</title></rect>
-<text x="655.3" y="110.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">2</text>
+<rect x="160.0" y="96" width="493.3" height="20" fill="#1757ac"><title>Affectionate touch: 39 correct of 40</title></rect>
+<text x="406.6" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">39</text>
+<rect x="655.3" y="96" width="12.7" height="20" fill="#84b9f3"><title>Affectionate touch: 1 partial of 40</title></rect>
 </g>
-<text x="680.0" y="110.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">82%</text>
+<text x="680.0" y="110.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">98%</text>
 <text x="716.0" y="110.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 40</text>
 <text x="148.0" y="140.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Grabbing and force</text>
 <clipPath id="c1"><rect x="160" y="126" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c1)">
-<rect x="160.0" y="126" width="413.6" height="20" fill="#1757ac"><title>Grabbing and force: 27 correct of 33</title></rect>
-<text x="366.8" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">27</text>
-<rect x="575.6" y="126" width="59.6" height="20" fill="#84b9f3"><title>Grabbing and force: 4 partial of 33</title></rect>
-<text x="605.4" y="140.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">4</text>
-<rect x="637.2" y="126" width="30.8" height="20" fill="#dadada"><title>Grabbing and force: 2 nothing of 33</title></rect>
-<text x="652.6" y="140.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">2</text>
+<rect x="160.0" y="126" width="508.0" height="20" fill="#1757ac"><title>Grabbing and force: 33 correct of 33</title></rect>
+<text x="414.0" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">33</text>
 </g>
-<text x="680.0" y="140.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">82%</text>
+<text x="680.0" y="140.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">100%</text>
 <text x="716.0" y="140.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 33</text>
 <text x="148.0" y="170.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Gaze and eyes</text>
 <clipPath id="c2"><rect x="160" y="156" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c2)">
-<rect x="160.0" y="156" width="438.3" height="20" fill="#1757ac"><title>Gaze and eyes: 26 correct of 30</title></rect>
-<text x="379.1" y="170.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">26</text>
-<rect x="600.3" y="156" width="14.9" height="20" fill="#84b9f3"><title>Gaze and eyes: 1 partial of 30</title></rect>
-<rect x="617.2" y="156" width="50.8" height="20" fill="#dadada"><title>Gaze and eyes: 3 nothing of 30</title></rect>
-<text x="642.6" y="170.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">3</text>
+<rect x="160.0" y="156" width="508.0" height="20" fill="#1757ac"><title>Gaze and eyes: 30 correct of 30</title></rect>
+<text x="414.0" y="170.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">30</text>
 </g>
-<text x="680.0" y="170.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">87%</text>
+<text x="680.0" y="170.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">100%</text>
 <text x="716.0" y="170.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 30</text>
 <text x="148.0" y="200.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Face</text>
 <clipPath id="c3"><rect x="160" y="186" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c3)">
-<rect x="160.0" y="186" width="455.2" height="20" fill="#1757ac"><title>Face: 27 correct of 30</title></rect>
-<text x="387.6" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">27</text>
-<rect x="617.2" y="186" width="50.8" height="20" fill="#84b9f3"><title>Face: 3 partial of 30</title></rect>
-<text x="642.6" y="200.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">3</text>
+<rect x="160.0" y="186" width="508.0" height="20" fill="#1757ac"><title>Face: 30 correct of 30</title></rect>
+<text x="414.0" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">30</text>
 </g>
-<text x="680.0" y="200.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">90%</text>
+<text x="680.0" y="200.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">100%</text>
 <text x="716.0" y="200.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 30</text>
 <text x="148.0" y="230.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Gestures</text>
 <clipPath id="c4"><rect x="160" y="216" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c4)">
-<rect x="160.0" y="216" width="477.0" height="20" fill="#1757ac"><title>Gestures: 33 correct of 35</title></rect>
-<text x="398.5" y="230.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">33</text>
-<rect x="639.0" y="216" width="12.5" height="20" fill="#84b9f3"><title>Gestures: 1 partial of 35</title></rect>
-<rect x="653.5" y="216" width="14.5" height="20" fill="#dadada"><title>Gestures: 1 nothing of 35</title></rect>
+<rect x="160.0" y="216" width="508.0" height="20" fill="#1757ac"><title>Gestures: 35 correct of 35</title></rect>
+<text x="414.0" y="230.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">35</text>
 </g>
-<text x="680.0" y="230.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">94%</text>
+<text x="680.0" y="230.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">100%</text>
 <text x="716.0" y="230.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 35</text>
 <text x="148.0" y="260.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Posture</text>
 <clipPath id="c5"><rect x="160" y="246" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c5)">
-<rect x="160.0" y="246" width="447.9" height="20" fill="#1757ac"><title>Posture: 31 correct of 35</title></rect>
-<text x="384.0" y="260.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">31</text>
-<rect x="609.9" y="246" width="58.1" height="20" fill="#84b9f3"><title>Posture: 4 partial of 35</title></rect>
-<text x="639.0" y="260.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">4</text>
+<rect x="160.0" y="246" width="508.0" height="20" fill="#1757ac"><title>Posture: 35 correct of 35</title></rect>
+<text x="414.0" y="260.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">35</text>
 </g>
-<text x="680.0" y="260.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">89%</text>
+<text x="680.0" y="260.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">100%</text>
 <text x="716.0" y="260.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 35</text>
 <text x="148.0" y="290.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Walking and moving</text>
 <clipPath id="c6"><rect x="160" y="276" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c6)">
-<rect x="160.0" y="276" width="387.9" height="20" fill="#1757ac"><title>Walking and moving: 33 correct of 43</title></rect>
-<text x="353.9" y="290.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">33</text>
-<rect x="549.9" y="276" width="68.9" height="20" fill="#84b9f3"><title>Walking and moving: 6 partial of 43</title></rect>
-<text x="584.3" y="290.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">6</text>
-<rect x="620.7" y="276" width="47.3" height="20" fill="#dadada"><title>Walking and moving: 4 nothing of 43</title></rect>
-<text x="644.4" y="290.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">4</text>
+<rect x="160.0" y="276" width="482.4" height="20" fill="#1757ac"><title>Walking and moving: 41 correct of 43</title></rect>
+<text x="401.2" y="290.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">41</text>
+<rect x="644.4" y="276" width="23.6" height="20" fill="#84b9f3"><title>Walking and moving: 2 partial of 43</title></rect>
+<text x="656.2" y="290.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">2</text>
 </g>
-<text x="680.0" y="290.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">77%</text>
+<text x="680.0" y="290.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">95%</text>
 <text x="716.0" y="290.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 43</text>
 <text x="148.0" y="320.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Handling props</text>
 <clipPath id="c7"><rect x="160" y="306" width="508" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c7)">
-<rect x="160.0" y="306" width="458.4" height="20" fill="#1757ac"><title>Handling props: 29 correct of 32</title></rect>
-<text x="389.2" y="320.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">29</text>
-<rect x="620.4" y="306" width="47.6" height="20" fill="#dadada"><title>Handling props: 3 nothing of 32</title></rect>
-<text x="644.2" y="320.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">3</text>
+<rect x="160.0" y="306" width="508.0" height="20" fill="#1757ac"><title>Handling props: 32 correct of 32</title></rect>
+<text x="414.0" y="320.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">32</text>
 </g>
-<text x="680.0" y="320.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">91%</text>
+<text x="680.0" y="320.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">100%</text>
 <text x="716.0" y="320.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 32</text>
 </svg>

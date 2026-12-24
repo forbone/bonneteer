@@ -24,25 +24,19 @@
 <text x="174.0" y="110.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Grammar features (68)</text>
 <clipPath id="c0"><rect x="186" y="96" width="482" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c0)">
-<rect x="186.0" y="96" width="437.5" height="20" fill="#1757ac"><title>Grammar features (68): 62 correct of 68</title></rect>
-<text x="404.7" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">62</text>
-<rect x="625.5" y="96" width="19.3" height="20" fill="#84b9f3"><title>Grammar features (68): 3 partial of 68</title></rect>
-<text x="635.1" y="110.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">3</text>
-<rect x="646.7" y="96" width="21.3" height="20" fill="#ec4647"><title>Grammar features (68): 3 wrong of 68</title></rect>
-<text x="657.4" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">3</text>
+<rect x="186.0" y="96" width="465.8" height="20" fill="#1757ac"><title>Grammar features (68): 66 correct of 68</title></rect>
+<text x="418.9" y="110.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">66</text>
+<rect x="653.8" y="96" width="14.2" height="20" fill="#84b9f3"><title>Grammar features (68): 2 partial of 68</title></rect>
 </g>
-<text x="680.0" y="110.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">91%</text>
+<text x="680.0" y="110.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">97%</text>
 <text x="716.0" y="110.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 68</text>
 <text x="174.0" y="140.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Everyday prose (278)</text>
 <clipPath id="c1"><rect x="186" y="126" width="482" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c1)">
-<rect x="186.0" y="126" width="412.4" height="20" fill="#1757ac"><title>Everyday prose (278): 239 correct of 278</title></rect>
-<text x="392.2" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">239</text>
-<rect x="600.4" y="126" width="39.6" height="20" fill="#84b9f3"><title>Everyday prose (278): 24 partial of 278</title></rect>
-<text x="620.2" y="140.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">24</text>
-<rect x="642.0" y="126" width="26.0" height="20" fill="#dadada"><title>Everyday prose (278): 15 nothing of 278</title></rect>
-<text x="655.0" y="140.0" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600">15</text>
+<rect x="186.0" y="126" width="474.8" height="20" fill="#1757ac"><title>Everyday prose (278): 275 correct of 278</title></rect>
+<text x="423.4" y="140.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">275</text>
+<rect x="662.8" y="126" width="5.2" height="20" fill="#84b9f3"><title>Everyday prose (278): 3 partial of 278</title></rect>
 </g>
-<text x="680.0" y="140.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">86%</text>
+<text x="680.0" y="140.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">99%</text>
 <text x="716.0" y="140.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 278</text>
 </svg>
