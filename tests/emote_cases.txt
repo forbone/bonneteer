@@ -5296,6 +5296,157 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [3] Mira sit t=crate hold
 @end
 
+# a leg against someone else's
+
+@case do-thigh-against-his-leg
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her thigh presses against his leg.*
+@expect
+[1] Mira approach t=William.leg near=0.34 once
+[1] Mira look t=William hold +
+@end
+
+@case do-her-thigh-against-his-leg
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira presses her thigh lightly against William's leg.*
+@expect
+[1] Mira approach t=William.leg i=0.6 near=0.34 once
+[1] Mira look t=William hold +
+@end
+
+@case do-hip-bumps-his-side
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her hip bumps against his side.*
+@expect
+[1] Mira approach t=William.waist near=0.34 once
+[1] Mira look t=William hold +
+@end
+
+@case do-own-thighs-together
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira presses her thighs together.*
+@expect
+[1] Mira knees_together hold
+@end
+
+@case do-smiles-and-he-at-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira smiles at him, and he at her.*
+@expect
+[1] Mira express smile t=William once
+[1] Mira look t=William hold +
+[1] William express smile t=Mira once
+[1] William look t=Mira hold +
+@end
+
+# everyone, and nobody here
+
+@case do-they-all-kneel
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*They all kneel.*
+@expect
+[1] You kneel hold
+[1] William kneel hold
+[1] Mira kneel hold
+@end
+
+@case do-all-of-them
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*All of them kneel.*
+@expect
+[1] You kneel hold
+[1] William kneel hold
+[1] Mira kneel hold
+@end
+
+@case do-three-of-them
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The three of them sit down.*
+@expect
+[1] You sit hold
+[1] William sit hold
+[1] Mira sit hold
+@end
+
+@case do-everyone-laughs
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Everyone laughs.*
+@expect
+[1] You laugh once
+[1] William laugh once
+[1] Mira laugh once
+@end
+
+@case do-they-both-sit
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*They both sit down.*
+@expect
+[1] Mira sit hold
+[1] You sit hold
+@end
+
+@case do-bottles-fall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*All of the bottles fall.*
+@expect
+@end
+
+@case do-all-the-bottles
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*All the bottles fall.*
+@expect
+@end
+
+@case do-all-the-time
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*All the time she smiles.*
+@expect
+[1] Mira express smile once
+@end
+
+@case do-the-guards-kneel
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The three guards kneel.*
+@expect
+@end
+
+@case do-guards-and-the-captain
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*The guards laugh and the captain sits down.*
+@expect
+[1] William sit hold
+@end
+
 # picked up, carried, laid down; led and dragged
 
 @case do-picks-him-up

@@ -960,6 +960,26 @@ static void reword(Ctx *x)
                 n = i + k + 3 < x->ntok && !strcmp(t[k + 1].w, "of") && !strcmp(t[k + 2].w, "them") ? k + 3 : 0;
             else if (!strcmp(t->w, "they") && !strcmp(t[1].w, "both")) n = 2;
             if (n) { one_word(x, i, n, "they_both"); continue; }
+            /* "all of them", "the three of them", "all four of us", "we all" */
+            static const char *const MANY[] = { "three", "four", "five", "six", NULL };
+            int m = !strcmp(t->w, "all") || !strcmp(t->w, "the") ? 1 : 0;
+            bool many = !strcmp(t->w, "all") || (m && in_list(t[1].w, MANY));
+            if (m && in_list(t[m].w, MANY)) m++;
+            if (many && i + m + 1 < x->ntok && !strcmp(t[m].w, "of") && (!strcmp(t[m + 1].w, "them") || !strcmp(t[m + 1].w, "us")))
+                n = m + 2;
+            else if (!strcmp(t->w, "we") && !strcmp(t[1].w, "all"))
+                n = 2;
+            if (n) { one_word(x, i, n, "everyone"); continue; }
+            /* ("the three guards": the guards) */
+            if (!strcmp(t->w, "the") && in_list(t[1].w, MANY) && ends_with(t[2].w, "s")) one_word(x, i, 2, "the");
+            /* "all of the bottles", "some of the chairs", "all the candles": the bottles */
+            static const char *const SOME[] = { "all", "both", "most", "some", "many", NULL };
+            static const char *const THE[] = { "the", "his", "her", "their", "my", "your", "these", "those", NULL };
+            static const char *const NOT_THINGS[] = { "way", "time", "while", "same", "more", "better", "worse", "air", "strength", NULL };
+            if (i + 3 < x->ntok && in_list(t->w, SOME) && !strcmp(t[1].w, "of") && in_list(t[2].w, THE) && !t[3].punct)
+                one_word(x, i, 3, t[2].w);
+            else if (!strcmp(t->w, "all") && in_list(t[1].w, THE) && !t[2].punct && !in_list(t[2].w, NOT_THINGS))
+                one_word(x, i, 2, t[1].w);
             Lemmas l;
             lemmas(t[1].w, &l);
             if (strcmp(t->w, "what") || t[1].punct || !lem_has(&l, "make")) continue;
@@ -2403,6 +2423,15 @@ static bool part_first(Ctx *x, const Clause *cl)
     return k < cl->c1 && x->ch[k].kind == 'n' && x->ch[k].nk == NK_PART;
 }
 
+/* "guards", "villagers": people by their trade, more than one (one of the cast is "the guard",
+ * but hardly two of them "the guards"; "three people glance up" can be them) */
+static bool crowd_noun(const char *w)
+{
+    static const char *const CROWD[] = { "guards", "soldiers", "villagers", "merchants", "strangers", "cultists", "acolytes", "monks",
+                                         "mercenaries", "smugglers", "thieves", "sentries", "jailers", "knights", "nobles", NULL };
+    return in_list(w, CROWD);
+}
+
 /* the people a subject chunk stands for */
 static int subject_actors(Ctx *x, Clause *cl, int *out)
 {
@@ -2460,9 +2489,17 @@ static int subject_actors(Ctx *x, Clause *cl, int *out)
             group |= mutual;
         }
         if (group) {
-            /* the last group named; else everyone but the player (narrator) or speaker and listener */
-            if (x->nplural) {
+            /* everyone there; or the last group named; else everyone but the player (narrator) or
+             * speaker and listener */
+            const char *said = x->tok[c->head].w;
+            bool every = !strcmp(said, "everyone") || !strcmp(said, "everybody");
+            every |= !strcmp(said, "they") && c->t1 < x->ntok && !strcmp(x->tok[c->t1].w, "all") && x->nplural < 3;
+            if (every && x->cast->speaker >= 0) {
+                for (int a = 0; a < x->cast->actorCount && n < MAX_SUBJ; a++) out[n++] = a;
+            } else if (x->nplural) {
                 for (int i = 0; i < x->nplural && n < MAX_SUBJ; i++) out[n++] = x->plural[i];
+            } else if (c->plural && cl->nsk == 1 && crowd_noun(said)) {
+                cl->how = 'x';   /* "the guards grab William": nobody here */
             } else if (x->cast->speaker >= 0) {
                 out[n++] = x->cast->speaker;
                 if (x->you >= 0 && x->you != x->cast->speaker) out[n++] = x->you;

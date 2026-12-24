@@ -1804,6 +1804,9 @@ phrase #thigh|leg|knee part|spread|open|widen|splay|fall_open|fall_apart|ease_ap
 phrase #thigh|leg|knee fall|drop|drift|slide|ease|sag|loll wider|wide|further|open|apart|outward  =>  knees_apart hold
 phrase #thigh|leg|knee ?slightly|wide|further|a_little apart|spread|open|wide|splayed|parted  =>  knees_apart hold
 phrase press|squeeze|clamp|close|draw|clench|pin|lock|cross #thigh|knee|leg ?together|shut|tight|tightly|around|at_the_ankle  =>  knees_together own hold
+# a leg against someone else's: right up close (the same words about her own two are the next one)
+phrase #thigh|knee|leg|hip press|rest|settle|brush|bump|nudge ?warm|warmly|firmly|lightly|gently ?up against @P  =>  approach others need_target near=0.34 gaze once
+phrase press|rest|nudge|settle|bump #thigh|knee|leg|hip ?warm|warmly|firmly|lightly|gently ?barely ?up against @P  =>  approach others need_target near=0.34 gaze once
 phrase #thigh|knee|leg press|squeeze|clamp|close|clench|tighten|lock|snap|cross together|shut|around|tight|tighter|against  =>  knees_together hold
 phrase uncross #leg|knee|ankle  =>  knees_together stop
 
