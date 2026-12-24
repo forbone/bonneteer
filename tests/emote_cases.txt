@@ -5605,3 +5605,70 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] Mira look t=You hold +
 @end
 
+@case past-someone-to-a-thing
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira walks past William to the table.*
+@expect
+[1] Mira move t=table rel=to hold
+[1] Mira look t=table hold +
+@end
+
+@case sound-tears-out
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*A sob tears out of her as she clings to you.*
+@expect
+[1] Mira express sad once
+[1] Mira hug t=You hold
+[1] Mira look t=You hold +
+@end
+
+@case hand-slides-to
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her fingers slide up to the back of your neck.*
+@expect
+[1] Mira place eff=finger t=You.neck hold
+[1] Mira look t=You hold +
+@end
+
+@case own-glove
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She tugs at one glove, clearly stalling.*
+@expect
+[1] Mira stroke eff=hand t=Mira.hand n=1 once
+@end
+
+@case lets-it-rest
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She lowers her hand and lets it rest on William's shoulder.*
+@expect
+[1] Mira release once
+[1] Mira place eff=hand t=William.shoulder hold
+@end
+
+@case settles-into-stillness
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira settles deeper into her watchful stillness.*
+@expect
+@end
+
+@case gloved-fingers
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her gloved fingers rise to William's shoulder.*
+@expect
+[1] Mira place eff=finger t=William.shoulder hold
+[1] Mira look t=William hold +
+@end

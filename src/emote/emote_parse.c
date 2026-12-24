@@ -1348,9 +1348,9 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
                                                   (noun_info(x, k + 1, &t2) && t2.nk != NK_OTHER && t2.nk != NK_ACTOR))
                                                : (!x->tok[k + 1].entEnd && noun_info(x, k + 1, &t2) && t2.nk == NK_ACTOR);
                 /* "the tail lashes": one tail, so "lashes" is what it does, not eyelashes; "her wings
-                 * shiver": wings, so it's what they do, not a shiver */
+                 * shiver": wings, so it's what they do, not a shiver (but "her gloved fingers") */
                 if (real && tmp.nk == NK_OTHER && !x->tok[k + 1].entEnd && is_verbish(&x->tok[k + 1]) &&
-                    ((ends_with(x->tok[k + 1].w, "s") && !ends_with(u->w, "s") && t2.nk == NK_PART) ||
+                    ((ends_with(x->tok[k + 1].w, "s") && !ends_with(u->w, "s") && !ends_with(u->w, "ed") && t2.nk == NK_PART) ||
                      (ends_with(u->w, "s") && !ends_with(u->w, "ss") && !ends_with(x->tok[k + 1].w, "s") &&
                       !ends_with(x->tok[k + 1].w, "ing") && !ends_with(x->tok[k + 1].w, "ed"))))
                     real = false;
@@ -2018,7 +2018,7 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
         bool outOf = false;
         for (int q = 0; OUT_OF[q] && c->t0 > 0 && !outOf; q++)
             outOf = lem_has(&x->tok[c->t0 - 1].lem, OUT_OF[q]) ||
-                    (c->t0 > 1 && !strcmp(x->tok[c->t0 - 1].w, "from") && lem_has(&x->tok[c->t0 - 2].lem, OUT_OF[q]));
+                    (c->t0 > 1 && (!strcmp(x->tok[c->t0 - 1].w, "from") || !strcmp(x->tok[c->t0 - 1].w, "out_of")) && lem_has(&x->tok[c->t0 - 2].lem, OUT_OF[q]));
         if (c->pg && !asSubject && (c->pc == PC_OBJ || c->pc == PC_SUBJOBJ) && (c->pg == PG_HE || c->pg == PG_SHE) &&
             subj >= 0 && c->actor == subj && c->t0 > 0 && !in_list(x->tok[c->t0 - 1].w, AROUND_WORDS) && !outOf) {
             int alt = -1;
@@ -2415,6 +2415,13 @@ static void detect_subject(Ctx *x, Clause *cl)
                 return;
             }
         }
+        /* "a sob tears out of her": hers */
+        for (int j = k + 2; j < cl->c1; j++)
+            if (x->ch[j].kind == 'n' && x->ch[j].nk == NK_ACTOR && (word_at(x, j - 1, cl->c1, "out_of") || word_at(x, j - 1, cl->c1, "from"))) {
+                cl->how = 'n';
+                cl->sk[cl->nsk++] = j;
+                return;
+            }
         return;
     }
     /* "the door creaks", "the torchlight flickers" (where the unknown noun phrase swallowed the verb) */
@@ -2751,6 +2758,10 @@ static bool el_match(const Search *s, const PEl *el, const Chunk *c)
                 if (!strcmp(x->tok[j].w, "of"))
                     for (int i = 0; i < el->nalt; i++)
                         if (lem_has(&x->tok[j - 1].lem, el->alt[i])) return true;
+        /* "#it|them": the word itself ("lets it rest on his shoulder") */
+        if (c->kind == 'n' && c->pg && c->head == c->t0)
+            for (int i = 0; i < el->nalt; i++)
+                if (!strcmp(x->tok[c->head].w, el->alt[i])) return true;
         /* "it" or "them" standing for a body part named just before: "closes her eyes, then opens them" */
         if (c->kind == 'n' && c->nk == NK_PART && pronoun(x->tok[c->head].w))
             for (int i = 0; i < el->nalt; i++) {
@@ -3231,6 +3242,11 @@ static int find_matches(Ctx *x, const Clause *cl, int subj, bool canInherit, Mat
         /* clothes are listed as body parts too ("tunic" is the chest), but "lets her tunic pull taut"
          * is the cloth; "lets her eyes close" is her */
         for (int t = d->t0; t < d->t1 && !thing && d->nk != NK_ACTOR; t++) thing = in_list(x->tok[t].w, things);
+        /* ("lowers her hand and lets it rest on his shoulder": that's the hand) */
+        static const char *const RESTS[] = { "rest", "settle", "lie", "linger", NULL };
+        if (thing && !strcmp(x->tok[d->head].w, "it") && k + 2 < cl->c1 && x->ch[k + 2].kind == 'w' && lem_in(&x->tok[x->ch[k + 2].head].lem, RESTS) &&
+            x->ch[cl->c1 - 1].kind == 'n' && x->ch[cl->c1 - 1].nk == NK_PART)
+            thing = false;
         if (!thing) continue;
         for (int j = k; j < cl->c1; j++) used[j] = true;
         *aside = true;
@@ -3899,6 +3915,13 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
                 /* "takes the bottle from the table": the bottle is what's taken, the table only
                  * where it was */
                 if (el->slot == 'O' && heldTarget) break;
+                /* "walks past him to the table": the table's where they're going */
+                if (el->slot == 'O' && c.action == EA_MOVE && c.rel == EREL_PAST && c.target.kind != ER_NONE) {
+                    c.target = ref_of(x, ch, actor);
+                    c.rel = EREL_TO;
+                    c.mode = EM_HOLD;
+                    break;
+                }
                 /* "drinks from the neck": the bottle's, not anyone's (a part nobody's named as
                  * owning, to drink from) */
                 if (c.action == EA_DRINK && ch->kind == 'n' && ch->nk == NK_PART && ch->owner < 0 && ch->ownerPerson < 0 &&

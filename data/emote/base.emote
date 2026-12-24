@@ -1504,7 +1504,7 @@ phrase cover #mouth  =>  place part=mouth self once
 # thumbs hooked in the belt: hands at the hips
 phrase hook|tuck|hitch|slip|jam|stick #thumb|hand into|in|through|behind|on #belt|waistband|sash|pocket|girdle  =>  arms hips own hold
 # tucking something away into her own clothes: a hand at the hip
-phrase tuck|slip|stow|stash|shove|slide ?it|them ?away|back into|in|inside|behind|under #pocket|belt|pouch|bag|satchel|pack|sleeve|bodice|boot|coat|robe|cloak|vest|tunic|shirt|sash|waistband  =>  place part=hip self once
+phrase tuck|slip|stow|stash|shove|slide ?#it|them ?away|back into|in|inside|behind|under #pocket|belt|pouch|bag|satchel|pack|sleeve|bodice|boot|coat|robe|cloak|vest|tunic|shirt|sash|waistband  =>  place part=hip self once
 
 # ---- gaze
 phrase glare|glower at|toward|towards|over_at|across_at|down_at|up_at|upon|into ?@T  =>  look need_target hold + express angry
@@ -1727,6 +1727,8 @@ phrase blink ?in ?surprise|rapidly|twice|owlishly|slowly|stupidly|dumbly|innocen
 phrase wink ?at|to ?@T  =>  express wink gaze once
 phrase cry|call|yell|scream|shout ?out in #pain|agony  =>  express pain once
 phrase cry|yell|scream out  =>  express surprised once
+# (a sound that does it, not whoever it comes from)
+phrase tear|rip|burst|wrench|break|spill out_of|from @A  =>  nothing
 phrase cry|weep|sob|sniffle|sniff|tear|choke  =>  express sad hold
 phrase relax|calm|compose|collect|recover|settle_down|unclench|soften  =>  express neutral once
 phrase steady #{SELFW}  =>  express neutral once
@@ -1963,8 +1965,13 @@ phrase raise|lift #mug|tankard|cup|goblet|bottle|flask|glass|drink ?in ?a #toast
 # ---- touching people and things
 # undoing clothes: the hands at them, on whoever wears them ("works the laces of her trousers
 # loose", "pushes her vest open", "I loosen my sash"). One stroke (n=1): it starts nothing
+# their own glove or cuff, a thing to do with the hands
+phrase tug|pull|adjust|fiddle|fidget|pick|straighten|smooth|toy|fuss|tighten ?up|down|absently|nervously at|on|with #glove|gauntlet|cuff|sleeve  =>  stroke own self part=hand n=1 once
+phrase adjust|straighten|smooth|tighten #glove|gauntlet|cuff|sleeve  =>  stroke own self part=hand n=1 once
 phrase work|tug|pull|undo|unlace|unbuckle|unfasten|unbutton|unhook|unclasp|unknot|unwrap|unwind|loosen|open|untie|fumble|pick|pry|prise|peel|strip|ease|push|shove|drag|yank|slide|tear|rip|hitch|lift|raise|bunch|rumple|part|fiddle|wrestle|shrug|slip ?at|with|off|open|down|up #{CLOTHES} ?loose|open|free|off|down|up|aside|apart|undone|higher|lower|away ?with ?@E  =>  stroke context gaze n=1 once
 # a hand moving on over someone: "my hand slides up her stomach", "the other trailing down your chest"
+# "slides up to the back of your neck": that's where it ends up, and it stays there
+phrase #hand|palm|finger|fingertip|thumb slide|glide|skim|run|travel|wander|drift|move|sweep|roam|slip|creep|inch|dip|sink|venture|stray|rise|lift|reach|come|go ?slowly|gently|lightly ?down|up|back|around|over|lower|higher|to_rest up_to|to @P  =>  place gaze hold
 phrase #hand|palm|finger|fingertip|thumb|knuckle|nail|claw trail|drag|slide|glide|skim|run|trace|travel|wander|drift|move|sweep|roam|slip|graze|smooth|rake|stroke|rub|work|dance|map|explore|skate|ghost|rove|stray|creep|inch|dip|sink|venture|curve|follow|chart|spread|splay|knead|circle|tease|brush ?down|up|along|over|across|through|lower|higher|back|around|beneath|under|inside|between ?along|over|across|down|up|to|through|around|beneath|under|between|toward|towards @T  =>  stroke need_target gaze once
 # ... and with nothing named: where it already is, or on whoever they're with ("my hand slides lower")
 # "her hand returns to his hair", "his hand goes to your hip": the hand lands there (no one walks)
@@ -2007,7 +2014,7 @@ phrase keep|hold|pin|trap @A against|to|on @O  =>  push rel=against need_target 
 phrase keep|stay|hug|stick|cling ?close|near|tight to|near|by|against|along|beside @O  =>  move rel=next_to need_target hold
 phrase keep|continue|carry_on|go ?on pacing ?@O  =>  pace loop
 phrase keep|hold|maintain|steady|even #touch|pressure|pace|rhythm|tempo|movement|motion|breathing|breath|voice|word|tone|expression|face|posture|stance|weight|balance|distance|attention|focus|seat|spot|position|ground|composure  =>  nothing
-phrase keep|hold|leave it|them loose|light|even|steady|still|slow|relaxed|easy|soft|firm|level|there|careful|measured  =>  nothing
+phrase keep|hold|leave #it|them loose|light|even|steady|still|slow|relaxed|easy|soft|firm|level|there|careful|measured  =>  nothing
 phrase keep|hold|leave #shoulder|arm|hand|body|muscle|leg|grip loose|light|even|steady|still|slow|relaxed|easy|soft|firm|level|there|careful|measured  =>  nothing
 phrase throw|fling|wind #arm around|about #neck  =>  hug others need_target once
 phrase put|throw|drape|wrap|sling|slip|rest|lay|hook|loop #arm around|across|over @T  =>  place part=arm tpart=shoulder need_target gaze hold
@@ -2032,7 +2039,7 @@ phrase #knee|leg draw|pull|tuck|bring|bend|hitch up ?to|toward|towards ?#chest  
 phrase #hand|palm|finger|fingertip|arm on|upon|against|over|around|at|across @T  =>  place need_target hold
 # "her fingers still resting in Nyra's hair", "lets it rest lightly on top of her head"
 phrase #hand|palm|finger|fingertip|fist ?still rest|settle|linger|stay|remain|lie ?lightly|gently|there in|on|upon|atop|against|on_top_of @P  =>  place others need_target hold
-phrase let|allow it|them|#hand rest|settle|fall|drop|linger|lie ?lightly|gently on|upon|atop|in|against|on_top_of @P  =>  place part=hand others need_target hold
+phrase let|allow #it|them|hand|palm|arm|finger rest|settle|fall|drop|linger|lie ?lightly|gently on|upon|atop|in|against|on_top_of @P  =>  place part=hand others need_target hold
 phrase #hand|palm|finger|fingertip|fist|arm|grip find|land|settle|come_to_rest|come|go|fall|drop|move|slide|drift|reach|rest|stay|linger|remain|close|curl|tighten on|upon|onto|against|over|around|to|at|across @T  =>  place need_target gaze hold
 phrase #hand|finger|fingertip|fist|nail|grip|thumb tighten|dig|curl|clench|tangle|twist|knot|sink|bury|press|clutch|grip|fist|hook|clamp in|into|around|on|onto|upon|against|through|at|over @T  =>  hold need_target gaze hold
 phrase #hand|palm|finger|fingertip|fist|thumb find|seek|cover|map|explore|wander_over|roam @T  =>  place need_target gaze hold
@@ -2088,7 +2095,7 @@ phrase set|put|place|lay|plonk|lower down|aside|away #item|thing|things|load|bur
 phrase shift|move|turn|lean|bend|stoop|pause|stop ?just_enough|enough|long_enough|briefly|only to set|put|place|lay|lower down|aside|away ?@H  =>  release once
 phrase shift|move|turn|lean|bend|stoop|pause|stop ?just_enough|enough|long_enough|briefly|only to set|put|place|lay|lower down|aside|away #item|thing|things|load|burden|bundle|something|object|weight|parcel|package|armful  =>  release once
 # whatever it is, put out of the way
-phrase set|put|place|tuck|stow|stash|leave ?it|them aside|away|beside|across|back|by  =>  release once
+phrase set|put|place|tuck|stow|stash|leave ?#it|them aside|away|beside|across|back|by  =>  release once
 phrase tug|pull|yank|jerk|wrench|twist|draw|slide|ease|slip|work|wriggle #hand|arm|wrist|finger free|loose|away|back|out  =>  release own once
 # "you lower the mug": still in hand, just not up at the mouth
 phrase lower {HELD} ?from ?#lip|mouth|face  =>  nothing
@@ -2131,6 +2138,8 @@ phrase push|shove|nudge|jostle|bump|elbow|shoulder|press|force|drive|thrust|budg
 phrase push|shove|press|force|guide|steer|pull|tug|draw|ease @P toward|towards|into|against|down_to|to #{GROIN}|lap|chest|breast|mouth  =>  hold rel=down others need_target gaze once
 phrase push|shove|nudge|press on|against @O  =>  push need_target once
 phrase nudge|bump|jostle|elbow|prod @P  =>  push i=0.45 need_target gaze once
+phrase {MV} ?#{SELFW} ?right|straight|quickly|slowly past|by|around|round @A ?and ?over|across|back to|toward|towards|over_to|for @O  =>  move rel=past need_target gaze once
+phrase {MV} ?#{SELFW} ?right|straight|quickly|slowly past|around|round @O ?and ?over|across|back to|toward|towards|over_to|for @O  =>  move rel=past need_target gaze once
 phrase push|shove|elbow|shoulder|squeeze|barge|brush|slip|edge|move|walk|stride|step past|by @A  =>  move rel=past need_target once
 # "drawing you back to her", "pulls him close against her": to themselves, not a walk to someone else
 phrase pull|tug|drag|yank|haul|draw|ease|guide @A back|close|closer|in|down to|toward|towards|against|into|onto|beside @A  =>  pull need_target gaze once
@@ -2192,6 +2201,7 @@ phrase catch off-guard|unawares  =>  express surprised once
 phrase catch @A off guard  =>  taken_unawares need_target
 phrase catch @A off-guard|unawares|by_surprise  =>  taken_unawares need_target
 phrase grab|seize|grip|grasp|clutch|clasp|take|hold|catch|snatch|cradle|cling|hang|latch|collect|retrieve|fetch|lift|heft|hoist|steady|support|cup|capture|trap|pin @T ?by|with|in ?@Q  =>  hold need_target gaze hold
+phrase cling ?tight|tightly|tighter|hard|desperately ?on onto|to @A  =>  hug need_target gaze hold
 phrase cling|hang|hold|latch on|onto|to @T  =>  hold need_target gaze hold
 phrase reach out ?to|toward|towards|for @T  =>  touch need_target gaze once
 phrase hook|draw|drag|pull|scoot|tug @O closer|nearer|over|up ?with ?#foot|heel|toe|ankle|leg|hand  =>  pull need_target once
@@ -2435,6 +2445,7 @@ phrase walk|storm|stride|march|stomp|stalk|head|wander|stroll|drift|go away|off|
 phrase leave  =>  retreat i=2 once
 phrase slow|quicken|ease|steady ?down|off|up #pace|rhythm|tempo|movement|motion|stroke|step|stride  =>  nothing
 phrase obey|comply|submit|yield|acquiesce  =>  nothing
+phrase settle|sink|slip|retreat|lapse|fall|relax ?back|deeper|further|down into #stillness|silence|quiet|calm|watchfulness|thought|rhythm|routine|composure|ease|contentment  =>  nothing
 phrase settle|resettle ?in|again|deeper|there|into_place|into_position  =>  nothing
 # letting it happen: "letting her feel the promise in it", "I let myself be guided" (what the one let
 # does is theirs: "letting her get close" is her coming closer)
@@ -2547,7 +2558,7 @@ phrase set ?a|the deep|long|slow|steady|firm  =>  nothing
 # working at it with a hand, a mouth: "works her thumb along his shoulder", "works her mouth along his jaw"
 phrase work #mouth|lip|tongue along|over|up|down|around|across|lower|deeper ?@T  =>  kiss context loop
 phrase work @E along|over|across|up|down|into|around|lower|deeper|faster ?@T  =>  stroke context loop
-phrase work ?it|them deeper|faster|slower|loose|open|free|harder  =>  stroke context loop
+phrase work deeper|faster|slower|loose|open|free|harder  =>  stroke context loop
 phrase work ?@T with|using @E  =>  stroke context loop
 phrase use|using @E  =>  nothing
 # beats: "she moves", "he works", "I keep my hold"
