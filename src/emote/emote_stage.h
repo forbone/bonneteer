@@ -242,6 +242,7 @@ typedef struct StageActor {
     struct { Quaternion raw, shown, off; float t, dur; } calm[5];
     struct { Vector3 raw, shown, off; float t, dur; } calmHips;
     struct { Vector3 raw; Quaternion shown[4], off[4]; float t, dur; } calmArm[2];   /* the same for each arm (smooth_arms) */
+    float seatTurn, seatOff, seatVel;   /* turning on the seat they're on: what's left to turn, how far round they are, how fast (radians) */
     bool calmOn, armsOn;
     Matrix world[MAX_BONES], skin[MAX_BONES];
 } StageActor;

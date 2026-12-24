@@ -73,7 +73,8 @@
  * Two more kinds of expectation, about things:
  *
  *   ? Mira holding mug             what someone holds ("not holding mug": they've put it down)
- *   ? Mira facing door             turned to face it, within 30 degrees (the door, a thing, or someone)
+ *   ? Mira facing door             turned to face it, within 30 degrees (the door, a thing, or someone),
+ *                                  or within so many: "? Mira facing Brann 75"
  *   ? box on table                 a thing resting on another, not held ("not on")
  *
  * And one about the header: "? cast You, Brann, Wren" (everyone on the stage, and no one else).
@@ -675,7 +676,8 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
             return false;
         }
         float want = atan2f(to.x - at.x, to.z - at.z), off = fabsf(remainderf(a->ch->yaw - want, 2.0f * PI)) * RAD2DEG;
-        ok = off <= 30.0f;
+        float most = o[m] ? (float)atof(o + m) : 30.0f;
+        ok = off <= (most > 0.0f ? most : 30.0f);
         snprintf(why, (size_t)whySize, "%.0f degrees off", off);
     } else if (!strncmp(rest, "holding ", 8)) {
         char desc[1024];

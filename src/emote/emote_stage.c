@@ -3063,6 +3063,22 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         break;
     case EA_TURN: case EA_TURN_AWAY:
         if (!upright(a)) {
+            /* "turning to face her on the bench": round on the seat, as far as legs over its edge go */
+            Vector3 to;
+            bool lap = false;
+            for (int i = 0; i < s->actorCount; i++) lap |= s->actors[i].post.kind == SP_STRADDLE && s->actors[i].post.onActor == ai;
+            if (act == EA_TURN && a->post.kind == SP_SIT && posed(a) && !a->hasGoal && !a->post.hands && !lap && r->kind != ER_DIR && look_point(s, x, &to)) {
+                float base = a->ch->yaw - a->seatOff, most = PI * 0.27f;
+                /* (to someone sat right beside them: till their knees meet) */
+                for (int i = 0; i < s->actorCount; i++) {
+                    const StageActor *b = &s->actors[i];
+                    if (i == ai || b->post.kind != SP_SIT || b->hasGoal) continue;
+                    float apart = flat_dist(b->post.anchor, a->post.anchor) / a->ch->measure.s;
+                    if (apart < 0.75f) most = fminf(most, asinf(clampf((apart - 0.36f) / 0.45f, 0.17f, 1.0f)));
+                }
+                float off = clampf(wrapf(yaw_to(a->post.anchor, to) - base), -most, most);
+                a->seatTurn = off - a->seatOff;
+            }
             x->chans = CH_GAZE;
             x->cmd.action = act == EA_TURN ? EA_LOOK : EA_LOOK_AWAY;
             x->dur = hold ? 0.0f : 2.5f;
@@ -3136,6 +3152,15 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         if (x->side == 2) x->side = 1;
         x->chans = arm_chan(x->side);
         if (act == EA_THINK || act == EA_FACEPALM) x->chans |= CH_HEAD;
+        /* "props his head on one hand", having lain back in the seat: up and over a little, onto it */
+        if (act == EA_THINK && x->cmd.mode == EM_HOLD && !a->hasGoal && (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR) && a->post.lean < 0.0f) {
+            StagePostureState ps = a->post;
+            float was = ps.lean;
+            ps.lean = 0.15f;
+            set_posture(a, ps, 0.8f);
+            a->prevPost = a->post;
+            a->prevPost.lean = was;
+        }
         x->fadeIn = 0.35f / sp;
         x->fadeOut = 0.45f;
         float d = act == EA_BECKON ? 2.2f : act == EA_SALUTE ? 1.9f : act == EA_FACEPALM ? 2.4f : act == EA_THINK ? 3.2f
@@ -4225,7 +4250,22 @@ static void on_run(EmoteStage *s, StageAct *x)
                 switch ((EmoteDir)x->cmd.target.id) {
                 case ED_LEFT: yaw = base + PI * 0.5f; break;
                 case ED_RIGHT: yaw = base - PI * 0.5f; break;
-                case ED_AROUND: case ED_BACK: yaw = base + PI; break;
+                case ED_AROUND: case ED_BACK: {
+                    /* "Brann and Mira turn at once" as you come in: to you, unless they were looking your
+                     * way already ("she turns, baring the back of her neck": away) */
+                    int who = -1;
+                    for (int i = 0; i < s->actorCount; i++) {
+                        const StageActor *b = &s->actors[i];
+                        if (i == x->actor || (s->cast.actors[a->cast].player ? false : !s->cast.actors[b->cast].player)) continue;
+                        if (who < 0 || flat_dist(b->ch->position, a->ch->position) < flat_dist(s->actors[who].ch->position, a->ch->position)) who = i;
+                    }
+                    yaw = base + PI;
+                    if (who >= 0 && x->cmd.count <= 1) {
+                        float to = yaw_to(a->ch->position, s->actors[who].ch->position);
+                        if (fabsf(wrapf(to - base)) > PI / 3.0f) yaw = to;
+                    }
+                    break;
+                }
                 default: break;
                 }
             }
@@ -4766,6 +4806,18 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
     Character *c = a->ch;
     if (a->postT < a->postDur) a->postT = fminf(a->postDur, a->postT + dt);
     if (a->postT >= a->postDur) a->prevPost = a->post;
+    if (a->post.kind != SP_SIT || a->hasGoal) {
+        a->seatTurn = a->seatOff = a->seatVel = 0.0f;
+    } else if (a->seatTurn != 0.0f) {
+        /* round about the seat, the feet coming along */
+        a->seatVel = fminf(a->seatVel + 5.0f * dt, fminf(1.6f, 0.15f + fabsf(a->seatTurn) * 3.5f));
+        float d = clampf(a->seatTurn, -a->seatVel * dt, a->seatVel * dt);
+        c->position = vadd(flatv(a->post.anchor), rot_y(vsub(flatv(c->position), flatv(a->post.anchor)), d));
+        c->yaw = wrapf(c->yaw + d);
+        a->seatTurn -= d;
+        if (a->seatTurn == 0.0f) a->seatVel = 0.0f;
+        a->seatOff += d;
+    }
     if (a->flinchT > 0.0f) a->flinchT -= dt;
     if (a->reactT > 0.0f) a->reactT -= dt;
     if (a->post.kind == SP_STRADDLE && a->post.perch == 3 && a->post.onActor >= 0 && a->post.onActor < s->actorCount) {
@@ -6131,9 +6183,9 @@ static void apply_limbs(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
     }
     case EA_THINK: {
         float e = x->dur > 0 ? rig_env(t, 0.0f, 0.45f, x->dur * sp - 0.5f, x->dur * sp) : 1.0f;
-        Vector3 g = head_pt(a, sg * 0.15f, -1.05f, 0.75f);
+        Vector3 g = head_pt(a, sg * 0.35f, -1.05f, 1.2f);
         g = vsub(g, vmul(bdir(a, BONE_HEAD, v3(0, 0.6f, 0.2f)), m->handLen * 0.55f));
-        set_goal(&a->hand[side], g, v3(sg * 0.3f, -1, 0.1f), bdir(a, BONE_HEAD, v3(0, 0.1f, -1)), bdir(a, BONE_HEAD, v3(0, 1, 0.2f)), w * e);
+        set_goal(&a->hand[side], g, v3(sg * 0.5f, -0.8f, 0.5f), bdir(a, BONE_HEAD, v3(0, 0.1f, -1)), bdir(a, BONE_HEAD, v3(0, 1, 0.2f)), w * e);
         break;
     }
     case EA_FACEPALM: {
