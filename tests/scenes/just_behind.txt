@@ -1,0 +1,43 @@
+# Close to someone without going round them: just behind and staying there, half a step back from a
+# kiss, taking the hand of someone right there with somebody else at their back.
+# In the room: a crate, two stools and a table
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), scout
+#   Brann (male, he/him), blacksmith
+
+NARRATOR:
+*Mira saunters over, boots quiet on the stone, and stops just too close for comfort.* "Hm." *She turns, sweeping red hair aside to bare the back of her neck and the straps of her halter.*
+? Mira near You 1.0
+? - Mira t=You.neck
+? + Mira stroke t=Mira.hair
+
+NARRATOR:
+*Brann pushes off the wall and comes to stand just behind you, close enough that his breath warms the back of your neck.*
+? Brann near You 0.6
+? Brann facing You
+? Brann standing
+
+NARRATOR:
+*Mira turns to face you and takes both your hands in hers.*
+? Mira facing You
+? Mira near You 0.9
+? Mira hand near You hand 0.2
+? Brann near You 0.6
+? Mira upright
+
+NARRATOR:
+*Mira kisses you on the cheek, then pulls back with a laugh.*
+? Mira near You 1.1
+? Mira facing You
+? Brann near You 0.6
+
+YOU:
+*I kneel down.*
+? You kneeling
+
+NARRATOR:
+*Brann steps back, then moves right up behind you.*
+? Brann near You 0.8
+? Brann facing You
+? Brann standing

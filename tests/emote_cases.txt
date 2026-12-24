@@ -1358,7 +1358,7 @@ Mira shrugs. "Your call." She sits on the stool.
 [1] William approach t=You near=0.34 once
 [1] William hold eff=hand t=You.chest hold
 [1] William look t=You hold +
-[2] Mira retreat i=0.5 once
+[2] Mira retreat i=0.2 once
 [2] Mira raise_hand i=0.3 once
 [2] Mira stroke eff=finger t=You.cheek once
 [2] Mira look t=You hold +
@@ -6332,4 +6332,35 @@ I can't not take a quick glance at William.
 @expect
 [1] William kiss t=You.mouth once
 [1] William look t=You hold +
+@end
+
+@case just-behind
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William pushes off the wall and comes to stand just behind you.*
+@expect
+[1] William stand t=wall hold
+[1] William move t=You rel=behind near=0.5 hold
+@end
+
+@case pulls-back-from-kiss
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira kisses William on the cheek, then pulls back from the kiss with a laugh.*
+@expect
+[1] Mira kiss t=William.cheek once
+[1] Mira look t=William hold +
+[2] Mira retreat i=0.4 once
+[2] Mira laugh once
+@end
+
+@case steps-back-still
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William steps back.*
+@expect
+[1] William retreat once
 @end

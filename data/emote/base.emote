@@ -2420,8 +2420,8 @@ phrase walk|move|pace|step|go|creep ?slowly around|round @T  =>  circle need_tar
 phrase circle|orbit ?once|slowly|a_little|again|lazily|idly|back|closer|around  =>  circle context once
 phrase {MV} ?#{SELFW} ?back|slowly|quietly|quickly around|round ?and behind|in_behind @T  =>  move rel=behind need_target hold
 # (close behind someone is nearer than behind them)
-phrase close|right|directly|immediately|tight|hard ?up behind @T  =>  move rel=behind near=0.5 need_target hold
-phrase {MV} ?#{SELFW} ?up close|right|directly|immediately|tight|hard ?up behind @T  =>  move rel=behind near=0.5 need_target hold
+phrase close|right|just|directly|immediately|tight|hard ?up behind @T  =>  move rel=behind near=0.5 need_target hold
+phrase {MV} ?#{SELFW} ?up close|right|just|directly|immediately|tight|hard ?up behind @T  =>  move rel=behind near=0.5 need_target hold
 phrase {MV} ?#{SELFW} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold
 # "legs parting to make space between them", "makes room for you beside her": nobody moves there
 # "tightens in your hair just enough to feel it"
@@ -2480,6 +2480,9 @@ phrase step|edge|inch|crowd|shuffle|move|come|creep in ?close|closer ?to|toward|
 phrase lean|edge|inch|shuffle closer|nearer|forward|in|ahead|over ?to|toward|towards ?@T  =>  approach gaze once weak
 phrase {MVX} ?#{SELFW} closer|nearer|forward ?to|toward|towards ?@T  =>  approach gaze once weak
 phrase approach|advance|close_in|draw_near|come_closer|step_up  =>  approach once
+# (letting go, not leaving: "pulls back from the kiss with a laugh" is half a step)
+phrase pull|draw|ease|lean back|away ?from ?#kiss|embrace|hug  =>  retreat i=0.4 once weak
+phrase pull|draw|ease away|back|off ?from ?@T  =>  retreat i=0.4 once weak
 phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|pull|draw|ease|sidle away|back|off|up|backward|backwards ?from ?@T  =>  retreat once weak
 phrase retreat|withdraw|backpedal|back_off  =>  retreat once
 phrase step|pull|slip|ease|twist|wriggle|squirm|tug|break|wrench free|clear|loose|away ?of|from ?@T  =>  retreat once
