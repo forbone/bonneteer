@@ -950,6 +950,15 @@ static void reword(Ctx *x)
         int that = i + 3 < x->ntok && !strcmp(t[2].w, "that") ? 1 : 0;
         const Tok *who = &t[2 + that];
         bool starts = !who->punct && (in_list(who->w, WHO) || who->cap) && i + 3 + that < x->ntok && !t[1].punct;
+        /* "Mira, who, it seems, loosens her robe": the aside says nothing about what's done */
+        if (!strcmp(t->w, "who")) {
+            int j = t[1].punct == ',' ? 2 : 1;
+            if (i + j + 2 < x->ntok && !strcmp(t[j].w, "it") && (lem_has(&t[j + 1].lem, "seem") || lem_has(&t[j + 1].lem, "appear")) &&
+                strcmp(t[j + 2].w, "that") && strcmp(t[j + 2].w, "to")) {
+                one_word(x, i, j + 2 + (t[j + 2].punct == ','), "who");
+                continue;
+            }
+        }
         if (starts && !strcmp(t->w, "the") && in_list(t[1].w, WHEN) && !(was && is_func(was->w) && !in_list(was->w, BEFORE))) {
             one_word(x, i, 2 + that, "as_soon_as");
         } else if (starts && (!strcmp(t->w, "every") || !strcmp(t->w, "each")) && !strcmp(t[1].w, "time")) {
@@ -2081,7 +2090,14 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
             sound = k >= x->sentC0 && x->ch[k].kind == 'n' && (x->ch[k].nk == NK_ACTNOUN || x->ch[k].nk == NK_OTHER) &&
                     (k == 0 || x->ch[k - 1].kind == 'p' || word_at(x, k - 1, x->nch, "and") || word_at(x, k - 1, x->nch, "as"));
         }
+        /* "Mira's eyes flick to Wren's throat as she swallows": the throat's owner does */
+        int throat = -1;
+        if (asSubject && c->pg && c->t0 > 1 && c->t1 < x->ntok && !strcmp(x->tok[c->t0 - 1].w, "as") &&
+            (lem_has(&x->tok[c->t1].lem, "swallow") || lem_has(&x->tok[c->t1].lem, "gulp")) && c - x->ch >= 2 && c[-2].kind == 'n' &&
+            c[-2].nk == NK_PART && c[-2].part == EP_NECK && c[-2].actor >= 0 && pron_fits(x, c[-2].actor, c->pg))
+            throat = c[-2].actor;
         if (sound) c->actor = subj;
+        else if (throat >= 0) c->actor = throat;
         else if (c->pg) c->actor = resolve_pron(x, c->pg, asSubject ? PC_SUBJ : (c->pc == PC_SUBJOBJ ? PC_OBJ : c->pc), subj, false);
         else if (c->person >= 0) c->actor = resolve_person(x, c->person, subj, asSubject);
         /* "She ... holding her there" with only one woman in the room: a "her" done to isn't who's
@@ -2152,6 +2168,12 @@ static void resolve_chunk(Ctx *x, Chunk *c, int subj, bool asSubject)
             for (int t = c->t0 - 1; t >= 0 && !x->tok[t].punct && !otherPoss; t--)
                 otherPoss = in_list(x->tok[t].w, (const char *const[]){ "his", "her", "their", NULL });
             if (!asSubject && in_list(x->tok[c->head].w, WORN) && !x->handSubj && !otherPoss) own = true;
+            /* ("sits down, unbuckling the strap at her shoulder": hers, whoever was looked at last) */
+            static const char *const FASTENING[] = { "strap", "straps", "buckle", "buckles", "clasp", "clasps", "button", "buttons",
+                                                     "lace", "laces", "fastening", "fastenings", "tie", "ties", NULL };
+            if (!asSubject && c->nk == NK_PART && c->t0 > 1 && !x->handSubj && !otherPoss &&
+                (!strcmp(x->tok[c->t0 - 1].w, "at") || !strcmp(x->tok[c->t0 - 1].w, "on")) &&
+                in_list(x->tok[c->t0 - 2].w, FASTENING)) own = true;
             /* "leans back against the table with his legs spread", "waits with her arms crossed": how
              * the one doing it is ("plays with her hair" may be anyone's) */
             static const char *const AT_WITH[] = { "play", "toy", "fiddle", "mess", "help", "do", NULL };
@@ -7915,6 +7937,8 @@ static void approach_targets(Ctx *x)
                 inHand = o->cmds[k].actor == c->actor && o->cmds[k].action == EA_HOLD && o->cmds[k].target.kind == ER_PROP &&
                          d->target.kind == ER_PROP && o->cmds[k].target.id == d->target.id;
             if (inHand) continue;
+            /* ("slides off the table and takes a step nearer": the table is where they come from) */
+            if (d->action == EA_STAND && d->target.kind != ER_ACTOR) continue;
             if (d->target.kind != ER_ACTOR) thing = true;
             break;
         }

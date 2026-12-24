@@ -1984,6 +1984,8 @@ phrase raise|lift #mug|tankard|cup|goblet|bottle|flask|glass|drink ?in ?a #toast
 # their own glove or cuff, a thing to do with the hands
 phrase tug|pull|adjust|fiddle|fidget|pick|straighten|smooth|toy|fuss|tighten ?up|down|absently|nervously at|on|with #glove|gauntlet|cuff|sleeve  =>  stroke own self part=hand n=1 once
 phrase adjust|straighten|smooth|tighten #glove|gauntlet|cuff|sleeve  =>  stroke own self part=hand n=1 once
+# (a fastening is where it's worn: "the strap at her shoulder", not a strap undone with a shoulder)
+phrase work|tug|pull|undo|unlace|unbuckle|unfasten|unbutton|unhook|unclasp|unknot|loosen|untie|fumble|pick|pry|prise ?at|with|open|loose|free #strap|buckle|button|clasp|lace|tie|knot|fastening|hook|toggle ?loose|open|free at|on|of|along|over|around|across|by @P ?with ?@E  =>  stroke gaze n=1 once
 phrase work|tug|pull|undo|unlace|unbuckle|unfasten|unbutton|unhook|unclasp|unknot|unwrap|unwind|loosen|open|untie|fumble|pick|pry|prise|peel|strip|ease|push|shove|drag|yank|slide|tear|rip|hitch|lift|raise|bunch|rumple|part|fiddle|wrestle|shrug|slip ?at|with|off|open|down|up #{CLOTHES} ?loose|open|free|off|down|up|aside|apart|undone|higher|lower|away ?with ?@E  =>  stroke context gaze n=1 once
 # "his hand drifts from the crate": off it (and not on whatever it left)
 phrase #hand|palm|finger|fingertip|arm slide|drift|lift|leave|move|fall|drop|slip|come|pull|stray ?slowly ?away|up|back from|off @O  =>  release need_target once
