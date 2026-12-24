@@ -2926,6 +2926,23 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
 
 static void straighten(EmoteStage *s, int ai);
 
+/* the pieces that are a way of holding the legs: the crossed ones are posed in apply_cross */
+typedef enum CrossLegs { CROSS_NONE, CROSS_LEGS, CROSS_ANKLES, CROSS_KNEE } CrossLegs;
+
+static CrossLegs cross_piece(int ext)
+{
+    const EmotePiece *pc = emote_piece_get(ext);
+    if (!pc) return CROSS_NONE;
+    return !strcmp(pc->name, "cross_legs") ? CROSS_LEGS : !strcmp(pc->name, "cross_ankles") ? CROSS_ANKLES
+         : !strcmp(pc->name, "ankle_on_knee") ? CROSS_KNEE : CROSS_NONE;
+}
+
+static bool legs_piece(int ext)
+{
+    const EmotePiece *pc = emote_piece_get(ext);
+    return pc && (cross_piece(ext) != CROSS_NONE || !strcmp(pc->name, "knees_together") || !strcmp(pc->name, "knees_apart"));
+}
+
 static void stop_cmd(EmoteStage *s, int ai, const EmoteCmd *c)
 {
     StageActor *a = &s->actors[ai];
@@ -2933,6 +2950,9 @@ static void stop_cmd(EmoteStage *s, int ai, const EmoteCmd *c)
         StageAct *x = &s->acts[i];
         if (!x->live || x->actor != ai) continue;
         bool hit = c->action == EA_NONE ? (x->cmd.mode == EM_LOOP || (x->chans & CH_LOCO)) : x->cmd.action == c->action;
+        /* a piece ends that piece (uncrossed legs don't stop them breathing hard), and any way of
+         * holding the legs ends with any other */
+        if (c->action == EA_PIECE && hit) hit = x->cmd.ext == c->ext || (legs_piece(x->cmd.ext) && legs_piece(c->ext));
         if (c->action == EA_MOVE || c->action == EA_PACE || c->action == EA_CIRCLE)
             hit |= (x->chans & CH_LOCO) != 0;
         if (hit) act_end(s, x, 0.4f);
@@ -4242,7 +4262,8 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
          * going, rather than adding on to it (an added piece twice is twice as far) */
         for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
             StageAct *o = &s->acts[i];
-            if (o != x && o->live && !o->ending && o->actor == ai && o->cmd.action == EA_PIECE && o->cmd.ext == cmd->ext)
+            if (o != x && o->live && !o->ending && o->actor == ai && o->cmd.action == EA_PIECE &&
+                (o->cmd.ext == cmd->ext || (legs_piece(o->cmd.ext) && legs_piece(cmd->ext))))
                 act_end(s, o, 0.3f);
         }
         x->side = cmd->effSide == ES_LEFT ? 0 : 1;
@@ -5029,11 +5050,6 @@ static void step_act(EmoteStage *s, StageAct *x, float dt)
     (void)dt;
 }
 
-static bool legs_piece(int ext)
-{
-    return ext >= 0 && (ext == emote_piece_find("knees_together") || ext == emote_piece_find("knees_apart"));
-}
-
 static void tick_act(EmoteStage *s, StageAct *x, float dt)
 {
     x->age += dt;
@@ -5058,9 +5074,13 @@ static void tick_act(EmoteStage *s, StageAct *x, float dt)
     /* nor legs crossed, or knees pressed together or apart, once they're up and walking */
     if (x->phase == 1 && !x->ending && x->cmd.action == EA_PIECE && x->cmd.mode == EM_HOLD && legs_piece(x->cmd.ext)) {
         const StageActor *a = &s->actors[x->actor];
-        /* (not on the way to the seat they're about to cross them on) */
-        const StageAct *w = a->hasGoal && a->goalAct >= 0 ? &s->acts[a->goalAct] : NULL;
-        bool seatNext = w && w->live && (w->cmd.action == EA_SIT || w->cmd.action == EA_LIE || w->cmd.action == EA_KNEEL);
+        /* (not on the way to the seat, or the wall, they're about to cross them at) */
+        bool seatNext = false;
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !seatNext; i++) {
+            const StageAct *w = &s->acts[i];
+            seatNext = w->live && !w->ending && w->actor == x->actor && (w->phase == 0 || (a->hasGoal && a->goalAct == i)) &&
+                       (w->cmd.action == EA_SIT || w->cmd.action == EA_LIE || w->cmd.action == EA_KNEEL || w->cmd.action == EA_LEAN);
+        }
         if (a->post.kind == SP_STAND && !seatNext && (a->speed > 0.3f || (a->prevPost.kind == SP_SIT && a->postT < a->postDur + 0.2f)))
             act_end(s, x, 0.35f);
     }
@@ -7085,6 +7105,66 @@ static void straighten(EmoteStage *s, int ai)
     a->prevPost = a->post;
 }
 
+/* Legs crossed. On a seat one thigh lies over the other, the shin hanging down past its knee (or
+ * the ankle rests on it: ankle_on_knee); on the floor both feet are drawn in under the knees; on
+ * their feet, or at the ankles, one foot stands across the other. What this sets are goals, before
+ * the hands' own acts, so the hands lie on the upper leg unless they've something to do. */
+static void apply_cross(StageActor *a, const StageAct *x)
+{
+    if (x->phase == 0 || x->w <= 0.0f || x->cmd.action != EA_PIECE) return;
+    CrossLegs how = cross_piece(x->cmd.ext);
+    if (how == CROSS_NONE || a->hasGoal || a->hop.on || !posed(a)) return;
+    const Character *c = a->ch;
+    const BodyMeasure *m = &c->measure;
+    float sc = m->s, w = x->w, A = rig_bind(c, BONE_FOOT_L).y;
+    int up = x->side == 0 ? 0 : 1, lo = 1 - up;                /* the leg on top, and the one under it */
+    float sg = rig_sg(up);
+    Vector3 hipU = rig_jpos(a->world, RIG_THIGH[up]), hipL = rig_jpos(a->world, RIG_THIGH[lo]);
+    float thigh = vlen(c->skel.bones[RIG_SHIN[up]].bindOffset), shin = vlen(c->skel.bones[RIG_FOOT[up]].bindOffset);
+    if (a->post.kind == SP_SIT && how != CROSS_ANKLES) {
+        /* the lower leg stands as it does sitting, straight under its knee */
+        Vector3 footL = a->foot[lo].on ? a->foot[lo].p : v3(-sg * m->hipHalf * 0.5f, A, hipL.z + thigh);
+        Vector3 kneeL = v3(footL.x, hipL.y - 0.01f * sc, hipL.z + thigh * 0.95f);
+        if (how == CROSS_KNEE) {
+            /* the ankle on the other knee, this one out to the side */
+            Vector3 ank = vadd(kneeL, v3(sg * 0.03f * sc, m->thighR + m->calfR * 0.75f, -0.05f * sc));
+            set_goal(&a->foot[up], ank, v3(sg * 1.0f, 0.25f, 0.55f), v3(sg * 0.75f, 0.6f, 0.1f), v3(-sg * 0.25f, 0.25f, 1), w);
+            set_goal(&a->hand[up], vadd(ank, v3(sg * 0.13f * sc, m->calfR + 0.03f * sc, 0)), v3(sg * 0.8f, -0.2f, -0.6f), v3(0, -1, 0),
+                     v3(-sg * 0.4f, 0, 1), w * 0.85f);
+            return;
+        }
+        Vector3 over = vadd(kneeL, v3(sg * 0.015f * sc, m->thighR * 1.75f, 0.01f * sc));
+        Vector3 knee = vadd(hipU, vmul(vnorm(vsub(over, hipU)), thigh));
+        Vector3 ank = vadd(knee, vmul(vnorm(v3(-sg * 0.30f, -0.88f, 0.36f)), shin));
+        set_goal(&a->foot[up], ank, vsub(knee, hipU), v3(0, 0.8f, 0.45f), v3(-sg * 0.25f, -0.45f, 1), w);
+        if (a->post.hands) return;                              /* (they grip the edge they sit on) */
+        for (int h = 0; h < 2; h++) {
+            Vector3 at = Vector3Lerp(hipU, knee, h == up ? 0.62f : 0.80f);
+            set_goal(&a->hand[h], vadd(at, v3(rig_sg(h) * 0.035f * sc, m->thighR * 0.92f + (h == up ? 0.0f : 0.022f) * sc, 0)),
+                     v3(rig_sg(h) * 0.8f, -0.15f, -0.6f), v3(0, -1, 0), v3(-rig_sg(h) * 0.75f, -0.1f, 0.7f), w * 0.85f);
+        }
+        return;
+    }
+    if (a->post.kind == SP_SIT_FLOOR && how != CROSS_ANKLES) {
+        /* the knees out to the sides and low, each foot under the other shin */
+        for (int h = 0; h < 2; h++) {
+            float g = rig_sg(h);
+            set_goal(&a->foot[h], v3(-g * 0.13f * sc, m->calfR + 0.015f * sc, hipU.z + (h == up ? 0.30f : 0.21f) * sc),
+                     v3(g * 1.0f, 0.22f, 0.45f), v3(g * 0.75f, 0.45f, 0.1f), v3(-g * 0.9f, 0, 0.45f), w);
+            set_goal(&a->hand[h], v3(g * (m->hipHalf + 0.13f * sc), hipU.y + 0.10f * sc, hipU.z + thigh * 0.62f),
+                     v3(g * 0.8f, -0.1f, -0.6f), v3(0, -1, 0), v3(g * 0.2f, -0.2f, 1), w * 0.85f);
+        }
+        return;
+    }
+    if (a->post.kind != SP_SIT && a->post.kind != SP_SIT_FLOOR && a->post.kind != SP_STAND &&
+        a->post.kind != SP_LEAN_BACK && a->post.kind != SP_LEAN_EDGE) return;
+    /* at the ankles: one foot over in front of the other */
+    if (!a->foot[lo].on || !a->foot[up].on) return;
+    Vector3 under = a->foot[lo].p, at = v3(under.x - sg * 0.055f * sc, under.y, under.z + 0.10f * sc);
+    if (a->post.kind == SP_SIT_FLOOR) at = v3(under.x - sg * 0.02f * sc, under.y + 0.05f * sc, under.z + 0.02f * sc);
+    set_goal(&a->foot[up], at, v3(sg * 0.1f, 0.2f, 1), v3(0, 1, 0), v3(-sg * 0.1f, 0, 1), w);
+}
+
 /* legs: foot goals, before the IK */
 static void apply_legs(EmoteStage *s, StageActor *a, StageAct *x)
 {
@@ -7474,6 +7554,7 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
         if (q->hand == 2) { if (h == 0) held_goal(a, pi, q, 2, 1.0f); }
         else held_goal(a, pi, q, h, 1.0f);
     }
+    for (int i = 0; i < n; i++) apply_cross(a, acts[i]);
     for (int i = 0; i < n; i++) apply_limbs(s, a, acts[i], p);
     for (int i = 0; i < n; i++) apply_legs(s, a, acts[i]);
     apply_manip(s, ai, p, true);

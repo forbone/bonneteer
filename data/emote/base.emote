@@ -284,6 +284,18 @@ piece knees_together length=0.6 hold add fade=0.5
     key 0.60 thigh          0    2    6
 end
 
+# legs crossed, ankles crossed, an ankle up on the other knee: where the feet go depends on what
+# they're sitting on (or standing), so the stage poses these itself, by name
+piece cross_legs length=0.7 hold add fade=0.6
+    key 0.00 thigh          0    0    0
+end
+piece cross_ankles length=0.6 hold add fade=0.5
+    key 0.00 thigh          0    0    0
+end
+piece ankle_on_knee length=0.7 hold add fade=0.6
+    key 0.00 thigh          0    0    0
+end
+
 # blowing a kiss: the fingers to the lips, then the hand sweeps out toward them, opening
 piece blow_kiss length=1.9 once face=smile fade=0.2
     key 0.00 upperarm.r    -2    0    0
@@ -2518,18 +2530,24 @@ phrase #thigh|leg|knee part|spread|open|widen|splay|fall_open|fall_apart|ease_ap
 # "letting her thighs fall wider", "her knees drift further apart"
 phrase #thigh|leg|knee fall|drop|drift|slide|ease|sag|loll wider|wide|further|open|apart|outward  =>  knees_apart hold
 phrase #thigh|leg|knee ?slightly|wide|further|a_little apart|spread|open|wide|splayed|parted  =>  knees_apart hold
-phrase press|squeeze|clamp|close|draw|clench|pin|lock|cross #thigh|knee|leg ?together|shut|tight|tightly|around|at_the_ankle  =>  knees_together own hold
+phrase press|squeeze|clamp|close|draw|clench|pin|lock #thigh|knee|leg ?together|shut|tight|tightly|around  =>  knees_together own hold
+phrase cross|recross|re-cross #thigh|knee|leg ?over|across ?#other|leg|knee|thigh  =>  cross_legs own hold
+phrase cross|recross|re-cross|hook|lock #ankle|foot|feet ?over|across|behind ?#other|ankle  =>  cross_ankles own hold
+phrase cross #thigh|knee|leg ?loosely|neatly at #ankle  =>  cross_ankles own hold
+phrase prop|rest|set|balance|put|lay|place|cross|hook|drape|settle #ankle|foot|heel|boot on|upon|over|across|atop #knee|thigh  =>  ankle_on_knee own hold
 # a leg against someone else's: right up close (the same words about her own two are the next one)
 phrase #thigh|knee|leg|hip press|rest|settle|brush|bump|nudge ?warm|warmly|firmly|lightly|gently ?up against @P  =>  approach others need_target near=0.34 gaze once
 phrase press|rest|nudge|settle|bump #thigh|knee|leg|hip ?warm|warmly|firmly|lightly|gently ?barely ?up against @P  =>  approach others need_target near=0.34 gaze once
-phrase #thigh|knee|leg press|squeeze|clamp|close|clench|tighten|lock|snap|cross together|shut|around|tight|tighter|against  =>  knees_together hold
-phrase uncross #leg|knee|ankle  =>  knees_together stop
+phrase #thigh|knee|leg press|squeeze|clamp|close|clench|tighten|lock|snap together|shut|around|tight|tighter|against  =>  knees_together hold
+phrase uncross #leg|knee|ankle  =>  cross_legs stop
 
 phrase hook|wrap|lock|curl|twine|wind|hitch|drape|throw|loop #leg|ankle|thigh|knee|calf|heel|foot around|about|over|behind|across @T  =>  place part=foot foot need_target hold
 # a wide stance: "plants her feet", "boots planted wide"
 phrase plant|set|brace|spread|square #foot|feet|boot|heel|leg|stance ?wide|apart|firmly|squarely  =>  stand hold
 phrase #foot|feet|boot|heel|leg plant|brace|set|spread|square ?wide|apart|firmly|squarely  =>  stand hold
-phrase #leg|knee|ankle cross|crossed  =>  knees_together hold
+phrase #leg|knee|thigh cross|crossed  =>  cross_legs hold
+phrase #ankle|foot|feet cross|crossed  =>  cross_ankles hold
+phrase #leg|knee cross|crossed at #ankle  =>  cross_ankles hold
 phrase #leg|foot|feet|heel|boot swing|dangle|kick|bounce  =>  sway i=0.5 loop
 phrase balance ?#{SELFW} ?on|there|carefully #foot|toe|heel|leg|ball  =>  sway i=0.4 loop
 
@@ -2772,7 +2790,9 @@ phrase #hand|finger|fist|palm|claw twitch|curl|flex|clench|uncurl|itch|tighten|l
 phrase #arm|hand fall|drop|hang|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  nothing
 phrase let|allow #arm|hand fall|drop|hang|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  nothing
 # a leg over the other, a knee drawn up: how they sit, not a step anywhere
-phrase #leg|ankle|knee cross|hook|drape over|across|atop  =>  knees_together hold
+phrase #leg|knee|thigh cross|hook|drape|throw|sling over|across|atop  =>  cross_legs hold
+phrase #ankle|foot cross|hook over|across|atop  =>  cross_ankles hold
+phrase #ankle|foot|boot rest|prop|balance|cross|lie on|upon|over|across|atop #knee|thigh  =>  ankle_on_knee own hold
 phrase #knee|leg draw|pull|tuck|bring|bend|hitch up ?to|toward|towards ?#chest  =>  nothing
 phrase #hand|palm|finger|fingertip|arm on|upon|against|over|around|at|across @T  =>  place need_target hold
 # "her fingers still resting in Nyra's hair", "lets it rest lightly on top of her head"
@@ -3021,7 +3041,8 @@ phrase rest|prop|plant|put|place|set|lean|brace #elbow|forearm on|upon|against #
 phrase #elbow|forearm ?rest|prop|plant|brace|sit on|upon|against #knee|thigh  =>  slump own hold
 phrase #chin|cheek|jaw ?rest|prop|sit|cup|cradle in|on|upon|against #hand|palm|fist  =>  think own hold
 phrase sit|kneel|crouch|squat on #heel|haunch  =>  crouch hold
-phrase sit ?down|back ?cross-legged|crosslegged on|upon @O  =>  sit need_target hold
+phrase sit ?down|back on|upon @O  =>  sit need_target hold
+phrase sit|settle|drop|sink|plop|perch|slide|lower|curl ?#{SELFW} ?down|back|up cross-legged|crosslegged ?on|upon|onto|atop|in ?@O  =>  sit hold + cross_legs
 # lounging against something: leaning on it, not sitting
 phrase lounge|loll|slouch|sprawl|recline|slump|sag|lean|rest|settle ?#{SELFW} ?back|lazily|idly|casually|heavily against @O  =>  lean rel=against need_target hold
 phrase land|alight ?lightly|softly|quietly|heavily on|onto|upon|atop @O  =>  sit need_target hold
@@ -3033,7 +3054,9 @@ phrase take|grab|find|claim #seat ?on|at|upon|in|beside|next_to ?@O  =>  sit hol
 phrase sit|settle|plop|perch|drop|sink ?down|back next_to|beside|by|alongside|close_to @T on|upon|at|onto @O  =>  sit rel=next_to need_target hold
 phrase sit|settle|plop|perch|drop|sink ?down next_to|beside|by|near|alongside|close_to|opposite|across_from @T  =>  sit rel=next_to need_target hold
 phrase sit|drop|sink|collapse|plop|slide|slump|settle ?down ?to|on|onto #floor|ground  =>  sit hold
-phrase sit ?down|up ?cross-legged|crosslegged  =>  sit hold
+phrase sit ?down|up  =>  sit hold
+phrase sit|settle|drop|sink|plop ?down cross-legged|crosslegged next_to|beside|by|alongside|opposite|across_from|in_front_of|before @T  =>  sit rel=next_to need_target hold + cross_legs
+phrase sit|settle|lounge ?down|back ?on|in|upon|onto ?@O with #ankle|foot|heel on|upon|over|across #knee|thigh  =>  sit hold + ankle_on_knee
 phrase sit back  =>  lean dir=back hold
 phrase sit ?up straighter|straight|taller|tall|erect  =>  sit hold + stand_tall
 phrase sit|settle back down  =>  sit hold

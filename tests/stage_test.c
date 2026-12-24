@@ -593,9 +593,10 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
     bool ok;
     /* "head near Wren hips 0.35": one part of one to a part of another (the nearer of two hands
      * or feet) */
-    static const char *const PN[] = { "head", "hips", "chest", "hand", "foot", "mouth", "groin", NULL };
+    static const char *const PN[] = { "head", "hips", "chest", "hand", "foot", "mouth", "groin", "knee", NULL };
     static const int PB[][2] = { { BONE_HEAD, BONE_HEAD }, { BONE_PELVIS, BONE_PELVIS }, { BONE_CHEST, BONE_CHEST },
-                                 { BONE_HAND_L, BONE_HAND_R }, { BONE_FOOT_L, BONE_FOOT_R }, { BONE_HEAD, BONE_HEAD }, { BONE_PELVIS, BONE_PELVIS } };
+                                 { BONE_HAND_L, BONE_HAND_R }, { BONE_FOOT_L, BONE_FOOT_R }, { BONE_HEAD, BONE_HEAD }, { BONE_PELVIS, BONE_PELVIS },
+                                 { BONE_SHIN_L, BONE_SHIN_R } };
     int pa = -1, pb = -1, m0, m1, m2, m3;
     const char *w0 = word(rest, &m0), *w1 = word(w0 + m0, &m1), *w2 = word(w1 + m1, &m2), *w3 = word(w2 + m2, &m3);
     if (m1 == 3 && !strncmp(w1, "not", 3)) {
@@ -619,9 +620,10 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
         if (w3[m3]) lim = (float)atof(w3 + m3);
         float d = 1e9f;
         /* (the mouth and the groin: the points on the body the stage aims a contact at) */
-        static const EmotePart SURF[] = { EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_MOUTH, EP_GROIN };
+        static const EmotePart SURF[] = { EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_MOUTH, EP_GROIN, EP_NONE };
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < 2; j++) {
+                if (ai == bi && i == j && !SURF[pa]) continue;   /* one's own: the other side's (an ankle on the other knee) */
                 Vector3 u = SURF[pa] ? emote_stage_part_point(st, ai, SURF[pa], i) : joint(a, PB[pa][i]);
                 Vector3 v = SURF[pb] ? emote_stage_part_point(st, bi, SURF[pb], j) : joint(&st->actors[bi], PB[pb][j]);
                 d = fminf(d, Vector3Distance(u, v));

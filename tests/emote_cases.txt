@@ -2668,7 +2668,7 @@ Dorran catches Sela's grin with a cool glance. Then he returns Sela's smile.
 *She sits on the bench, one leg crossed over the other.*
 @expect
 [1] Mira sit t=bench hold
-[1] Mira knees_together hold
+[1] Mira cross_legs hold
 @end
 
 @case pair-knee-drawn-up
@@ -7712,7 +7712,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Her hand doesn't rest on his arm.**
+*Her hand doesn't rest on his arm.*
 @expect
 @end
 
@@ -7720,7 +7720,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Her eyes don't widen.**
+*Her eyes don't widen.*
 @expect
 @end
 
@@ -7728,7 +7728,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Mira's smile doesn't falter.**
+*Mira's smile doesn't falter.*
 @expect
 @end
 
@@ -7736,7 +7736,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Her eyes never leave his face.**
+*Her eyes never leave his face.*
 @expect
 [1] Mira look t=William.face hold
 @end
@@ -7745,7 +7745,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Her eyes drop, not to his face, but to the floor.**
+*Her eyes drop, not to his face, but to the floor.*
 @expect
 [1] Mira look t=dir:down hold
 [1] Mira look t=floor hold
@@ -7755,7 +7755,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Mira stops nearby. One hand rests on her sash, fingers drumming once.**
+*Mira stops nearby. One hand rests on her sash, fingers drumming once.*
 @expect
 [1] Mira arms hips side=r hold
 [1] Mira pat eff=finger i=0.4 n=1 loop
@@ -7765,7 +7765,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**William pulls her close. One hand rests on her hip.**
+*William pulls her close. One hand rests on her hip.*
 @expect
 [1] William pull t=Mira once
 [1] William look t=Mira hold +
@@ -7776,7 +7776,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**She stops a few feet away, arms folding under her chest.**
+*She stops a few feet away, arms folding under her chest.*
 @expect
 [1] Mira arms crossed hold
 @end
@@ -7785,7 +7785,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**A small, knowing smile tugs at her mouth.**
+*A small, knowing smile tugs at her mouth.*
 @expect
 [1] Mira express smile i=0.6 once
 @end
@@ -7812,7 +7812,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**His lips press into a thin line, and he crosses his arms.**
+*His lips press into a thin line, and he crosses his arms.*
 @expect
 [1] William express frown i=0.42 hold
 [1] William arms crossed hold
@@ -7822,7 +7822,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Her gaze drags over you like she's appraising a blade.**
+*Her gaze drags over you like she's appraising a blade.*
 @expect
 [1] Mira look t=You hold
 @end
@@ -7831,7 +7831,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**She takes the mug like it might bite her.**
+*She takes the mug like it might bite her.*
 @expect
 [1] Mira hold t=mug hold
 @end
@@ -7850,7 +7850,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**William sits up straighter.**
+*William sits up straighter.*
 @expect
 [1] William sit hold
 [1] William stand_tall hold
@@ -7860,7 +7860,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**She tilts her head, that one stubborn strand bobbing with the motion.**
+*She tilts her head, that one stubborn strand bobbing with the motion.*
 @expect
 [1] Mira tilt_head once
 @end
@@ -7869,7 +7869,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Her eyes squeeze shut before she forces them open again.**
+*Her eyes squeeze shut before she forces them open again.*
 @expect
 [1] Mira express closed hold
 [2] Mira express neutral once
@@ -7879,7 +7879,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Her green eyes linger on your face, reading every flinch and blush.**
+*Her green eyes linger on your face, reading every flinch and blush.*
 @expect
 [1] Mira look t=You.face hold
 [1] Mira look hold
@@ -7889,7 +7889,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**A faint crease appears between her brows.**
+*A faint crease appears between her brows.*
 @expect
 [1] Mira express frown i=0.27 hold
 @end
@@ -7898,7 +7898,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Mira waits a moment longer, one gloved hand pressing to her chest as she steadies her breathing.**
+*Mira waits a moment longer, one gloved hand pressing to her chest as she steadies her breathing.*
 @expect
 [1] Mira arms heart side=r hold
 [1] Mira heavy_breathing i=0.6 loop
@@ -7908,7 +7908,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Mira stays against the wall a moment longer.**
+*Mira stays against the wall a moment longer.*
 @expect
 [1] Mira lean t=wall rel=against hold
 @end
@@ -7917,7 +7917,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**His hand slides from the table to grip your wrist.**
+*His hand slides from the table to grip your wrist.*
 @expect
 [1] William place eff=hand t=You.forearm hold
 [1] William look t=You hold +
@@ -7927,7 +7927,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**The iron bars groan, then rattle as they sink back into the floor, clearing the way.**
+*The iron bars groan, then rattle as they sink back into the floor, clearing the way.*
 @expect
 @end
 
@@ -7935,7 +7935,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**William takes hold of your wrist, just enough to draw you in until you're standing beside him.**
+*William takes hold of your wrist, just enough to draw you in until you're standing beside him.*
 @expect
 [1] William hold t=You.forearm hold
 [1] William look t=You hold +
@@ -7947,7 +7947,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**One hand settles on her back, keeping her bent over the barrel.**
+*One hand settles on her back, keeping her bent over the barrel.*
 @expect
 [1] William place eff=hand t=Mira.back hold
 @end
@@ -7956,7 +7956,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Mira grabs the front of his robe and pulls him close.**
+*Mira grabs the front of his robe and pulls him close.*
 @expect
 [1] Mira hold t=William.chest hold
 [1] Mira look t=William hold +
@@ -7967,7 +7967,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**Mira grabs her cloak.**
+*Mira grabs her cloak.*
 @expect
 [1] Mira touch eff=hand t=floor once
 [2] Mira study_thing once
@@ -7977,7 +7977,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker Mira
 @text
-**A low sound escapes her, half a laugh.**
+*A low sound escapes her, half a laugh.*
 @expect
 [1] Mira laugh i=0.55 once
 @end
@@ -7986,7 +7986,7 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**William lets out a broken, shaking groan, his head falling back against the stone.**
+*William lets out a broken, shaking groan, his head falling back against the stone.*
 @expect
 [1] William sigh once
 [1] William lean t=wall hold
@@ -7996,7 +7996,75 @@ I can't not take a quick glance at William.
 @cast You player they; William he; Mira she aliases=the_elf|elf
 @speaker William
 @text
-**William laughs. As the words leave him, the iron bars sink back into the stone, leaving the way open.**
+*William laughs. As the words leave him, the iron bars sink back into the stone, leaving the way open.*
 @expect
 [1] William laugh once
+@end
+
+@case crosses-her-legs
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She crosses her legs.*
+@expect
+[1] Mira cross_legs hold
+@end
+
+@case crosses-ankles-leaning
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*He leans against the wall, one ankle crossed over the other.*
+@expect
+[1] William lean t=wall rel=against hold
+[1] William cross_ankles hold
+@end
+
+@case cross-legged-on-the-floor
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sits cross-legged on the floor.*
+@expect
+[1] Mira sit t=floor hold
+[1] Mira cross_legs hold
+@end
+
+@case cross-legged-beside
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She settles cross-legged beside William.*
+@expect
+[1] Mira sit t=William rel=next_to hold
+[1] Mira cross_legs hold
+@end
+
+@case ankle-on-his-knee
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*He sits on the stool with an ankle on his knee.*
+@expect
+[1] William sit t=stool hold
+[1] William ankle_on_knee hold
+@end
+
+@case crosses-at-the-ankles
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She crosses her legs at the ankles.*
+@expect
+[1] Mira cross_ankles hold
+@end
+
+@case uncrosses-her-legs
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She uncrosses her legs and gets up.*
+@expect
+[1] Mira cross_legs stop
+[1] Mira stand hold
 @end

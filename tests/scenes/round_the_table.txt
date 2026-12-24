@@ -29,7 +29,7 @@ NARRATOR:
 ? - Mira sit t=ceiling
 ? - You sit
 ? Mira sitting (crate)
-? + Mira knees_together
+? + Mira cross_legs
 
 NARRATOR:
 *Mira slides off the crate and starts a slow circle around you. Then she's suddenly at your side, her voice low.*

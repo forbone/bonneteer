@@ -1,0 +1,41 @@
+# Legs crossed, whichever way what they sit or stand on allows, and undone by getting up.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   Mira (female, she/her), wandering swordmaster
+#   William (male, he/him), retired smuggler who came back
+
+NARRATOR:
+*Mira sits on the bench and crosses her legs, breathing hard.*
+? Mira sitting (bench)
+? + Mira cross_legs
+? Mira foot near Mira knee 0.45
+? Mira hand near Mira knee 0.25
+
+NARRATOR:
+*William leans against the wall beside the door, one ankle crossed over the other.*
+? + William cross_ankles
+? William leaning back
+? William foot near William foot 0.2
+
+NARRATOR:
+*Mira uncrosses her legs and stands up.*
+? + Mira cross_legs stop
+? Mira standing
+
+NARRATOR:
+*She steps away from the bench and sits down cross-legged on the floor.*
+? Mira sitting on the floor
+? + Mira cross_legs
+? Mira foot near Mira knee 0.3
+? Mira foot near Mira foot 0.35
+
+NARRATOR:
+*William pushes off the wall, drops onto the stool and rests one ankle on his knee.*
+? William sitting (stool)
+? William foot near William knee 0.25
+? - William lean
+
+NARRATOR:
+*He gets up and walks to the table.*
+? William standing
