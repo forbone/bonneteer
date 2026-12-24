@@ -59,7 +59,9 @@
 #   rel     to next_to behind front away around between past, and: on (sit on someone: astride
 #           their lap, or over them lying down), against (push someone against the wall behind
 #           them), down (push someone down onto the floor; holding a part of someone: push it
-#           down), up (holding a part of someone: lift it)
+#           down), up (holding a part of someone: lift it; holding someone, no part said: up
+#           off their feet, in their arms, and carried along until they're let go), behind
+#           (holding someone's arm or hand: twisted up behind their back)
 #   flags   gaze (also look at the target), need_target (only counts with a target),
 #           self (no target: aimed at their own body), foot, both, one (one of a pair: "takes a
 #           knee" kneels on one, kneeling is otherwise on both), each_other, stopping,
@@ -1256,10 +1258,19 @@ phrase check|feel|take|find ?for|at @P for #pulse  =>  touch others need_target 
 phrase check|feel|take|find ?for #pulse ?at|on|in ?@P  =>  touch tpart=neck context gaze once
 phrase restrain|subdue|detain @A ?with|by ?@E  =>  hold tpart=arm both need_target gaze hold
 phrase trip @A ?up|over  =>  kick tpart=leg i=0.6 need_target gaze once
+phrase twist|wrench|bend|force|yank|pin|pull|hold|tie|bind|draw|wrap @P ?up|together|back|high behind #back  =>  hold rel=behind others need_target gaze hold
 phrase swing|slash|thrust|stab|hack|lunge|jab|cut ?#{WEAPON} ?hard|wildly|down ?at|toward|towards|into @T ?with ?#{WEAPON}  =>  strike need_target gaze once
 phrase stab|slash|run_through @A ?with|in|across|through ?@Q  =>  strike need_target gaze once
 phrase follow|trail|tail|shadow|accompany @A ?closely|silently|quietly|slowly|eagerly|out|in|inside|outside|along|down|up|around|over|back  =>  move rel=behind near=0.9 need_target gaze hold
 phrase dance|waltz|sway ?slowly|close|together|around with|against @A ?around|across ?@O  =>  dancing need_target
+
+# ---- picking someone up and carrying them; leading and dragging them
+phrase carry|lug|haul @A ?in|over|on ?#arm|shoulder|back  =>  hold rel=up need_target gaze hold
+phrase lift|scoop|sweep|pick|gather|hoist|heave|haul|swing @A ?bodily|easily|effortlessly|gently ?up ?bodily|easily|effortlessly|gently  =>  hold rel=up need_target gaze hold
+phrase lift|scoop|sweep|pick|gather|hoist|heave|haul|swing|take|catch @A ?up ?off|into|in|over|from|onto #arm|foot|feet|ground|floor|shoulder  =>  hold rel=up need_target gaze hold
+phrase throw|sling|toss|hoist|heave|drape @A over #shoulder  =>  hold rel=up need_target gaze hold
+phrase carry|bear|lug|haul|whisk|sweep|bring @A ?back|over|away|off|gently|up to|over_to|toward|towards|into|across|onto|through|out_of|across_to @O  =>  hold rel=up need_target gaze hold
+phrase set|put|lower|let @A ?gently|carefully|back down ?gently|carefully|again|on ?her|his|their ?#foot|feet  =>  release need_target once
 
 # ---- over the table, and at it
 phrase hunch|stoop|double|huddle|curl|crouch ?low|down|forward over @O  =>  lean rel=front need_target hold
@@ -2121,6 +2132,7 @@ phrase sway|melt|sink|mold|mould|curve|arch|slump|sag ?#{SELFW} ?closer|close|in
 phrase push|shove|press|pin|force|slam|back|crowd|drive|shoulder @A ?back|backward|backwards|up|hard|firmly ?against|into|to @O  =>  push rel=against need_target gaze once
 phrase walk @A back|backward|backwards|up ?against|into|to @O  =>  push rel=against need_target gaze once
 phrase walk @A against @O  =>  push rel=against need_target gaze once
+phrase walk|see|show|march|accompany @A ?back|over|across|out to|toward|towards|over_to|up_to|into|through @O  =>  pull tpart=arm i=0.5 need_target gaze once
 phrase pin @A ?down|back|in_place|there ?against|to|on|beneath|under ?@O  =>  push rel=against need_target gaze hold
 # "pulls you down onto the stool beside him", "shoves him onto the chest": onto that (they sit on
 # it, or lie on a bed: the parser's posture_props)

@@ -3330,6 +3330,8 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 @expect
 [1] Mira pull t=William once
 [1] Mira look t=William hold +
+[2] Mira retreat i=1.5 once +
+[2] William move t=Mira rel=to near=0.6 hold +
 @end
 
 @case leaves-the-room
@@ -4230,4 +4232,110 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [2] Mira move t=William rel=to spd=0.85 hold
 [2] Mira look t=William hold +
 [3] Mira give t=William obj=mug once
+@end
+
+# picked up, carried, laid down; led and dragged
+
+@case do-picks-him-up
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She picks William up.*
+@expect
+[1] Mira hold t=William rel=up hold
+[1] Mira look t=William hold +
+@end
+
+@case do-carries-to-door
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She picks William up and carries him to the door.*
+@expect
+[1] Mira hold t=William rel=up hold
+[1] Mira look t=William hold +
+[2] Mira move t=door rel=to hold
+@end
+
+@case do-carries-onto-bench
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She carries William to the bench and lays him down on it.*
+@expect
+[1] Mira hold t=William rel=up hold
+[1] Mira look t=William hold +
+[2] Mira move t=bench rel=to hold
+[2] Mira push t=William obj=bench rel=down once
+[2] William lie t=bench hold
+[2] Mira look t=William hold +
+@end
+
+@case do-lifts-onto-table
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She lifts William onto the table.*
+@expect
+[1] Mira hold t=William rel=up hold
+[1] Mira look t=William hold +
+[2] Mira move t=table rel=to hold
+[3] William sit t=table hold
+@end
+
+@case do-sets-him-down
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sweeps William off his feet, then sets him down.*
+@expect
+[1] Mira hold t=William rel=up hold
+[1] Mira look t=William hold +
+[2] Mira release t=William once
+@end
+
+@case do-leads-to-table
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She leads William to the table.*
+@expect
+[1] Mira pull t=William once
+[1] Mira look t=William hold +
+[2] Mira move t=table rel=to hold +
+[2] William move t=table rel=to hold +
+@end
+
+@case do-walks-to-door
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She walks William to the door.*
+@expect
+[1] Mira pull t=William.arm obj=door i=0.5 once
+[1] Mira look t=William hold +
+[2] Mira move t=door rel=to hold +
+[2] William move t=door rel=to hold +
+@end
+
+@case do-drags-to-door
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She drags William to the door.*
+@expect
+[1] Mira pull t=William once
+[1] Mira look t=William hold +
+[2] Mira move t=door rel=to hold +
+[2] William move t=door rel=to hold +
+@end
+
+@case do-arm-behind-back
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She twists William's arm behind his back.*
+@expect
+[1] Mira hold t=William.arm rel=behind hold
+[1] Mira look t=William hold +
 @end

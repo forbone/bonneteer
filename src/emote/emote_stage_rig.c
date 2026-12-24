@@ -723,6 +723,25 @@ static void posture_full(const Character *c, const StagePostureState *ps, Pose *
             }
             break;
         }
+        if (ps->perch == 3) {
+            /* in someone's arms: lying back across them, their arms under the back and the knees
+             * (they stand to the left), the near arm round their neck */
+            t->local[BONE_PELVIS].t = v3(anchorM.x, ps->height - b.Hj, anchorM.z);
+            set_rot(t, BONE_PELVIS, -58, 0, 0);
+            set_rot(t, BONE_SPINE, 8, 0, 0);
+            set_rot(t, BONE_CHEST, 10, 0, 0);
+            set_rot(t, BONE_NECK, 10, 12, 0);
+            set_rot(t, BONE_HEAD, 6, 16, 0);
+            for (int side = 0; side < 2; side++) {
+                set_rot(t, RIG_THIGH[side], -44 - 4 * side, 0, rig_sg(side) * -2.0f);
+                set_rot(t, RIG_SHIN[side], 80 - 10 * side, 0, 0);
+                set_rot(t, RIG_FOOT[side], 24, 0, 0);
+            }
+            feet_of(c, t, foot);
+            goal(&hand[0], v3(anchorM.x + 0.27f * s, m->shoulderY + 0.03f * s, anchorM.z - 0.13f * s), v3(0.7f, -0.2f, -0.6f), v3(-0.6f, -0.6f, 0), v3(0.3f, -0.1f, 1), 1.0f);
+            goal(&hand[1], v3(anchorM.x + 0.02f * s, ps->height + 0.2f * s, anchorM.z + 0.02f * s), v3(-0.8f, 0.2f, -0.4f), v3(0, -1, 0), v3(0.6f, 0, 0.6f), 1.0f);
+            break;
+        }
         /* astride someone: a knee down either side of them (on the floor, or on the bench they sit
          * on), the pelvis on their lap or their hips, leaning in a little */
         float under = ps->under;

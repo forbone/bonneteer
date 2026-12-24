@@ -4953,29 +4953,73 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         }
     }
 
-    /* "leads her to the table", "guides him over to the bed": both of them go there */
-    if (made > 0) {
-        int pullAt = -1, dest = -1;
+    /* "leads her to the table", "pulls him toward the door": both of them go there. "carries him to
+     * the bed": the one carrying does, once he's up in their arms; "... onto the bed", "lifts him onto
+     * the table": and puts him down on it */
+    if (made > 0 || matched > 0) {
+        int pullAt = -1, liftAt = -1, dest = -1;
         for (int i = x->clauseCmd0; i < x->out->count; i++) {
             const EmoteCmd *q = &x->out->cmds[i];
-            if (q->action == EA_PULL && q->target.kind == ER_ACTOR && q->target.id != q->actor && q->actor >= 0) pullAt = i;
+            if (q->target.kind != ER_ACTOR || q->target.id == q->actor || q->actor < 0 || q->mode == EM_STOP) continue;
+            if (q->action == EA_PULL) pullAt = i;
+            if (q->action == EA_HOLD && q->rel == EREL_UP && (q->target.part == EP_NONE || q->target.part == EP_BODY)) liftAt = i;
         }
-        bool lead = false;
-        for (int i = t0; i < t1 && pullAt >= 0 && !lead; i++) {
+        /* "picks him up and carries him to the door": he's up already */
+        static const char *const CARRY[] = { "carry", "bear", "bring", "take", "lug", "haul", NULL };
+        for (int i = x->out->count - 1; i >= 0 && liftAt < 0 && ns > 0; i--) {
+            const EmoteCmd *q = &x->out->cmds[i];
+            if (q->action != EA_HOLD || q->rel != EREL_UP || q->mode == EM_STOP || q->actor != subj[0] || q->target.kind != ER_ACTOR ||
+                q->target.id == q->actor || q->target.part != EP_NONE) continue;
+            for (int t = t0; t < t1 && liftAt < 0; t++)
+                for (int k = 0; CARRY[k]; k++) if (lem_has(&x->tok[t].lem, CARRY[k])) liftAt = i;
+        }
+        bool lead = false, haul = false, drag = false, onto = false, across = false;
+        for (int i = t0; i < t1 && pullAt >= 0; i++) {
+            across |= !strcmp(x->tok[i].w, "across") || !strcmp(x->tok[i].w, "along");
             static const char *const LEAD[] = { "lead", "guide", "usher", "steer", "walk", "take", "bring", "escort", NULL };
+            static const char *const HAUL[] = { "pull", "drag", "draw", "tug", "haul", "tow", "march", "urge", NULL };
             for (int k = 0; LEAD[k] && !lead; k++) lead = lem_has(&x->tok[i].lem, LEAD[k]);
+            for (int k = 0; HAUL[k] && !haul; k++) haul = lem_has(&x->tok[i].lem, HAUL[k]);
+            drag |= lem_has(&x->tok[i].lem, "drag") || lem_has(&x->tok[i].lem, "haul");
         }
-        for (int k = cl->c0 + 1; k < cl->c1 && lead && dest < 0; k++) {
+        for (int k = cl->c0 + 1; k < cl->c1 && (lead || haul || liftAt >= 0) && dest < 0; k++) {
             const Chunk *c = &x->ch[k];
-            if (!(c->kind == 'n' && c->nk == NK_PROP && c->prop >= 0) || c->t0 < 1) continue;
+            bool door = c->kind == 'n' && c->nk == NK_SURFACE && c->surface == EMS_DOOR;
+            if ((!door && !(c->kind == 'n' && c->nk == NK_PROP && c->prop >= 0)) || c->t0 < 1) continue;
             const char *w = x->tok[c->t0 - 1].w;
+            bool on = !strcmp(w, "into") || !strcmp(w, "onto") || (liftAt >= 0 && (!strcmp(w, "on") || !strcmp(w, "in") || !strcmp(w, "upon")));
             if (!strcmp(w, "to") || !strcmp(w, "toward") || !strcmp(w, "towards") || !strcmp(w, "over_to") ||
-                !strcmp(w, "across_to") || !strcmp(w, "into") || !strcmp(w, "onto"))
+                !strcmp(w, "up_to") || !strcmp(w, "back_to") || !strcmp(w, "across_to") || (on && (lead || liftAt >= 0))) {
                 dest = k;
+                onto = on && !door && (x->cast->props[c->prop].flags & EMOTE_PROP_SEAT);
+            }
         }
-        if (dest >= 0) {
+        if (dest >= 0 && liftAt >= 0) {
+            EmoteCmd *up = &x->out->cmds[liftAt], q;
+            memset(&up->obj, 0, sizeof up->obj);
+            up->obj.id = -1;
+            q = *up;
+            EmoteCmd m;
+            cmd_init(&m, q.actor, EA_MOVE, EM_HOLD);
+            m.rel = EREL_TO;
+            m.target = ref_of(x, &x->ch[dest], q.actor);
+            m.clause = q.clause;
+            boundary(x);
+            emit(x, &m);
+            if (onto) {
+                const EmotePropDef *on = &x->cast->props[x->ch[dest].prop];
+                bool lie = (on->flags & EMOTE_PROP_LIE) && !strstr(on->name, "table") && !strstr(on->name, "desk") && !strstr(on->name, "counter");
+                cmd_init(&m, q.target.id, lie ? EA_LIE : EA_SIT, EM_HOLD);
+                m.target = ref_of(x, &x->ch[dest], q.target.id);
+                m.clause = q.clause;
+                boundary(x);
+                emit(x, &m);
+            }
+        } else if (dest >= 0) {
+            /* (a hand on them first, then off they go together) */
             EmoteCmd q = x->out->cmds[pullAt];
             int who[2] = { q.actor, q.target.id };
+            boundary(x);
             for (int j = 0; j < 2; j++) {
                 EmoteCmd m;
                 cmd_init(&m, who[j], EA_MOVE, EM_HOLD);
@@ -4985,6 +5029,23 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                 m.implied = true;
                 emit(x, &m);
             }
+        } else if (drag && across && pullAt >= 0) {
+            /* "drags him across the floor": backing off with him, him after them */
+            EmoteCmd q = x->out->cmds[pullAt], m;
+            boundary(x);
+            cmd_init(&m, q.actor, EA_RETREAT, EM_ONCE);
+            m.intensity = 1.5f;
+            m.clause = q.clause;
+            m.implied = true;
+            emit(x, &m);
+            cmd_init(&m, q.target.id, EA_MOVE, EM_HOLD);
+            m.rel = EREL_TO;
+            m.near = 0.6f;
+            m.target.kind = ER_ACTOR;
+            m.target.id = q.actor;
+            m.clause = q.clause;
+            m.implied = true;
+            emit(x, &m);
         }
     }
     /* "pulls him to his feet": up he gets */
@@ -7290,7 +7351,9 @@ static void posture_props(EmoteScript *out, const EmoteCast *cast, const char *t
                                      clause_has(text, &out->clauses[c->clause], (const char *const[]){ "onto", "upon", NULL })))) {
             static const char *const PULLW[] = { "pull", "pulls", "pulled", "pulling", "draw", "draws", "drew", "drawing", "tug",
                                                  "tugs", "tugged", "tugging", "ease", "eases", "eased", "easing", "guide", "guides",
-                                                 "guided", "guiding", "lower", "lowers", "lowered", "lowering", NULL };
+                                                 "guided", "guiding", "lower", "lowers", "lowered", "lowering", "set", "sets", "setting",
+                                                 "sit", "sits", "sat", "sitting", "seat", "seats", "seated", "seating", "perch", "perches",
+                                                 "perched", "perching", "plop", "plops", "plopped", "settle", "settles", "settled", NULL };
             bool pulled = c->clause >= 0 && c->clause < out->clauseCount && clause_has(text, &out->clauses[c->clause], PULLW);
             bool lie = !pulled && (cast->props[c->obj.id].flags & EMOTE_PROP_LIE);
             int who = c->target.id;

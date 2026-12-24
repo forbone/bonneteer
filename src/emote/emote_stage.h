@@ -137,7 +137,8 @@ typedef struct StagePostureState {
     Vector3 lieShift;    /* ... and where the pelvis goes, in the actor's model space */
     int onActor;         /* SP_STRADDLE: the stage actor they're on */
     int onPart, onSide;  /* ... the part the text named (EmotePart, EmoteSide), if any */
-    int perch;           /* ... 0 astride (lap, hips, chest), 1 on a knee or a thigh, 2 on the shoulders */
+    int perch;           /* ... 0 astride (lap, hips, chest), 1 on a knee or a thigh, 2 on the shoulders,
+                          * 3 up in their arms */
     float under;         /* SP_STRADDLE: what the knees rest on (a bench's top, or the floor: 0) */
     bool hands;          /* SP_LEAN_HANDS, sitting on a top: where the hands go (world), on the surface */
     Vector3 handAt[2];

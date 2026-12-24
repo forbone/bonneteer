@@ -1,0 +1,42 @@
+# Picked up, carried somewhere and put down; led, dragged and followed.
+# In the room: a table, a bench, a bed, a stool, a crate, a mug
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), wizard
+#   Mira (female, she/her), elf
+
+NARRATOR:
+Mira scoops William up into her arms.
+? + Mira hold t=William rel=up
+? William near Mira 0.6
+
+NARRATOR:
+She carries him to the bed and lays him down on it.
+? Mira near bed 1.5
+? William lying down (bed)
+
+NARRATOR:
+William sits up, then gets to his feet. Mira leads him to the table.
+? William near table 1.3
+? Mira near table 1.3
+
+NARRATOR:
+She lifts William onto the table.
+? William sitting (table)
+
+NARRATOR:
+William slides down off the table. Mira sweeps him off his feet, then sets him back down.
+? William standing
+
+NARRATOR:
+Mira walks to the door, and William follows her.
+? William near Mira 1.4
+
+NARRATOR:
+Mira drags William across the floor.
+? William near Mira 1.2
+
+NARRATOR:
+She twists his arm behind his back.
+? + Mira hold t=William.arm rel=behind
+? William near Mira 0.8
