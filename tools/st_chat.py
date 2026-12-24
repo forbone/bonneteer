@@ -400,7 +400,12 @@ NOT_NAMES = {'I', 'You', 'Your', 'Yours', 'She', 'He', 'Her', 'His', 'Him', 'The
              'Of', 'To', 'From', 'Into', 'This', 'That', 'There', 'Here', 'What', 'Who', 'Now', 'Still', 'Just',
              'NARRATOR', 'YOU', 'Victory', 'Narrator', 'No', 'Not', 'Yes', 'Oh', 'Ah', 'Good', 'One', 'Two',
              'Both', 'Each', 'Every', 'Something', 'Someone', 'Behind', 'Before', 'After', 'Across', 'Over',
-             'Under', 'Up', 'Down', 'Without', 'Instead', 'Somewhere', 'For', 'If', 'So', 'Too', 'Again', 'Even'}
+             'Under', 'Up', 'Down', 'Without', 'Instead', 'Somewhere', 'For', 'If', 'So', 'Too', 'Again', 'Even',
+             'Another', 'Other', 'Others', 'Either', 'Neither', 'Some', 'Any', 'All', 'Few', 'Many', 'Most', 'Several',
+             'Nothing', 'Everything', 'Nobody', 'Everyone', 'Everybody', 'Anyone', 'Three', 'Four', 'Once', 'Only',
+             'Slowly', 'Suddenly', 'Finally', 'Almost', 'Nearly', 'Perhaps', 'Maybe', 'Beneath', 'Between', 'Beyond',
+             'Above', 'Below', 'Against', 'Around', 'Toward', 'Towards', 'Through', 'Until', 'Outside', 'Inside',
+             'Where', 'Why', 'How', 'Which', 'Nor', 'Yet', 'Because', 'Though', 'Although', 'Since', 'Despite', 'Silence'}
 
 
 # The game describes each person in prose, from the CharacterDesc it built them with (its
@@ -607,10 +612,16 @@ def guess_people(msgs):
     people = []
     for name in names[:6]:
         she = he = 0
+        last = False
         for sent in re.split(r'(?<=[.!?*])\s+', plain):
             if name in sent:
                 she += len(re.findall(r'\b(she|her|hers|herself)\b', sent, re.I))
                 he += len(re.findall(r'\b(he|him|his|himself)\b', sent, re.I))
+            elif last:   # "Wren hops off the chest. He snickers."
+                she += bool(re.match(r'\W*(she|her)\b', sent, re.I))
+                he += bool(re.match(r'\W*(he|his)\b', sent, re.I))
+            if re.search(r'\w', sent):
+                last = name in sent and not any(n in sent for n in names if n != name)
         people.append((name, 'she' if she > he else 'he' if he > she else 'they'))
     return people
 
