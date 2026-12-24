@@ -147,6 +147,7 @@ typedef struct Viewer {
 
     float camYaw, camPitch, camDist;
     Vector3 camTarget;
+    int camFollow;            /* the person it stays on (--follow), or -1 */
 
     int speaker;              /* cast actor speaking (-1 = the narrator) */
     char text[16384];         /* what was played last */
@@ -907,6 +908,7 @@ static void viewer_init(void)
     V.camPitch = 0.38f;
     V.camDist = 8.6f;
     V.camTarget = (Vector3){ 0.5f, 0.75f, 0.1f };
+    V.camFollow = -1;
     V.example = -1;
 }
 
@@ -1971,6 +1973,10 @@ static void frame(void)
         V.outlines = V.target.fbo && rlFramebufferComplete(V.target.fbo);
     }
 
+    if (V.camFollow >= 0 && V.camFollow < V.people) {
+        V.camTarget.x = V.chars[V.camFollow].position.x;
+        V.camTarget.z = V.chars[V.camFollow].position.z;
+    }
     Camera3D cam = camera();
     if (V.outlines) {
         render_target_begin(&V.target, SCENE_LOOK[V.scene].sky);
@@ -1995,7 +2001,7 @@ static void frame(void)
 
 int main(int argc, char **argv)
 {
-    const char *play[8] = { 0 }, *speaker[8] = { 0 }, *shot = NULL, *camArg = NULL, *setup = NULL, *looks = NULL,
+    const char *play[8] = { 0 }, *speaker[8] = { 0 }, *shot = NULL, *camArg = NULL, *follow = NULL, *setup = NULL, *looks = NULL,
                *preview = NULL, *chat = NULL, *scene = NULL, *room = NULL;
     int nplay = 0, chatFrom = 1;
     bool chatFixes = false;
@@ -2014,6 +2020,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) shot = argv[++i];
         else if (!strcmp(argv[i], "--after") && i + 1 < argc) shotAfter = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--camera") && i + 1 < argc) camArg = argv[++i];
+        else if (!strcmp(argv[i], "--follow") && i + 1 < argc) follow = argv[++i];
         else if (!strcmp(argv[i], "--mute")) mute = true;
         else if (!strcmp(argv[i], "--chat") && i + 1 < argc) chat = argv[++i];
         else if (!strcmp(argv[i], "--from") && i + 1 < argc) chatFrom = atoi(argv[++i]);
@@ -2064,6 +2071,8 @@ int main(int argc, char **argv)
             V.camTarget = (Vector3){ x, y, z };
         }
     }
+    for (int i = 0; follow && i < V.people; i++)
+        if (!strcmp(V.cast.actors[i].name, follow)) V.camFollow = i;
 #ifndef __EMSCRIPTEN__
     if (chat && chat_load(chat)) {
         Chat.fixes = chatFixes;
