@@ -1,0 +1,58 @@
+# Several people close together: room for each of them at a table, a hand that still reaches after
+# a step back, and which of two women "her" and "she" are.
+# In the room: a bench, a crate and a table with a mug on it
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her)
+#   Wren (female, she/her)
+#   Brann (male, he/him)
+# Below:
+
+NARRATOR:
+*Brann bends over the table, studying the map.*
+? Brann leaning on it (table)
+
+NARRATOR:
+*Wren pushes off the wall and leans against the table, watching.*
+? Wren leaning on the edge (table)
+? Wren not near Brann 0.5
+
+NARRATOR:
+*Mira steps up behind Brann, leans over his back and whispers in his ear.*
+? + Mira t=Brann.ear
+? Mira near Brann 0.6
+
+NARRATOR:
+*Brann straightens up and turns to Mira. She steps in close to him, chest to chest.*
+? Brann standing
+? Mira near Brann 0.7
+
+NARRATOR:
+*Mira steps back and touches his cheek.*
+? Mira near Brann 0.8
+
+NARRATOR:
+*Brann puts a hand on Mira's hip.*
+? + Brann place t=Mira.hip
+
+NARRATOR:
+*Wren smiles. Brann makes a low sound, his hand sliding from Mira's hip to the small of her back, drawing her closer against him.*
+? + Brann place t=Mira.back
+? + Brann pull t=Mira
+? - Brann place t=Wren
+
+NARRATOR:
+*Wren yawns and waves a hand.*
+
+YOU:
+I'm struck by Mira's bright eyes as she leans close
+? + Mira lean
+? - Wren lean
+
+NARRATOR:
+*Mira steps back until her legs hit the bench, then sits.*
+? Mira sitting (bench)
+
+NARRATOR:
+*Wren gets up. Brann follows Wren to the crate and stops just in front of her.*
+? Brann near Wren 1.1

@@ -1276,6 +1276,12 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
         }
         if (u->poss) break;
         if (afterComma && u->entEnd && u->entKind == 'a') break;   /* ("Without waiting for an answer, William ...") */
+        /* "sags against the bedpost, chest heaving", "grips the rail, knuckles whitening": the next thing said */
+        if (afterComma && k + 1 < b && !x->tok[k + 1].punct && (ends_with(x->tok[k + 1].w, "ing") || ends_with(x->tok[k + 1].w, "ed"))) {
+            Chunk part;
+            chunk_clear(&part);
+            if (noun_info(x, k, &part) && part.nk == NK_PART) break;
+        }
         if (u->entEnd) {
             Chunk tmp;
             chunk_clear(&tmp);
@@ -1301,6 +1307,15 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             bool absolute = tmp.nk == NK_PART && (k == 0 || x->tok[k - 1].punct) && k + 1 < b && !x->tok[k + 1].punct &&
                             (ends_with(x->tok[k + 1].w, "ed") || ends_with(x->tok[k + 1].w, "ing"));
             if (!det && k == j && is_verbish(u) && !absolute) return 0;
+            /* "gloved hand on the rail", "gauntleted fist raised": a hand with a glove on */
+            if (!det && k == j && tmp.nk == NK_OTHER && ends_with(u->w, "ed") && k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].entEnd) {
+                Chunk t2;
+                chunk_clear(&t2);
+                if (noun_info(x, k + 1, &t2) && t2.nk == NK_PART) {
+                    mods++;
+                    continue;
+                }
+            }
             /* a weak noun followed by a real one is a modifier: "a little smile", "the iron door",
              * and so is a person noun before another: "the dwarf warrior" */
             if ((tmp.nk == NK_OTHER || tmp.nk == NK_ACTOR) && det && k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].poss &&
@@ -1720,6 +1735,18 @@ static void push_recent(Ctx *x, int a)
         if (x->recent[i] != a) keep[k++] = x->recent[i];
     memcpy(x->recent, keep, sizeof keep);
     x->nrecent = k;
+}
+
+/* "I'm struck and distracted by Mira's smile as she leans close": whoever a clause names, by
+ * themself or by what's theirs, is who the next "she" is, whether or not the clause does anything */
+static void names_come_up(Ctx *x, int c0, int c1, int subj)
+{
+    for (int k = c0; k < c1; k++) {
+        const Chunk *c = &x->ch[k];
+        int who = c->actor >= 0 ? c->actor : c->owner;   /* (a clause left unread hasn't had its parts looked up) */
+        if (c->noun && (c->nk == NK_ACTOR || c->nk == NK_PART || c->nk == NK_ACTNOUN) && who >= 0 && who != subj)
+            push_recent(x, who);
+    }
 }
 
 /* someone other than `a`: another subject of this clause, whoever was mentioned last, "you" */
@@ -4090,6 +4117,21 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
     if (c.action == EA_POUR || c.action == EA_THROW || c.action == EA_OPEN || c.action == EA_CLOSE) boundary(x);
 }
 
+/* "nods, amused", "Embarrassed, she looks away": one word for how someone is, set off by commas */
+static bool said_apart(const Ctx *x, const Clause *cl, int k)
+{
+    /* (these say as much about a thing, or how something's done) */
+    static const char *const VAGUE[] = { "hard", "cold", "warm", "white", "green", "bright", "cross", "tight", "kind", "sweet", "worn", "spent", NULL };
+    const Chunk *c = &x->ch[k];
+    if (c->t1 - c->t0 != 1 || in_list(x->tok[c->t0].w, VAGUE)) return false;
+    int before = c->t0 - 1, after = c->t1;
+    bool first = k == cl->c0, last = after >= x->ntok || x->tok[after].punct;
+    bool comma = before >= 0 && x->tok[before].punct == ',';
+    /* ("startled and pale", "clearly amused") */
+    if (!comma && before >= 1 && k > cl->c0 && x->tok[before - 1].punct == ',' && ends_with(x->tok[before].w, "ly")) comma = true;
+    return last && (comma || (first && after < x->ntok && x->tok[after].punct == ','));
+}
+
 /* "waves happily", "walks angrily to the door": a feeling adverb on something done shows on the
  * face too, from the "manner" lines (adjectives there: "happily" is looked up as "happy") */
 static void manner_face(Ctx *x, const Clause *cl, const int *subj, int ns)
@@ -4103,13 +4145,17 @@ static void manner_face(Ctx *x, const Clause *cl, const int *subj, int ns)
                                                  "simply", "merely", "fairly", "rarely", "scarcely", "lately",
                                                  "shortly", "directly", "closely", "mostly", "fully", "wholly",
                                                  "deadly", "hourly", "lonely", NULL };
-        if (L < 5 || L >= WLEN || !ends_with(w, "ly") || in_list(w, notManner)) continue;
+        bool apart = !ends_with(w, "ly") && said_apart(x, cl, k);
+        if (L < 3 || L >= WLEN || (!apart && (L < 5 || !ends_with(w, "ly"))) || in_list(w, notManner)) continue;
         char cand[4][WLEN];
         int nc = 0;
+        if (apart) snprintf(cand[nc++], WLEN, "%s", w);
+        else {
         snprintf(cand[nc++], WLEN, "%.*s", (int)(L - 2), w);                                     /* calmly */
         snprintf(cand[nc++], WLEN, "%.*sle", (int)(L - 2), w);                                   /* gently */
         if (ends_with(w, "ily")) snprintf(cand[nc++], WLEN, "%.*sy", (int)(L - 3), w);           /* happily */
         if (ends_with(w, "ically")) snprintf(cand[nc++], WLEN, "%.*s", (int)(L - 4), w);         /* stoically */
+        }
         int pat = -1;
         for (int p = 0; p < LEX_PATTERN_COUNT && pat < 0; p++) {
             if (!(LEX_PATTERNS[p].flags & LX_MANNER) || LEX_PATTERNS[p].action == EA_NONE) continue;
@@ -4473,8 +4519,12 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         if (!whose && ci > 0 && hk == cl->c0 && hk > 0 && x->tok[x->ch[hk - 1].t0].punct == ',' && cls[ci - 1].how == 'a' &&
             cls[ci - 1].nsubj == 1 && cls[ci - 1].subj[0] == was) {
             static const char *const HELD[] = { "clasped", "folded", "laced", "linked", "crossed", "joined", "planted", "propped", NULL };
-            bool goes = false;
-            for (int k = hk + 1; k < cl->c1; k++) goes |= x->ch[k].kind == 'w' && !in_list(chunk_word(x, k), HELD) && verb_at(x, k, hk + 1) != SV_NONE;
+            /* (and one resting on a hip, or on the hilt of a sword: that's where one's own rests) */
+            bool goes = false, rests = false;
+            for (int k = hk + 1; k < cl->c1; k++) rests |= x->ch[k].nk == NK_PART && (x->ch[k].weapon || x->ch[k].part == EP_HIP || x->ch[k].part == EP_WAIST);
+            for (int k = hk + 1; k < cl->c1; k++)
+                goes |= x->ch[k].kind == 'w' && !in_list(chunk_word(x, k), HELD) && !(rests && !strcmp(chunk_word(x, k), "resting")) &&
+                        verb_at(x, k, hk + 1) != SV_NONE;
             whose = !goes;
         }
         for (int k = hk + 1; k < cl->c1 && !pg && !whose; k++) {
@@ -4640,7 +4690,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         for (int k = cl->c0; k < cl->c1; k++) {
             Chunk *c = &x->ch[k];
             int pg = c->ownerPg;
-            if (c->nk != NK_PART || c->actor != s0 || !(pg == PG_HE || pg == PG_SHE) || c->part == EP_HAND ||
+            if (c->nk != NK_PART || c->actor < 0 || !(pg == PG_HE || pg == PG_SHE) || c->part == EP_HAND ||
                 c->part == EP_FINGER || c->part == EP_FIST || c->part == EP_ARM || c->part == EP_FOREARM ||
                 c->part == EP_FOOT || c->part == EP_BODY)
                 continue;
@@ -4656,6 +4706,11 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                     other = d->actor;
                     from = !strcmp(x->tok[d->t0 - 1].w, "from");
                 }
+            }
+            /* ("Wren smiles. His hand slides from Mira's hip to the small of her back": nor Wren's) */
+            if (c->actor != s0) {
+                if (from && other >= 0 && other < EMOTE_MAX_ACTORS && pron_fits_text(x, other, pg)) c->actor = other;
+                continue;
             }
             if (other < 0 && ci > 0)
                 for (int j = cls[ci - 1].c0; j < cls[ci - 1].c1; j++) {
@@ -4755,6 +4810,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             x->lastPropSaid = x->nsaid;
             x->lastPartActor = -1;
         }
+        names_come_up(x, cl->c0, cl->c1, s0);
         record_clause(x, start, end, ECS_NO_ACTOR, -1);
         return;
     }
@@ -4876,11 +4932,13 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         while (k < cl->c1 && x->ch[k].kind == 'p') k++;
         const char *w0 = k < cl->c1 ? x->tok[x->ch[k].t0].w : "";
         if (aside || in_list(w0, ASIDE_LEADS) || (is_func(w0) && strcmp(w0, "back"))) {
+            names_come_up(x, cl->c0, cl->c1, s0);
             record_clause(x, start, end, ECS_NO_ACTOR, -1);
             return;
         }
     }
     if (nm == 0 && aside && !actnoun) {
+        names_come_up(x, cl->c0, cl->c1, s0);
         record_clause(x, start, end, ECS_NO_ACTOR, s0);
         return;
     }
@@ -4941,6 +4999,13 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             x->hasPendingCues = true;
         }
         if (cu.pause && !prevInSentence) record_clause(x, start, end, ECS_MATCHED, s0);
+        /* "nods, amused", "Embarrassed, she looks away" (a face the clause before gave already stays) */
+        if (ns == 1 && s0 >= 0 && !cu.nneg && (!prevInSentence || (cls[ci - 1].how != 'x' && cls[ci - 1].how != 'n' && !cls[ci - 1].unreal))) {
+            int at = o->count;
+            while (prevInSentence && at > 0 && o->cmds[at - 1].clause == o->clauseCount - 1) at--;
+            x->clauseCmd0 = at;
+            manner_face(x, cl, subj, ns);
+        }
         return;
     }
 
@@ -5331,6 +5396,9 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
 
     /* remember who came up */
     for (int s = ns - 1; s >= 0; s--) push_recent(x, subj[s]);
+    for (int k = cl->c0; k < cl->c1; k++)   /* ("distracted by Mira's smile") */
+        if (x->ch[k].nk == NK_ACTNOUN && k > cl->c0 && x->ch[k - 1].kind == 'w' && !strcmp(x->tok[x->ch[k - 1].head].w, "by"))
+            names_come_up(x, k, k + 1, s0);
     /* someone else doing something now ("Brann stands at his head, ... one hand in his hair"):
      * whose hands came up last is no longer the question */
     if (ns > 0 && subj[0] >= 0 && x->handOwner >= 0 && subj[0] != x->handOwner) x->handOwner = -1;

@@ -1066,6 +1066,11 @@ behaviour shush
     & place eff=finger t=~.mouth once
 end
 
+# "catches her off guard": she's the one it shows on
+behaviour taken_unawares
+    @: express surprised once
+end
+
 behaviour high_five
     move t=@ rel=front near=0.6 hold
     @: raise_hand once
@@ -1413,7 +1418,7 @@ define M_SURPRISED surprised|shocked|startled|stunned|astonished|amazed|astounde
 define M_SCARED scared|afraid|frightened|terrified|petrified|alarmed|horrified|panicked|fearful|ashen|spooked|haunted|pale|pallid|wan|white|bloodless
 define M_NERVOUS nervous|anxious|worried|uneasy|jittery|jumpy|edgy|restless|on_edge|apprehensive|antsy|fidgety|uncomfortable|awkward|tense
 define M_PUZZLED confused|puzzled|perplexed|baffled|bewildered|lost|troubled|concerned|skeptical|sceptical|doubtful|unconvinced|uncertain|unsure|dubious|conflicted|torn|disturbed|curious|intrigued|quizzical
-define M_SHY embarrassed|flustered|sheepish|shy|bashful|abashed|mortified|chagrined|coy|demure|bashful
+define M_SHY embarrassed|embarassed|flustered|sheepish|shy|bashful|abashed|mortified|chagrined|coy|demure|bashful
 define M_WARY suspicious|wary|unimpressed|guarded|distrustful|cold|stern|serious|grim|determined|resolute|focused|intent|hard|steely|unamused
 define M_DISGUST disgusted|repulsed|revolted|sickened|appalled|scornful|contemptuous|disdainful
 define M_CALM calm|composed|serene|impassive|stoic|blank|unreadable|unbothered|relaxed|placid|indifferent|unfazed|unmoved|quiet|silent|solemn|sober|subdued
@@ -1458,6 +1463,7 @@ phrase press|put|place|lay|clutch|hold|clasp|splay #hand|palm|fist to|on|over|ag
 phrase #hand|palm|fist to|on|over #heart|chest|breast  =>  arms heart own hold
 phrase clutch|grab|grip|grasp|clasp|touch #heart|chest|breast  =>  arms heart own hold
 phrase rest|put|place|lay|keep|drop|move|drift|go|fall|slide|stray|creep|hover|twitch|inch|edge|tighten|close|curl|settle|flex|tense|stay|linger|reach #hand|finger|fist|palm to|on|toward|towards|near|over|around|for|at|upon #{WEAPON}  =>  arms hilt own hold
+phrase #hand|finger|fist|palm ?still ?lightly|loosely|casually rest|settle|linger|stay|remain|lie|tighten|close|curl|go|fall|drop|drift|move|fly|stray|hover on|upon|to|at|near|over|around|toward|towards #{WEAPON}  =>  arms hilt own hold
 phrase #hand|finger|fist|palm on|upon|near|over #{WEAPON}  =>  arms hilt own hold
 phrase reach|grab|go|grope|fumble for #{WEAPON}  =>  arms hilt hold
 phrase grip|grasp|clutch|hold|finger|touch|tighten|squeeze|caress|stroke|rub|tap|thumb|clench #{WEAPON}  =>  arms hilt hold
@@ -1642,6 +1648,8 @@ phrase #eye widen|round|grow|go|snap|fly|bulge|pop ?wide|open|round  =>  express
 phrase #eye wide|round|huge|saucer_wide  =>  express wide once
 phrase #jaw tight|tighten|clench|set|tense|harden|rigid|work  =>  express angry i=0.7 hold
 phrase clench|set|tighten|grit #jaw|teeth  =>  express angry i=0.8 hold
+phrase #eye roll ?back half-shut|shut|closed|half-closed|half-lidded  =>  express closed hold
+phrase #eye roll back|up|upward|upwards  =>  express closed hold
 phrase roll #eye ?at ?@T  =>  express eyeroll once
 phrase #eye roll  =>  express eyeroll once
 phrase close|shut|squeeze #eye  =>  express closed hold
@@ -1686,6 +1694,7 @@ phrase #composure|mask|control crack|slip|break|crumble|fracture|falter|shatter|
 phrase force|smooth|school|wrestle|drag|pull|rearrange #expression|face|feature ?back ?toward|into|to ?#composure|neutrality|calm|order  =>  express neutral once
 phrase #face|expression|feature|countenance fall|crumple|drop|sag|crack  =>  express sad hold
 phrase #face|expression|feature|countenance darken|harden|twist|contort|cloud|sour|tighten|stiffen|cool|close|shutter  =>  express angry i=0.7 hold
+phrase #knuckle pale|white|whiten|blanch|go_white|go_pale|turn_white|turn_pale  =>  nothing
 phrase #face|expression|cheek|feature pale|blanch|drain|whiten|go_white|go_pale  =>  express scared hold
 phrase #face|expression|feature|countenance|smile|eye soften|relax|ease|warm|brighten|light|open|melt  =>  express smile i=0.6 once
 phrase #smile|grin|smirk widen|grow|broaden|spread|deepen|stretch  =>  express grin hold
@@ -1715,6 +1724,8 @@ phrase grimace|wince  =>  express pain once + flinch
 phrase gasp|gape|gawk|startle  =>  express surprised once
 phrase blink ?in ?surprise|rapidly|twice|owlishly|slowly|stupidly|dumbly|innocently  =>  express wide i=0.6 once
 phrase wink ?at|to ?@T  =>  express wink gaze once
+phrase cry|call|yell|scream|shout ?out in #pain|agony  =>  express pain once
+phrase cry|yell|scream out  =>  express surprised once
 phrase cry|weep|sob|sniffle|sniff|tear|choke  =>  express sad hold
 phrase relax|calm|compose|collect|recover|settle_down|unclench|soften  =>  express neutral once
 phrase steady #{SELFW}  =>  express neutral once
@@ -1826,8 +1837,8 @@ phrase jump|start|jerk back|away|backward|backwards  =>  flinch i=1.2 once
 # "starts a slow walk", "begins to pace": the start of what follows, not a startle ("starts back" is)
 phrase start|begin|commence  =>  nothing
 phrase start|set|strike|make ?out|off toward|towards|for @T  =>  move rel=to need_target gaze hold
-# "until his legs hit the bench": where they come to a stop, not a kick
-phrase #leg|knee|calf|thigh|heel|hip hit|meet|bump|find|touch ?against|into @O  =>  nothing
+# "steps back until his legs hit the bench": where they come to a stop, not a kick
+phrase #leg|knee|calf|calves|thigh|heel|hip|back hit|meet|bump|find|touch ?against|into @O  =>  move rel=to need_target hold
 phrase flinch|recoil|jerk|cringe|startle|jolt|shy|jump|start ?back|away|backward ?from ?@T  =>  flinch once
 phrase tremble|shiver|shudder|quiver|quake|shake ?with|from|in ?fear|cold|rage|anger|fury|terror|dread|nerves|anticipation  =>  tremble loop
 
@@ -1906,6 +1917,7 @@ phrase #wing|tail sway|swing|swish|flick|twitch|lash|thump|curl|uncurl|coil|wrap
 phrase #wing|tail ?held|kept|tucked|folded|furled|spread|half-spread|flared|curled|wrapped|draped|loose|still|low|high|up|down|tight|close|neatly|tightly|behind|against  =>  nothing
 phrase #coat|cloak|cape|robe|scarf|skirt|sash|tunic|ponytail|braid|hem|sleeve|shirt|dress ?open|loose|torn|frayed|travel-worn|worn|dusty|damp|rumpled|askew  =>  nothing
 phrase #boot|shoe|heel|foot|step|footstep scuff|scrape|click|tap|ring|echo|clatter|crunch|thud|sound  =>  nothing
+phrase feel|enjoy|savor|savour ?#the #stretch|burn|ache|strain  =>  nothing
 phrase stretch|crack|roll #neck|knuckle|shoulder|back|finger|spine|joint  =>  stretch i=0.5 once
 phrase wipe|brush|dust|slap|rub|clean|knock #dust|dirt|grime|soot|crumb|blood|mud|grit off|from #hand|palm  =>  clap i=0.4 once
 phrase wipe|brush|dust|slap|clean|rub #hand|palm ?off|clean|together|on  =>  clap i=0.4 once
@@ -2025,6 +2037,7 @@ phrase tighten|firm|strengthen #grip|hold|grasp ?on|around ?@T  =>  hold i=1.2 n
 # "tightens her grip" on whatever she already holds: the hold goes on
 phrase tighten|firm|strengthen|adjust|shift|renew|change #grip|hold|grasp  =>  nothing
 phrase cover|clasp|capture|trap|catch|cradle|enfold @P ?with|in ?@E  =>  hold need_target gaze hold
+phrase guide|lead|steer|bring|return|pull|draw #hand|palm|finger ?back|up|down to|onto|over|against|around|toward|towards @P  =>  place need_target gaze hold
 phrase guide|lead|steer|draw|bring|move|pull|press @P ?down|up|lower|higher|to|toward|towards|over|onto|against|along|across ?@T  =>  hold need_target gaze hold
 phrase #forehead|brow touch|press|rest|bump|lean ?against|to|on|into @T  =>  place part=forehead need_target hold
 phrase press|rest|touch|lean|bump|put #forehead|brow to|against|on|upon @T  =>  place part=forehead need_target hold
@@ -2168,6 +2181,11 @@ phrase link|hook|loop|thread #arm through|with @A  =>  hold tpart=arm need_targe
 phrase hold|clasp|join|take|link #hand with @A  =>  hold tpart=hand need_target hold
 # her fingers laced with yours: holding hands
 phrase lace|interlace|twine|entwine|thread|link|knit|weave|tangle|lock #finger|hand with|through|between|into @A  =>  hold tpart=hand need_target hold
+phrase take aback  =>  express surprised own hold
+phrase catch off guard|balance  =>  express surprised once
+phrase catch off-guard|unawares  =>  express surprised once
+phrase catch @A off guard  =>  taken_unawares need_target
+phrase catch @A off-guard|unawares|by_surprise  =>  taken_unawares need_target
 phrase grab|seize|grip|grasp|clutch|clasp|take|hold|catch|snatch|cradle|cling|hang|latch|collect|retrieve|fetch|lift|heft|hoist|steady|support|cup|capture|trap|pin @T ?by|with|in ?@Q  =>  hold need_target gaze hold
 phrase cling|hang|hold|latch on|onto|to @T  =>  hold need_target gaze hold
 phrase reach out ?to|toward|towards|for @T  =>  touch need_target gaze once
@@ -2283,6 +2301,7 @@ phrase curl up  =>  cower hold
 # "the steady rise and fall of her breath": a thing, not anyone falling (only these two: "strokes
 # the curve of her jaw" is a stroke)
 phrase rise|fall of  =>  nothing
+phrase sag ?slightly|a_little|a_bit|visibly  =>  slump i=0.5 hold
 phrase collapse|crumple|fall|slump|sink|sag ?down ?to|onto ?the ?#floor|ground|knee  =>  sit i=0.5 hold
 # "his knees landing on the flagstones": down on them
 phrase #knee hit|strike|meet|touch|find|smack|thump|land|thud|knock ?on|against|onto #stone|floor|ground|flagstone|flagstones|dirt|rug|boards|floorboards|tile|tiles  =>  kneel hold
