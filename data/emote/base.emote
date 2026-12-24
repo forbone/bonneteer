@@ -975,6 +975,157 @@ piece tie_hair length=2.4 once fade=0.3
     key 2.40 head           0    0    0
 end
 
+# ---- things in the hands (small ones the scene doesn't have: a key, a letter, a coin)
+
+# holding something in front of them to look at, or to read: both hands, the head bent to it
+piece study_thing length=0.6 hold fade=0.35
+    key 0.00 upperarm      -2    0    0
+    key 0.60 upperarm     -20   30   -6
+    key 0.00 forearm       -9    0    0
+    key 0.60 forearm     -100    0    0
+    key 0.00 head           0    0    0
+    key 0.60 head          17    0    0
+end
+
+# something held in one hand, at the waist
+piece hold_thing length=0.5 hold fade=0.3
+    key 0.00 upperarm.r    -2    0    0
+    key 0.50 upperarm.r    -8   14   -8
+    key 0.00 forearm.r     -9    0    0
+    key 0.50 forearm.r    -92    0    0
+end
+
+# unrolling, unfolding: the hands start together and draw apart
+piece unfold_thing length=1.6 once fade=0.25
+    key 0.00 upperarm      -2    0    0
+    key 0.40 upperarm     -20   42    0
+    key 1.10 upperarm     -26   12  -16
+    key 1.60 upperarm     -20   30   -6
+    key 0.00 forearm       -9    0    0
+    key 0.40 forearm     -100    0    0
+    key 1.10 forearm      -88    0    0
+    key 1.60 forearm     -100    0    0
+    key 0.00 head           0    0    0
+    key 0.40 head          17    0    0
+    key 1.60 head          17    0    0
+end
+
+# both hands up to something in the air, and in to the chest with it
+piece catch_thing length=1.2 once fade=0.1
+    key 0.00 upperarm      -2    0    0
+    key 0.22 upperarm     -62   14   -4
+    key 0.42 upperarm     -30   30    0
+    key 0.85 upperarm     -22   32    0
+    key 1.20 upperarm      -2    0    0
+    key 0.00 forearm       -9    0    0
+    key 0.22 forearm      -62    0    0
+    key 0.42 forearm     -104    0    0
+    key 0.85 forearm     -100    0    0
+    key 1.20 forearm       -9    0    0
+    key 0.00 spine          0    0    0
+    key 0.22 spine          3    0    0
+    key 0.42 spine         -2    0    0
+    key 1.20 spine          0    0    0
+    key 0.00 head           0    0    0
+    key 0.18 head          -8    0    0
+    key 0.50 head          10    0    0
+    key 1.20 head           0    0    0
+end
+
+# a coin off the thumb, watched up and caught again
+piece flip_coin length=1.7 once fade=0.15
+    key 0.00 upperarm.r    -2    0    0
+    key 0.30 upperarm.r   -20    8   -8
+    key 0.42 upperarm.r   -30    8   -8
+    key 1.05 upperarm.r   -26    8   -8
+    key 1.20 upperarm.r   -20   10   -8
+    key 1.70 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.30 forearm.r    -84    0    0
+    key 0.42 forearm.r   -100    0    0
+    key 1.05 forearm.r    -96    0    0
+    key 1.20 forearm.r    -80    0    0
+    key 1.70 forearm.r     -9    0    0
+    key 0.00 head           0    0    0
+    key 0.30 head          12    0    0
+    key 0.70 head         -14    0    0
+    key 1.20 head          12    0    0
+    key 1.70 head           0    0    0
+end
+
+# rummaging: a bag held against them, the other hand in it
+piece rummage length=1.4 loop fade=0.3
+    key 0.00 upperarm.l   -12  -30    8
+    key 1.40 upperarm.l   -12  -30    8
+    key 0.00 forearm.l    -88    0    0
+    key 1.40 forearm.l    -88    0    0
+    key 0.00 upperarm.r    -6   34   -8
+    key 0.35 upperarm.r     2   26   -8
+    key 0.70 upperarm.r    -8   40   -8
+    key 1.05 upperarm.r     2   32   -8
+    key 1.40 upperarm.r    -6   34   -8
+    key 0.00 forearm.r    -84    0    0
+    key 0.35 forearm.r    -72    0    0
+    key 0.70 forearm.r    -86    0    0
+    key 1.05 forearm.r    -74    0    0
+    key 1.40 forearm.r    -84    0    0
+    key 0.00 head          20   -4    0
+    key 0.70 head          20    5    0
+    key 1.40 head          20   -4    0
+end
+
+# getting a light: the hands together in front of the chest, a couple of strikes
+piece strike_light length=1.8 once fade=0.2
+    key 0.00 upperarm      -2    0    0
+    key 0.35 upperarm     -30   36    0
+    key 1.40 upperarm     -30   36    0
+    key 1.80 upperarm      -2    0    0
+    key 0.00 forearm.l     -9    0    0
+    key 0.35 forearm.l    -98    0    0
+    key 1.40 forearm.l    -98    0    0
+    key 1.80 forearm.l     -9    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.35 forearm.r   -108    0    0
+    key 0.50 forearm.r    -92    0    0
+    key 0.68 forearm.r   -108    0    0
+    key 0.83 forearm.r    -92    0    0
+    key 1.40 forearm.r    -98    0    0
+    key 1.80 forearm.r     -9    0    0
+    key 0.00 head           0    0    0
+    key 0.35 head          14    0    0
+    key 1.40 head          14    0    0
+    key 1.80 head           0    0    0
+end
+
+# a breath in, and out through the lips
+piece blow length=1.3 once add face=pout fade=0.15
+    key 0.00 chest          0    0    0
+    key 0.35 chest         -6    0    0
+    key 0.75 chest          6    0    0
+    key 1.30 chest          0    0    0
+    key 0.00 neck           0    0    0
+    key 0.35 neck          -4    0    0
+    key 0.70 neck          12    0    0
+    key 1.00 neck          10    0    0
+    key 1.30 neck           0    0    0
+end
+
+# stirring a pot: one hand going round over it
+piece stirring length=1.5 loop fade=0.35
+    key 0.00 upperarm.r   -44   10  -12
+    key 0.38 upperarm.r   -36   24  -12
+    key 0.75 upperarm.r   -28   10  -12
+    key 1.12 upperarm.r   -36   -4  -12
+    key 1.50 upperarm.r   -44   10  -12
+    key 0.00 forearm.r    -52    0    0
+    key 0.38 forearm.r    -62    0    0
+    key 0.75 forearm.r    -72    0    0
+    key 1.12 forearm.r    -62    0    0
+    key 1.50 forearm.r    -52    0    0
+    key 0.00 head          16    0    0
+    key 1.50 head          16    0    0
+end
+
 # ---- a fight
 
 # drawing: across to the hip, and out and up into guard, where it stays
@@ -1251,6 +1402,46 @@ behaviour dancing
     & @: sway i=0.8 loop
 end
 
+# ---- things in the hands
+
+behaviour pick_up_thing
+    touch eff=hand t=floor once
+    study_thing once
+end
+
+# into a pocket, a sleeve, inside a coat
+behaviour tuck_away
+    place eff=hand.r t=~.chest once
+end
+
+behaviour pocket_thing
+    place eff=hand.r t=~.hip once
+end
+
+# at the thing itself: over to it, and then the breath, the light, the spoon
+behaviour blow_out
+    move t=@ rel=next_to hold
+    & look t=@ hold
+    blow once
+end
+
+behaviour set_light
+    move t=@ rel=next_to hold
+    & look t=@ hold
+    strike_light once
+end
+
+behaviour stir_it
+    move t=@ rel=next_to hold
+    & look t=@ hold
+    stirring loop
+end
+
+behaviour shove_past
+    push t=@.shoulder i=0.5 once
+    move t=@ rel=past once
+end
+
 # ---- a fight
 
 # the blade down again, or the hand off it
@@ -1357,6 +1548,54 @@ define THING key|letter|note|scroll|parchment|paper|map|chart|coin|gold|silver|c
 define EDIBLE bread|food|apple|loaf|fruit|cheese|meat|orange|pear|cake|pie|berry
 define COAT cloak|cape|coat|jacket|robe|shawl|mantle|tunic|vest|jerkin|doublet|armor|armour|breastplate|shirt|sweater|apron|mail
 define HAT hat|cap|hood|helmet|helm|crown|circlet|tiara|mask|veil|bonnet|cowl|bandana
+define FIRE fire|fireplace|hearth|campfire|flame|bonfire|stove|furnace
+phrase pick|scoop|snatch|grab|gather|fish|dig ?up|out|off #{THING}|{EDIBLE} ?up ?from|off|out_of ?the ?#floor|ground|dirt|dust|pocket  =>  pick_up_thing once
+phrase pick|scoop|snatch|grab|gather|take|lift|collect|retrieve|fetch ?up #{THING}|{EDIBLE} ?up from|off|on|out_of @O  =>  touch need_target gaze once
+phrase take|snatch|grab|pluck|accept|collect|steal|swipe|wrest #{THING}|{EDIBLE} ?back ?gently|carefully|gratefully from|off|out_of @A  =>  touch tpart=hand need_target gaze once
+phrase take|snatch|grab|pluck|wrest|pry|steal|swipe #{THING}|{EDIBLE} ?gently|carefully from|out_of|off @P  =>  touch need_target gaze once
+phrase give|hand|pass|offer|slide|slip|show|present|lend|return|bring|deliver @A #{THING}|{EDIBLE}|{COAT}|{HAT}|{WEAPON}  =>  give need_target gaze once
+phrase give|hand|pass|offer|slip|show|present|lend|return|bring|deliver|extend|surrender #{THING}|{EDIBLE}|{COAT}|{HAT}|{WEAPON} ?back|over|out|across to|toward|towards @A  =>  give need_target gaze once
+phrase toss|throw|fling|lob|chuck @A #{THING}|{EDIBLE}|{COAT}|{HAT}|{WEAPON}  =>  throw need_target gaze once
+phrase toss|throw|fling|lob|chuck|hurl|pitch #{THING}|{EDIBLE}|{COAT}|{HAT}|{WEAPON}|stone ?back|over ?to|at|toward|towards|into|onto|across @T  =>  throw need_target gaze once
+phrase toss|throw|fling|lob|chuck|hurl|pitch #{THING}|{EDIBLE}|{COAT}|{HAT}|{WEAPON}|stone ?aside|away|down|over|onto ?@O  =>  throw once
+phrase catch|snatch #{THING}|{EDIBLE} ?one-handed|easily|neatly|deftly|in ?#air|midair|hand  =>  catch_thing once
+phrase catch #it|them ?one-handed|easily|neatly|deftly|in|with|out_of ?#air|midair|hand  =>  catch_thing once
+phrase flip|toss|flick #coin ?up|idly|lazily|in|into ?#air  =>  flip_coin once
+phrase drop|discard #{THING}|{EDIBLE}|{COAT}|{HAT} ?to|on|onto|in|into|at ?#floor|ground|foot|dirt  =>  release once
+phrase put|set|lay|place|drop|slap|slam|spread|toss|leave|stack|unroll|unfold #{THING}|{EDIBLE}|{COAT}|{HAT}|{WEAPON} ?down|out|back|open|carefully|gently on|onto|upon|in|into|across|by|beside|over|against @O  =>  place part=hand need_target gaze once
+phrase put|set|lay #{THING}|{EDIBLE} ?down|aside|away|back ?carefully|gently  =>  release once
+phrase put|set|lay down|aside|away #{THING}|{EDIBLE}  =>  release once
+phrase slip|slide|put|place|push|work #ring|bracelet|glove ?back on|onto|over @P  =>  hold others need_target gaze once
+phrase tuck|slip|stuff|slide|stow|shove|hide|conceal|put|return|pocket|drop #{THING}|{WEAPON} ?away|safely|back|quickly|carefully ?in|into|inside|under|beneath|behind|down ?#pocket|sleeve|coat|cloak|tunic|shirt|robe|bodice|belt|bag|pack|satchel|pouch|purse  =>  tuck_away once
+phrase pocket #{THING}|it|them  =>  pocket_thing once
+phrase fold|refold|roll|crumple|crush|tear|rip|seal #{THING} ?up|away|back|shut|in|into|to ?#half|quarter|piece|shred|square|ball|hand|fist  =>  study_thing once
+phrase unfold|unroll|unfurl|open|untie|unwrap|unseal|break #letter|note|scroll|parchment|paper|map|chart|envelope|package|parcel|gift|present|bundle|seal ?up|out|open|carefully|slowly  =>  unfold_thing once + study_thing
+phrase read|reread|study|examine|inspect|scan|consult|skim|peruse|check|decipher|admire|consider|eye ?over|through|from|at #{THING} ?again|carefully|closely|slowly|twice|over  =>  study_thing hold
+phrase look|stare|peer|frown|glance|gaze|squint|smile ?down ?at|over #{THING} ?in|on|with ?#hand|palm|finger  =>  study_thing hold
+phrase turn|roll|twist|flip #{THING} ?slowly over|around|about|in|between ?and ?over ?in|between|through|across ?#hand|palm|finger|knuckle|fingertip  =>  study_thing hold
+phrase twirl|weigh|cradle|finger|fiddle|toy|play|fidget|rub|worry|caress ?with #{THING} ?over|around|about|idly|absently ?in|between|through|across ?#hand|palm|finger|knuckle|fingertip  =>  study_thing hold
+phrase turn #key ?in|inside ?#lock  =>  nothing
+phrase turn|roll|twirl|spin|rotate #{THING}|bottle|mug|cup|glass|goblet ?slowly|idly|absently|lazily|thoughtfully  =>  study_thing hold weak
+phrase turn|roll #it over ?and ?over in|between ?#hand|palm|finger  =>  study_thing hold
+phrase hold|grip|clutch|carry|grasp|cradle|bring|have #{THING} ?tight|tightly|close|loosely|out|before|in|with|against|to ?#hand|chest|palm|fist|finger|side|arm  =>  hold_thing hold
+phrase hold|brandish|grip|clutch|carry|clench #{WEAPON} ?ready|out|low|high|tight|tightly ?in|at|before ?#hand|ready|side|fist  =>  draw_blade hold
+phrase hold #{THING}|{WEAPON} up|high|higher|aloft|overhead ?above|over|to|toward|towards|against|in ?#head|light|air  =>  raise_hand hold
+phrase raise|lift|hoist|brandish|wave ?up|high|aloft #{THING}|{WEAPON} ?up|high|higher|aloft|overhead ?above|over|to|toward|towards|against|in ?#head|light|air  =>  raise_hand hold
+phrase hold|raise|lift up|high|aloft #{THING}  =>  raise_hand hold
+phrase light|ignite|kindle|strike|snuff|extinguish|douse @O ?with|again ?#{THING}|hand|flint|match  =>  set_light need_target once
+phrase light|ignite|kindle|strike #{THING}|{FIRE}|candle|flint|tinder  =>  strike_light once
+phrase blow ?softly|gently ?out|on|at|across|over @O ?out  =>  blow_out need_target once
+phrase blow ?out|softly|gently ?on|at|across #candle|lantern|lamp|match|{FIRE}|dust|smoke|air|breath|dice|steam|tea|soup  =>  blow once
+phrase rummage|dig|rifle|root|fumble|rustle|search|sift|feel|reach ?around|about|inside ?in|into|through|inside #pack|backpack|rucksack|knapsack|satchel|bag|pouch|purse|pocket|basket|coat|cloak|drawer|bundle ?for  =>  rummage loop
+phrase rummage|dig|rifle|root|fumble|sift|feel around|about|inside  =>  rummage loop
+phrase open|unbuckle|unfasten|close|buckle|unlace|unstrap #pack|backpack|rucksack|knapsack|satchel|bag|pouch|purse|basket  =>  study_thing once
+phrase pull|draw|take|fish|produce|bring|slide|slip|get|dig|remove|withdraw ?out #{THING} ?out from|out_of|of #pack|backpack|rucksack|knapsack|satchel|bag|pouch|purse|pocket|sleeve|coat|cloak|belt|tunic|shirt|robe|bodice|boot  =>  tuck_away once + study_thing
+phrase pull|draw|take|fish|produce|bring|get|dig out #{THING}  =>  tuck_away once + study_thing
+phrase produce|unearth|procure #{THING}  =>  tuck_away once + study_thing
+phrase stir|mix|tend ?at|in @O ?slowly|with|absently  =>  stir_it need_target loop
+phrase stir|mix #pot|stew|soup|tea|cauldron|broth|brew|potion|batter|drink|porridge ?slowly|with|absently  =>  stirring loop
+phrase pack|load #bag|pack|satchel|thing  =>  rummage loop
+
 # ---- a fight
 phrase draw|unsheathe|unsheath|pull|whip|slide ?out #{WEAPON} ?free|out|loose ?from|of|out_of ?#{WEAPON}|belt|back|boot|sleeve|hip  =>  draw_blade hold
 phrase sheathe|sheath|resheathe|holster #{WEAPON}  =>  sheathe_blade once
@@ -1458,7 +1697,7 @@ phrase notice|spot|spy ?@A  =>  look need_target hold + express brow
 phrase ogle|leer|gawk ?at @A  =>  look need_target hold + express smirk
 # "spins the mug on the table": the mug, not herself
 phrase spin|twirl|rotate|roll {HELD} ?around|idly|slowly|absently ?on|across ?@O  =>  stroke loop
-phrase twirl|spin|roll|flip|flick|toss #key|coin|knife|dagger|quill|pen|ring|ribbon|blade|staff ?around|between|over|across|in|through ?#finger|hand|knuckle  =>  nothing
+phrase twirl|spin|roll|flip|flick|toss #key|coin|knife|dagger|quill|pen|ring|ribbon|blade|staff ?around|between|over|across|in|through ?#finger|hand|knuckle  =>  study_thing hold
 phrase spin|twirl|whirl|pirouette ?around|round|once ?in|on|about ?#circle|heel|toe|spot|place  =>  turn dir=around n=2 once
 phrase curl up ?tight|tightly|small ?in|into|on|against|with ?@O  =>  cower hold
 phrase roll|slide|crawl|dive|duck|scramble|wriggle|squeeze under|beneath|underneath @O  =>  crawl need_target hold
