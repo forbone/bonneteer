@@ -936,6 +936,26 @@ static void one_word(Ctx *x, int i, int n, const char *to)
     x->ntok -= n - 1;
 }
 
+/* "(walks) to the middle of the wide, empty room": that's a place, "room_middle" (said of a table,
+ * or of anything else that isn't where they all are, the words stay as they are) */
+static void join_middle(Ctx *x)
+{
+    static const char *const TO[] = { "to", "into", "toward", "towards", "for", "over_to", "onto", NULL };
+    static const char *const MID[] = { "middle", "center", "centre", "heart", NULL };
+    static const char *const PLACE[] = { "room", "chamber", "hall", "floor", "clearing", "cell", "cave", "cavern", "courtyard", "tavern",
+                                         "inn", "square", "cellar", "glade", "yard", "arena", "camp", "kitchen", "circle", "space", "vault",
+                                         "crypt", "bedroom", "street", "plaza", NULL };
+    for (int i = 0; i + 5 < x->ntok; i++) {
+        if (x->tok[i].punct || !in_list(x->tok[i].w, TO) || strcmp(x->tok[i + 1].w, "the") || !in_list(x->tok[i + 2].w, MID) ||
+            strcmp(x->tok[i + 3].w, "of") || x->tok[i + 4].punct || !is_det(x->tok[i + 4].w))
+            continue;
+        int e = i + 5;
+        while (e < x->ntok && e < i + 9 && !in_list(x->tok[e].w, PLACE) &&
+               (x->tok[e].punct ? x->tok[e].punct == ',' : !is_func(x->tok[e].w))) e++;
+        if (e < x->ntok && !x->tok[e].punct && in_list(x->tok[e].w, PLACE)) one_word(x, i + 1, e - i, "room_middle");
+    }
+}
+
 /* the one of the cast named at token i ("William", "the elf"), and how many words that takes; -1 */
 static int named_at(const Ctx *x, int i, int *n)
 {
@@ -8220,6 +8240,7 @@ static void process_action(Ctx *x, int s, int e)
     x->nquote = x->quoteNext = 0;
     tokenize(x, s, e);
     apply_joins(x);
+    join_middle(x);
     everyone_but(x);
     own_what(x);
     thing_in_hand(x);

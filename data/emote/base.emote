@@ -3156,6 +3156,7 @@ phrase remain|stay|linger|wait ?#{SELFW} ?where_she_is|where_he_is|there|still ?
 phrase {MV} ?#{SELFW} ?slowly|quickly|briskly|purposefully across|through #room|floor|chamber|hall|cell|cellar|space|hallway|corridor|cave|yard  =>  move dir=forward once
 phrase pace|walk|stride|march|wander|stalk|prowl|move ?restlessly|slowly|nervously|impatiently|back_and_forth|up_and_down|around|about|the #room|floor|cell|chamber  =>  pace loop
 phrase pace  =>  pace loop
+phrase {MV}|{MVX} ?#{SELFW} ?over|out|back|forward|slowly to|into|toward|towards|for|over_to|onto #room_middle  =>  move dir=middle hold
 phrase keep|continue|carry_on|go ?on walking|marching|strolling|trudging  =>  move dir=forward once
 phrase walk|start|begin|make|pace|trace|describe|complete #circle|loop|lap around|round|about @T  =>  circle need_target gaze once
 phrase circle|wheel|loop|swing|curve|orbit|prowl|stalk ?slowly|around|round behind @T  =>  move rel=behind need_target gaze hold

@@ -2663,6 +2663,41 @@ static Vector3 step_spot(const EmoteStage *s, int ai, Vector3 dir, float want, f
     return vadd(flatv(s->actors[ai].ch->position), vmul(best, fmaxf(bestGo, 0.0f)));
 }
 
+/* how far it is from p to the wall (or whatever the level has there) along dir, up to `most` */
+static float to_wall(const EmoteStage *s, Vector3 p, Vector3 dir, float most)
+{
+    for (float d = 0.0f; d < most; d += 0.2f) {
+        Vector3 q = vadd(p, vmul(dir, d)), pt, n;
+        bool door = false;
+        if (s->world.wall && s->world.wall(s->world.user, q, 0.3f, &pt, &n, &door) && Vector3DotProduct(n, dir) < -0.5f) return d;
+    }
+    return most;
+}
+
+/* The middle of the room p is in: halfway between the walls, each way (twice over, for a room that
+ * isn't square with where they stand). With no walls about, the middle of what's there. */
+static Vector3 room_middle(const EmoteStage *s, Vector3 p)
+{
+    const float most = 9.0f;
+    Vector3 mid = flatv(p);
+    int walls = 0;
+    for (int k = 0; k < 4; k++) {
+        Vector3 dir = k % 2 ? v3(0, 0, 1) : v3(1, 0, 0);
+        float a = to_wall(s, mid, dir, most), b = to_wall(s, mid, vmul(dir, -1.0f), most);
+        if (a >= most || b >= most) continue;
+        mid = vadd(mid, vmul(dir, (a - b) * 0.5f));
+        walls++;
+    }
+    if (walls > 0) return mid;
+    Vector3 sum = v3(0, 0, 0);
+    int n = 0;
+    for (int i = 0; i < s->propCount; i++)
+        if (s->props[i].holder < 0) sum = vadd(sum, flatv(s->props[i].pos)), n++;
+    for (int i = 0; i < s->actorCount; i++)
+        if (!s->actors[i].gone) sum = vadd(sum, flatv(s->actors[i].ch->position)), n++;
+    return n > 0 ? vmul(sum, 1.0f / (float)n) : mid;
+}
+
 /* where a move ends up, and which way the actor faces there */
 static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, bool *keepFacing)
 {
@@ -2711,6 +2746,13 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
             return true;
         }
         case ED_AROUND: *spot = me; *yaw = a->ch->yaw + PI; return true;
+        case ED_MIDDLE: {
+            Vector3 mid = room_middle(s, me), from = flatv(vsub(me, mid));
+            if (vlen(from) < 0.1f) from = vmul(f, -1.0f);
+            *spot = spot_ok(s, x->actor, mid, -1) ? mid : find_spot(s, x->actor, mid, from, 0.6f * sc, -1);
+            *yaw = flat_dist(*spot, me) > 0.3f ? yaw_to(me, *spot) : a->ch->yaw;
+            return true;
+        }
         default: break;
         }
         return false;

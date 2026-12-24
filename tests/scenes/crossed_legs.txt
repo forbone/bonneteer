@@ -24,9 +24,10 @@ NARRATOR:
 ? Mira standing
 
 NARRATOR:
-*She steps away from the bench and sits down cross-legged on the floor.*
+*She walks over to the middle of the room and sits down cross-legged on the floor.*
 ? Mira sitting on the floor
 ? + Mira cross_legs
+? + Mira move t=dir:middle
 ? Mira foot near Mira knee 0.3
 ? Mira foot near Mira foot 0.35
 

@@ -8068,3 +8068,22 @@ I can't not take a quick glance at William.
 [1] Mira cross_legs stop
 [1] Mira stand hold
 @end
+
+@case to-the-middle-and-sits
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She walks over to the middle of the room and sits down on the floor.*
+@expect
+[1] Mira move t=dir:middle hold
+[1] Mira sit t=floor hold
+@end
+
+@case centre-of-the-chamber
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*He strides to the centre of the wide, empty chamber and stops.*
+@expect
+[1] William move t=dir:middle spd=1.25 hold
+@end

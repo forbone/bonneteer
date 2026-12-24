@@ -150,7 +150,7 @@ typedef enum EmoteSide { ES_ANY, ES_LEFT, ES_RIGHT, ES_BOTH } EmoteSide;
 
 typedef enum EmoteDir {
     ED_NONE, ED_UP, ED_DOWN, ED_AWAY, ED_FORWARD, ED_BACK, ED_LEFT, ED_RIGHT, ED_AROUND, ED_CLOSER,
-    ED_ASIDE, ED_COUNT
+    ED_ASIDE, ED_MIDDLE /* of the room */, ED_COUNT
 } EmoteDir;
 
 typedef enum EmoteSurface { EMS_NONE, EMS_WALL, EMS_FLOOR, EMS_DOOR, EMS_CEILING, EMS_WINDOW, EMS_COUNT } EmoteSurface;
