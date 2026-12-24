@@ -1,0 +1,41 @@
+# Taking someone's hand: it comes up to meet the other's, and nobody bends down to it. Letting go
+# with nobody named, and pulling a hand out of someone else's.
+# In the room: a crate, a bench, a table
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), scout
+#   Brann (male, he/him), blacksmith
+
+NARRATOR:
+*Mira takes both your hands in hers.*
+? Mira upright
+? You upright
+? Mira hand near You hand 0.15
+? Mira near You 0.95
+? Mira facing You
+? You facing Mira
+
+NARRATOR:
+*She squeezes your hands, then lets go of them.*
+? + Mira release
+? Mira hand not near You hand 0.2
+
+NARRATOR:
+*Brann takes your hand.*
+? Brann upright
+? Brann hand near You hand 0.15
+? Brann near You 0.95
+
+YOU:
+*I pull my hand away.*
+? Brann hand not near You hand 0.2
+
+NARRATOR:
+*Brann takes Mira's hand in his.*
+? Brann hand near Mira hand 0.15
+? Brann upright
+? Mira upright
+
+NARRATOR:
+*He squeezes her hand once, then lets go.*
+? Brann hand not near Mira hand 0.2

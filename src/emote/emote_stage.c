@@ -1068,6 +1068,40 @@ static bool close_to(const EmoteStage *s, int ai, float d)
     return false;
 }
 
+/* "takes his hand": a hand that's hanging free comes up to meet theirs (EA_OFFER_HAND, sub MEET), so
+ * nobody has to bend down to it. Is this such a hold, of that hand of theirs? */
+#define MEET 2
+static bool hand_comes(const EmoteStage *s, const StageAct *x, int side)
+{
+    if (x->cmd.action != EA_HOLD || x->tactor < 0 || x->tactor == x->actor || x->reaction || x->eff == EP_FOOT ||
+        (x->tpart != EP_HAND && x->tpart != EP_FINGER) || x->cmd.rel != EREL_NONE)
+        return false;
+    const StageActor *a = &s->actors[x->actor], *b = &s->actors[x->tactor];
+    if (!upright(a) || !upright(b) || b->hasGoal || b->held[side] >= 0) return false;
+    Vector3 to = flatv(vsub(a->ch->position, b->ch->position));
+    if (vlen(to) < 0.25f || Vector3DotProduct(vnorm(to), fwd_of(b->ch->yaw)) < -0.1f) return false;   /* (from behind) */
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        const StageAct *o = &s->acts[i];
+        if (o->live && !o->ending && o->actor == x->tactor && (o->chans & arm_chan(side)) && !(o->reaction && o->cmd.action == EA_OFFER_HAND))
+            return false;
+    }
+    return true;
+}
+
+/* ... where the two hands meet: halfway between them, at the waist, as far out as bi's arm goes easily */
+static Vector3 meet_point(const EmoteStage *s, int ai, int bi, int side)
+{
+    const StageActor *a = &s->actors[ai], *b = &s->actors[bi];
+    float sc = b->ch->measure.s;
+    Vector3 sh = actor_joint(b, RIG_UPPER[side]), to = flatv(vsub(a->ch->position, b->ch->position));
+    Vector3 p = vadd(vadd(flatv(b->ch->position), vmul(to, 0.5f)), vmul(left_of(yaw_to(v3(0, 0, 0), to)), rig_sg(side) * 0.11f * sc));
+    p.y = sh.y - 0.34f * sc;
+    Vector3 arm = vsub(p, sh);
+    float most = rig_arm_reach(b->ch) * 0.85f;
+    if (vlen(arm) > most) p = vadd(sh, vmul(vnorm(arm), most));
+    return p;
+}
+
 /* contacts: the hand (or foot) goes to a point on someone, a prop, a wall or the floor */
 static bool head_part(int p);
 static void setup_contact(EmoteStage *s, StageAct *x)
@@ -1192,6 +1226,13 @@ static void setup_contact(EmoteStage *s, StageAct *x)
             if (x->side == 2 && x->tside[0] == x->tside[1]) x->tside[1] = 1 - x->tside[0];
         }
         contact_point(s, x, x->side == 2 ? 1 : x->side, &tp, &tn);
+        int th = x->tside[x->side == 2 ? 1 : x->side];
+        if (hand_comes(s, x, th)) {
+            /* (as near as people stand who hold hands) */
+            const float sc = b->ch->measure.s;
+            tp = vadd(flatv(b->ch->position), vmul(vnorm(flatv(vsub(a->ch->position, b->ch->position))), 0.36f * sc));
+            tp.y = actor_joint(b, RIG_UPPER[th]).y - 0.34f * sc;
+        }
     }
     x->chans = foot ? CH_LEGS : arm_chan(x->side);
     x->fadeIn = 0.45f / act_sp(x);
@@ -1440,6 +1481,13 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         /* (a foot goes on it from beside it, not from on top of it) */
         int under = foot && x->prop >= 0 && prop_dist(&s->props[x->prop], spot) > 0.17f ? -1 : x->prop;
         if (!spot_ok(s, x->actor, spot, under)) spot = find_spot(s, x->actor, fc, fdir, frad, under);
+        /* someone right there already, a hand's breadth short: they lean in, rather than walk round to
+         * the far side of them because that's where there's room */
+        if (x->tactor >= 0 && x->tactor != x->actor && !round && !keep && !foot && c->action != EA_HUG && upright(a) && upright(&s->actors[x->tactor]) &&
+            !a->hasGoal && !s->actors[x->tactor].hasGoal && d < reach + 0.2f * a->ch->measure.s) {
+            Vector3 bp = s->actors[x->tactor].ch->position, was = flatv(vsub(a->ch->position, bp)), now2 = flatv(vsub(spot, bp));
+            if (vlen(was) < 0.75f * a->ch->measure.s && Vector3DotProduct(vnorm(was), vnorm(now2)) < 0.2f) return;
+        }
         /* already down on the floor: get up, go over, and get down again there */
         StageAct *again = NULL;
         if (!down && !foot && floor_low(now) > 0.0f && a->post.prop < 0 && !a->hasGoal) {
@@ -2514,6 +2562,8 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
     EmoteRel rel = c->rel;
     if (c->action == EA_APPROACH) rel = EREL_TO;
     if (c->action == EA_RETREAT) rel = EREL_AWAY;
+    /* "comes to stand behind you, his breath warm on your neck": closer, and still behind */
+    if (c->action == EA_APPROACH && x->tactor >= 0 && a->behind == x->tactor + 1) rel = EREL_BEHIND;
     if (c->target.kind == ER_DIR) {
         float step = 0.6f * act_I(x);
         switch ((EmoteDir)c->target.id) {
@@ -2614,7 +2664,11 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
     case EREL_BEHIND:
         if (person) {
             /* "right up behind him" (near=) is that close */
-            *spot = direct_spot(s, x->actor, x->tactor, tp, vmul(tf, -1.0f), (c->near > 0.0f ? fminf(0.7f, c->near) : 0.7f) * sc, ignore);
+            float r = c->near > 0.0f ? fminf(0.7f, c->near) : c->action == EA_APPROACH ? 0.48f : 0.7f;
+            /* (someone kneeling has their shins and feet out behind them) */
+            StagePosture bk = s->actors[x->tactor].post.kind;
+            if (bk == SP_KNEEL || bk == SP_KNEEL2) r = fmaxf(r, 0.6f);
+            *spot = direct_spot(s, x->actor, x->tactor, tp, vmul(tf, -1.0f), r * sc, ignore);
             *yaw = tyaw;
         } else {
             /* the prop between you and the others */
@@ -3667,11 +3721,31 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
             break;
         }
         if (pi < 0) {
-            /* letting go of someone */
+            /* letting go of someone; with no one named ("then lets go", "draws his hand back"), of
+             * whoever they hold, or else have a hand on; and with none of that, it's their own hand
+             * they pull out of someone else's */
+            int mine = 0;
             if (x->tactor >= 0) {
                 for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++)
-                    if (s->acts[i].live && s->acts[i].actor == ai && s->acts[i].tactor == x->tactor && &s->acts[i] != x)
+                    if (s->acts[i].live && s->acts[i].actor == ai && s->acts[i].tactor == x->tactor && &s->acts[i] != x) {
+                        mine += (s->acts[i].chans & CH_ARMS) != 0 && !s->acts[i].reaction;
                         act_end(s, &s->acts[i], 0.4f);
+                    }
+            }
+            for (int pass = 0; pass < 2 && !mine && x->tactor < 0; pass++)
+                for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+                    StageAct *o = &s->acts[i];
+                    if (o == x || !o->live || o->ending || o->reaction || o->actor != ai || o->tactor < 0 || o->tactor == ai || o->eff != EP_HAND || carries(o)) continue;
+                    EmoteAction oa = o->cmd.action;
+                    if (pass ? oa != EA_PLACE && oa != EA_STROKE && oa != EA_TOUCH : oa != EA_HOLD) continue;
+                    act_end(s, o, 0.4f);
+                    mine++;
+                }
+            for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !mine; i++) {
+                StageAct *o = &s->acts[i];
+                if (o->live && !o->ending && !o->reaction && o->cmd.action == EA_HOLD && o->tactor == ai && o->actor != ai && !carries(o) &&
+                    (x->tactor < 0 || o->actor == x->tactor) && arm_part(o->tpart))
+                    act_end(s, o, 0.4f);
             }
             x->live = false;
             return;
@@ -4279,6 +4353,24 @@ static void on_run(EmoteStage *s, StageAct *x)
     }
     case EA_HOLD:
         if (carries(x)) lift_up(s, x);
+        for (int h = 0; h < 2; h++)
+            if ((x->side == 2 || x->side == h) && x->tactor >= 0 && x->tside[h] >= 0 && x->tside[h] < 2 && hand_comes(s, x, x->tside[h])) {
+                bool up = false;   /* (already in theirs) */
+                for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+                    const StageAct *o = &s->acts[i];
+                    up |= o->live && !o->ending && o->reaction && o->cmd.action == EA_OFFER_HAND && o->sub == MEET && o->actor == x->tactor &&
+                          o->tactor == x->actor && o->side == x->tside[h];
+                }
+                if (up) continue;
+                /* the two of them turned to each other, near enough */
+                StageActor *b = &s->actors[x->tactor];
+                float ya = yaw_to(a->ch->position, b->ch->position), yb = yaw_to(b->ch->position, a->ch->position);
+                if (!a->hasGoal && !a->turning && fabsf(wrapf(ya - a->ch->yaw)) > 0.6f) a->turnTo = ya, a->turning = true;
+                if (!b->hasGoal && !b->turning && fabsf(wrapf(yb - b->ch->yaw)) > 0.9f) b->turnTo = yb, b->turning = true;
+                react(s, x->tactor, x->actor, EA_OFFER_HAND, 0.0f, x->tside[h]);
+                for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++)
+                    if (s->acts[i].live && s->acts[i].serial == s->serial) s->acts[i].sub = MEET;
+            }
         break;
     case EA_HUG:
         react(s, x->tactor, x->actor, EA_HUG, x->dur > 0 ? x->dur : s->loopCap, 2);
@@ -4531,6 +4623,19 @@ static void step_act(EmoteStage *s, StageAct *x, float dt)
         return;
     }
     switch (act) {
+    case EA_OFFER_HAND:
+        /* in someone's hand: till they let go of it */
+        if (x->reaction && x->sub == MEET && !x->ending) {
+            bool held = false;
+            for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !held; i++) {
+                const StageAct *o = &s->acts[i];
+                held = o->live && !o->ending && !o->reaction && o->cmd.action == EA_HOLD && o->actor == x->tactor && o->tactor == x->actor &&
+                       (o->tpart == EP_HAND || o->tpart == EP_FINGER) &&
+                       (o->side == 2 ? o->tside[0] == x->side || o->tside[1] == x->side : o->tside[o->side] == x->side);
+            }
+            if (!held || !upright(a) || !upright(&s->actors[x->tactor])) act_end(s, x, 0.5f);
+        }
+        break;
     case EA_PIECE: {
         const EmotePiece *pc = emote_piece_get(x->cmd.ext);
         if (!pc || !pc->walk[0] || x->ending) break;
@@ -6165,6 +6270,11 @@ static void apply_limbs(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
         Vector3 tp;
         if (x->tactor >= 0 && look_point(s, x, &tp)) dir = vnorm(flatv(vsub(to_model(a, tp), S)));
         float e = x->dur > 0 ? rig_env(t, 0.0f, 0.35f, x->dur * sp - 0.45f, x->dur * sp) : 1.0f;
+        if (x->reaction && x->sub == MEET) {
+            Vector3 at = to_model(a, meet_point(s, x->tactor, x->actor, side));
+            set_goal(&a->hand[side], vsub(at, vmul(dir, a->ch->measure.handLen * 0.5f)), v3(sg * 0.5f, -1, -0.3f), v3(-sg * 0.5f, 0.85f, 0), dir, w);
+            break;
+        }
         bool toKiss = x->reaction && x->sub == 1;
         Vector3 g = vadd(vadd(S, vmul(dir, reach * (toKiss ? 0.62f : 0.7f))), v3(0, (toKiss ? -0.1f : -0.22f) * sc, 0));
         /* held out to be kissed (react): palm down, the fingers to them */
