@@ -1867,7 +1867,6 @@ phrase run|drag|slide|sweep|flick #tongue over|across|along #lip  =>  express li
 phrase stick|poke ?out #tongue ?out ?at ?@A  =>  express tongue gaze once
 phrase puff ?out #cheek ?out  =>  express pout once
 phrase squint|peer ?hard|suspiciously ?at|into|through|toward|towards ?@T  =>  look gaze hold + express narrow
-phrase squint  =>  express narrow hold
 phrase relax|unwind|loosen|ease ?up ?completely|visibly|a_little|a_bit|slightly|finally  =>  ease_down once + express neutral
 phrase hiccup|hiccough ?softly|loudly  =>  hiccup once
 phrase sneeze ?loudly|violently|into|on ?#hand|sleeve|elbow|arm  =>  sneeze once
@@ -2252,7 +2251,6 @@ phrase peek|peer|look|glance ?out from behind|around @O  =>  move rel=behind nee
 phrase peek|peer|look|glance ?out|around from behind|around @O at|to|toward|towards @T  =>  glance need_target once
 phrase glance|peek @D  =>  glance once
 phrase glance|peek  =>  glance dir=around once
-phrase look|peer|gaze around|about  =>  look dir=around once
 phrase look|stare|gaze|peer  =>  look hold
 
 phrase ignore|disregard @T  =>  look_away hold
@@ -2260,8 +2258,9 @@ phrase rake|sweep|run|drag|trail|slide|travel|roam|wander #gaze|eye ?slowly|lazi
 phrase take|hold|clasp|enclose @P in|between both  =>  hold need_target gaze hold
 phrase follow #gaze|eye|look|stare|glance to|toward|towards|over_to @T  =>  look need_target hold
 phrase drink|take in ?#sight|view ?of @T  =>  look need_target hold
+phrase drink|take @A in ?with ?#eye|gaze|glance|look  =>  look need_target hold
+phrase drink|take in #sight|view|scene|spectacle|beauty|room|surroundings  =>  look dir=around hold
 # "drinks it all in": taking it in with the eyes, not a drink
-phrase drink_in  =>  look hold
 phrase keep|hold|fix #eye|gaze @D  =>  look hold
 # watching, with no one named: whoever they're with
 phrase watch|observe|look_on ?quietly|silently|intently|closely|calmly|carefully|openly|warily|avidly  =>  look context hold
@@ -2363,10 +2362,8 @@ phrase #brow|eyebrow|forehead furrow|knit|draw|crease|pinch|lower|dip|scrunch|wr
 phrase nip|bite|nibble|lick|suck|graze|mouth|taste|tongue ?at|along|on|down|up|into|gently @P  =>  kiss others need_target gaze once
 phrase bite|chew|worry|nibble #lip|cheek|nail|thumbnail  =>  express pout hold
 phrase purse|press|pinch|thin|tighten|compress|flatten #lip|mouth  =>  express frown i=0.7 hold
-phrase wet|moisten #lip  =>  express smirk i=0.6 once
 phrase hollow|suck_in #cheek  =>  express pout once
 phrase whistle ?low|softly|appreciatively|long|sharply|through ?at ?@T  =>  express pout gaze once
-phrase lick #lip  =>  express smirk once
 phrase part #lip  =>  express surprised i=0.5 once
 phrase #lip|mouth part|open|fall_open|slacken|go_slack ?slightly|wide|around|in|on|with ?@T  =>  express surprised i=0.5 once
 phrase #mouth|lip ?slightly|half|a_little open|parted|agape|slack  =>  express surprised i=0.5 once
@@ -2465,6 +2462,7 @@ phrase #body|whole_body|frame|form|muscle|torso|shoulder tighten|tense|stiffen|l
 phrase tense|stiffen|go_rigid|lock_up|seize_up|tense_up|seize ?up|all_over|everywhere  =>  tense once
 # letting go of it: the shoulders drop on a breath
 phrase #body|whole_body|frame|form|shoulder|muscle|torso relax|loosen|slacken|ease|unwind|uncoil|soften|sag|go_slack|go_limp|melt|unspool  =>  sigh i=0.5 once
+phrase go|grow|turn slack|limp|loose|boneless|pliant against|into|in|on @A  =>  lean need_target once
 phrase go|grow slack|limp|loose|boneless|pliant  =>  sigh i=0.5 once
 phrase slacken|unwind|uncoil|go_slack|go_limp ?against|into|beneath|under ?@T  =>  sigh i=0.5 once
 phrase #wing|tail uncoil|unwind|untangle|unwrap|unfurl ?itself ?from|off ?@T  =>  nothing
@@ -2533,7 +2531,6 @@ phrase laugh  =>  laugh once
 phrase sigh|exhale|huff|groan|deflate|grumble|harrumph|breathe ?out|heavily|deeply|wearily|slowly  =>  sigh once
 phrase take|draw|suck|steal|heave|let #breath  =>  sigh i=0.8 once
 phrase puff|huff ?up angrily|crossly|irritably|indignantly|sulkily|petulantly  =>  express pout once
-phrase puff #cheek  =>  sigh once
 phrase puff|thrust|stick|swell ?out #chest  =>  raise_head i=0.8 once
 phrase leap|spring|hop|scramble|dart|skip back|away|backward|backwards  =>  retreat spd=1.6 once
 phrase push|shove|strain|heave against @P  =>  push others need_target gaze once
@@ -2551,7 +2548,6 @@ phrase tremble|shiver|shudder|quiver|quake|shake ?with|from|in ?fear|cold|rage|a
 # holding himself out right in front of someone's face: standing right in front of them
 phrase wave|dangle|bob|swing|present|hold|offer #{GROIN} in_front_of|before|at|near|under|by|over|to @T  =>  move rel=front need_target gaze hold
 phrase wave @A over|closer|forward|in|inside|on|nearer  =>  beckon gaze once
-phrase wave @A off|away|aside  =>  wave i=0.6 gaze once
 phrase wave #hand|arm|palm ?dismissively|lazily|vaguely|airily|idly|toward|towards|at|in_the_direction_of ?@T  =>  wave gaze once
 phrase wave ?goodbye|farewell|hello|cheerfully|enthusiastically|frantically|back ?at|to|toward|towards ?@T  =>  wave gaze once
 phrase beckon|summon|motion|gesture|signal|crook|curl for|to @A ?to ?come|follow|approach  =>  beckon gaze once
@@ -2788,7 +2784,8 @@ phrase fuss|fiddle ?absently at|with|over @P  =>  stroke i=0.5 need_target gaze 
 phrase smooth|straighten|tug|adjust|fix ?down|out #fold|crease|wrinkle|seam|cuff  =>  nothing
 phrase stroke|caress|rub|massage|knead|smooth|trace|fondle|ruffle|tousle|comb|pet|scratch|soothe|cradle|cup|brush @T ?with ?@E  =>  stroke need_target gaze once
 # with nothing named: wherever the hand already is ("rests a hand on her arm. His thumb brushes once")
-phrase stroke|caress|rub|massage|knead|smooth|trace|fondle|brush|graze|skim|circle|sweep|move|slide|drift ?once|twice|again|slowly|lightly|gently|idly|absently|softly ?over|along|across|back_and_forth|up_and_down  =>  stroke need_target once
+phrase stroke|caress|massage|knead|fondle ?once|twice|again|slowly|lightly|gently|idly|absently|softly ?over|along|across|back_and_forth|up_and_down  =>  stroke context need_target once
+phrase rub|smooth|trace|brush|graze|skim|circle|sweep|move|slide|drift ?once|twice|again|slowly|lightly|gently|idly|absently|softly ?over|along|across|back_and_forth|up_and_down  =>  stroke need_target once
 phrase play|toy|fiddle with @P  =>  stroke need_target gaze loop
 # fingers first: "her fingers drum against the table"
 phrase #finger|fingertip|nail|claw drum|tap|rap|strum|thrum|click ?on|against|upon|along|over ?@O  =>  pat part=finger i=0.4 loop
@@ -2811,7 +2808,6 @@ phrase set|put|place|lay|rest|stand|leave|settle|prop|lean|tuck|stow|drop|shrug_
 phrase slam|thunk|thump|bang|smack|thud {HELD} ?back|down ?on|onto|upon|atop|on_top_of|against @O  =>  release i=1.6 need_target once
 phrase slam|thunk|thump|bang {HELD} down  =>  release i=1.6 once
 phrase set|put|place|lay|plonk|drop|lower {HELD} down|aside|away  =>  release once
-phrase set|put|place|lay {HELD} down|aside|away  =>  release once
 # "sets down the candle", "shifting just enough to set down some heavy item": down first; a thing
 # the scene doesn't know is whatever they're carrying
 phrase set|put|place|lay|plonk|lower down|aside|away {HELD}  =>  release once
@@ -2965,11 +2961,11 @@ phrase be ?already|still|back on #foot  =>  stand hold
 phrase stand|get|leap|spring|jump|shoot|pop up  =>  stand hold
 phrase straighten|draw|pull ?#{SELFW} ?up|to|upright ?full|her|his|their ?#height  =>  stand i=1.3 hold
 phrase stand ?up|upright|tall|straight|still|at_attention|firm|stiffly|rigidly|motionless  =>  stand hold
-phrase rise  =>  stand hold
 # on a part of someone: a knee or a thigh (sat on like a seat; someone standing goes down on one
 # knee for it), their shoulders, their chest or back (astride); sitting back on your own knees kneels
 # "sitting with her elbows on her knees": sitting, leaning forward
-phrase sit|perch ?forward with #elbow|forearm on|upon #knee|thigh  =>  sit hold
+phrase sit|perch ?forward with #elbow|forearm on|upon #knee|thigh  =>  sit hold + slump
+phrase sit|perch with #chin|cheek|jaw ?propped|resting in|on|upon|against #hand|palm|fist  =>  sit hold + think
 phrase sit|settle|rest ?back|down on|upon #knee|heel|haunch  =>  kneel own hold
 phrase sit|perch|settle|climb|clamber|scramble|hop|plop|lower|ease|drop|swing|get|hoist ?#{SELFW} ?back|down|up on|onto|upon|atop|across|astride @P  =>  sit rel=on others need_target hold
 phrase ride ?on|upon @P  =>  sit rel=on others need_target hold
@@ -3000,7 +2996,8 @@ phrase push|shove|force|press|pull|drag|bring|lower|ease @A ?down to|onto #knee 
 phrase force|make|compel|urge|order|tell|get @A to  =>  nothing
 phrase knock|throw|shove|push|bear|wrestle|tackle @A down|over|flat|to_the_ground  =>  push rel=down need_target gaze once
 phrase rest|prop|plant|put|place|set|lean|brace #elbow|forearm on|upon|against #knee|thigh|leg  =>  slump own hold
-phrase #elbow|forearm on|upon #knee|thigh  =>  slump own hold
+phrase #elbow|forearm ?rest|prop|plant|brace|sit on|upon|against #knee|thigh  =>  slump own hold
+phrase #chin|cheek|jaw ?rest|prop|sit|cup|cradle in|on|upon|against #hand|palm|fist  =>  think own hold
 phrase sit|kneel|crouch|squat on #heel|haunch  =>  crouch hold
 phrase sit ?down|back ?cross-legged|crosslegged on|upon @O  =>  sit need_target hold
 # lounging against something: leaning on it, not sitting
@@ -3010,7 +3007,6 @@ phrase land|alight ?lightly|softly|quietly|heavily ?on|upon #foot|feet  =>  stan
 phrase sit|perch|plop|flop|settle|drop|sink|collapse|plonk|ease|slump|seat|park|slide|hop|hoist|swing|climb|clamber|throw|fling|nestle|curl|lounge|loll ?#{SELFW} ?down|back|up ?on|onto|upon|in|into|atop|at|on_top_of|astride|across|against @O  =>  sit need_target hold
 phrase lower #{SELFW} ?down|back ?on|onto|upon|in|into|atop|on_top_of|across @O  =>  sit need_target hold
 phrase plant|park|install|deposit #{SELFW} ?down|back ?on|onto|upon|in|into|atop|on_top_of|at @O  =>  sit need_target hold
-phrase seat ?#{SELFW} ?on|at|upon|in @O  =>  sit need_target hold
 phrase take|grab|find|claim #seat ?on|at|upon|in|beside|next_to ?@O  =>  sit hold
 phrase sit|settle|plop|perch|drop|sink ?down|back next_to|beside|by|alongside|close_to @T on|upon|at|onto @O  =>  sit rel=next_to need_target hold
 phrase sit|settle|plop|perch|drop|sink ?down next_to|beside|by|near|alongside|close_to|opposite|across_from @T  =>  sit rel=next_to need_target hold
@@ -3048,7 +3044,6 @@ phrase lie|lay|recline|flop|sprawl|stretch ?down|back|out|flat  =>  lie hold
 # rolled onto one side: lying
 phrase roll|shift|turn|flop|ease|twist ?over onto|on #side|back|stomach|belly|front  =>  lie hold
 phrase play|feign|pretend ?to ?be #dead|death|sleep  =>  lie hold
-phrase curl up  =>  cower hold
 # "the steady rise and fall of her breath": a thing, not anyone falling (only these two: "strokes
 # the curve of her jaw" is a stroke)
 phrase rise|fall of  =>  nothing
@@ -3209,7 +3204,6 @@ phrase leave #it|that|matter|subject|question|room|option|door|gate|window|lid|c
 phrase leave|exit|depart ?quietly|quickly|silently ?through|by|via|out_of ?#door|doorway|gate|entrance|archway  =>  go_out once
 phrase turn|spin|wheel|pivot|get_up|rise|stand|stand_up|start|move|make ?up|around|away|back go  =>  go_out once
 # (the parser makes "turns to leave" a walk over to the door: whoever wants to stop them still can)
-phrase leave|exit|depart  =>  go_out once
 phrase slow|quicken|ease|steady ?down|off|up #pace|rhythm|tempo|movement|motion|stroke|step|stride  =>  nothing
 phrase obey|comply|submit|yield|acquiesce  =>  nothing
 phrase settle|sink|slip|retreat|lapse|fall|relax ?back|deeper|further|down into #stillness|silence|quiet|calm|watchfulness|thought|rhythm|routine|composure|ease|contentment  =>  nothing
@@ -3242,7 +3236,6 @@ phrase spill|tip|tumble|topple|go|fall over the edge  =>  peak once
 phrase feel #{SELFW} spill|tip|tumble|topple|go|fall|come over|apart ?the ?edge  =>  peak once
 phrase shatter|unravel|climax  =>  peak once
 phrase melt|sink|dissolve into #kiss|embrace|touch|hug  =>  moan once
-phrase melt|sag|sink|sway|go_boneless against|into @A  =>  lean need_target once
 # what hair and the like do on their own: nothing to act out
 phrase #hair|strand|lock|curl|braid|mane|ponytail|fringe spill|tumble|stick|gleam|cling|fall|frame|hang|catch|shine|stream|plaster|fan|pool|drape|glint|escape|stir|sway|swing|bounce|come|work|slip|curtain|brush|tickle ?over|across|down|around|onto|along|past|from|into|across|about ?@T  =>  nothing
 phrase #nipple|skin|flesh|cheek|ear|face|throat|neck harden|pebble|prickle|flush|heat|redden|darken|pink|colour|color|burn|glow|shine|glisten|gleam  =>  nothing

@@ -7251,3 +7251,121 @@ I can't not take a quick glance at William.
 @expect
 [1] Mira work_at once
 @end
+
+@case furious-she-storms-out
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira, furious, storms out.*
+@expect
+[1] Mira express angry i=0.8 once
+[1] Mira move t=door rel=past hold
+@end
+
+@case still-angry-he-sits
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William, still angry, sits down.*
+@expect
+[1] William express angry i=0.8 once
+[1] William sit hold
+@end
+
+@case not-amused
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira, not amused, crosses her arms.*
+@expect
+[1] Mira arms crossed hold
+@end
+
+@case three-of-them-laugh
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William, Mira and you laugh.*
+@expect
+[1] William laugh once
+[1] Mira laugh once
+[1] You laugh once
+@end
+
+@case three-with-a-comma
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William, Mira, and the adventurer stand up.*
+@expect
+[1] William stand hold
+[1] Mira stand hold
+[1] You stand hold
+@end
+
+@case looks-at-him-and-you-laugh
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*Mira looks at William, and you laugh.*
+@expect
+[1] Mira look t=William hold
+[1] You laugh once
+@end
+
+@case her-elbows-on-her-knees
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira sits, her elbows on her knees.*
+@expect
+[1] Mira sit hold
+[1] Mira slump hold
+@end
+
+@case with-her-chin-in-her-hand
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sits with her chin in her hand.*
+@expect
+[1] Mira sit hold
+[1] Mira think hold
+@end
+
+@case drinks-him-in
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She drinks him in with her eyes.*
+@expect
+[1] Mira look t=William hold
+@end
+
+@case drinks-in-the-sight
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She drinks in the sight.*
+@expect
+[1] Mira look t=dir:around hold
+@end
+
+@case goes-limp-against-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira goes limp against William.*
+@expect
+[1] Mira lean t=William once
+@end
+
+@case strokes-where-the-hand-is
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her hand rests on his arm. She strokes gently.*
+@expect
+[1] Mira place eff=hand t=William.arm hold
+[2] Mira stroke t=William.arm i=0.65 once
+@end
