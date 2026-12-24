@@ -97,8 +97,10 @@
 #   props        open close (a lid: the chest's), throw (obj= what, at the target), pour (obj=
 #                what from, into the target); push a prop slides it off (axis=side: aside)
 #   postures     stand sit kneel crouch lie crawl lean slump cower (sit rel=on: on someone: astride
-#                their lap or hips, t=X.knee on a knee, t=X.shoulder on their shoulders)
-#   moving       move approach retreat pace circle
+#                their lap or hips, t=X.knee on a knee, t=X.shoulder on their shoulders;
+#                stand rel=on: up on the furniture, "weak": sat on it if it's a stool or a bed)
+#   moving       move approach retreat pace circle (move t=door rel=past: out of the room, and
+#                gone until they do something in it again; rel=front: back in)
 #
 # ------------------------------------------------------------------ pieces
 #
@@ -1582,6 +1584,45 @@ behaviour shoot_at
     & express narrow once
 end
 
+# ---- in and out: through the door and gone (they come back in by it)
+
+# "dips her low": an arm behind them, and over they go backwards
+behaviour dip_low
+    hold t=@.waist hold
+    & lean t=dir:forward i=0.8 hold
+    & look t=@ hold
+    @: lean t=dir:back i=1.4 hold
+end
+
+behaviour toast_up
+    raise_hand i=0.8 once
+    & look t=@ hold
+end
+
+behaviour go_out
+    move t=door rel=past hold
+end
+
+behaviour storm_out
+    move t=door rel=past spd=1.6 hold
+    & express angry hold
+end
+
+# "shoos him out of the room": a wave of the hand, and they go
+behaviour shoo_out
+    wave t=@ once
+    @: move t=door rel=past hold
+end
+
+behaviour shoo_off
+    wave t=@ once
+    @: retreat t=~ once
+end
+
+behaviour come_in
+    move t=door rel=front hold
+end
+
 # ------------------------------------------------------------------ positions
 #
 # A position is a behaviour for two: the one doing it and the one it's aimed at (whose lines
@@ -1737,6 +1778,23 @@ phrase put|bring|raise|get|hold up #fist|dukes|guard  =>  arms fists hold
 phrase double|fold|bend|crumple|hunch|buckle over ?in|with|from|around|at|clutching|holding ?#pain|laughter|agony|stomach|side|gut  =>  double_over hold
 phrase double|bend over laughing|with ?#laughter  =>  laugh i=1.6 once
 phrase crash|slam|smash|thud|barrel|careen|smack|run|bump|walk ?hard|headfirst|heavily|back ?right|straight into|against @O  =>  crash_into need_target once
+
+# ---- in and out: through the door, and gone
+phrase walk|step|stride|stalk|storm|stomp|slip|head|go|run|rush|hurry|dash|sweep|march|wander|duck|move|make|file|stumble|limp|sneak|creep|bolt|flee|crawl|sidle|amble|saunter|back|trudge|shuffle ?#way ?back|straight|right|quietly|quickly out|out_of ?of|through|by|via|into|past|to ?#room|chamber|hall|house|tavern|inn|shop|cell|cave|door|doorway|building|hut|tent|cabin|night|rain|corridor|hallway|street|snow  =>  go_out once
+phrase walk|step|stride|slip|head|go|run|rush|hurry|dash|march|duck|move|flee ?back outside|outdoors|upstairs|downstairs  =>  go_out once
+phrase storm|stomp|stalk|flounce ?straight|right off|out|out_of ?of|through ?#room|chamber|hall|door|doorway  =>  storm_out once
+phrase leave|exit|vacate|quit|flee|abandon #room|chamber|hall|house|tavern|inn|shop|cell|cave|building|hut|tent|cabin|place|area  =>  go_out once
+phrase disappear|vanish|exit|depart|retreat|escape|slip ?out|away|off through|out|into|down|up|around|out_of #door|doorway|room|corridor|hallway|hall|stair|night|crowd|archway|darkness  =>  go_out once
+phrase climb|mount|descend ?up|down|back #stair|staircase|step|stairway  =>  go_out once
+phrase go|run|head|walk|hurry|take|creep|trudge|start ?up|down|back #stair|staircase|stairway  =>  go_out once
+phrase climb|scale|clamber|shin|haul ?#{SELFW} ?up|down|over|hand_over_hand #ladder|rope|rock|cliff|tree|rigging|ivy|vine|rung  =>  climbing n=2 once
+phrase come|burst|arrive|appear|emerge ?in|back through|by|from|in|at #door|doorway|entrance|archway  =>  come_in once
+phrase come|walk|step|stride|slip|go|head|storm|burst|wander|sweep|hurry|rush|run|duck|poke|barge ?back in|inside|indoors ?from|through|out_of|to|into|with ?#room|chamber|door|doorway|rain|night|house  =>  come_in once
+phrase return|enter ?to|into|through ?back #room|chamber|hall|house|tavern|inn|shop|cell|cave|building|hut|tent|cabin|door|doorway  =>  come_in once
+
+phrase plunge|throw|drop|cast|drown #room|chamber|hall|place|cave|world into|in #darkness|shadow|silence|light  =>  nothing
+phrase let #{THING}|{COAT}|{HAT}|it|them fall|drop|slip|slide|tumble|flutter|float|clatter ?free|away|loose|down ?to|on|onto|from|through|around ?#floor|ground|finger|hand|foot|shoulder|arm|grasp  =>  release once
+phrase hop|jump|leap|climb|clamber|scramble|get|step|slide ?back|lightly|quickly down|off ?from|of|off|to ?@O  =>  stand rel=down hold
 
 # ---- small things people do, one phrase each
 phrase blink ?hard|slowly|rapidly|again|away|back|up ?at ?@A  =>  blink once
@@ -2528,7 +2586,12 @@ phrase drum|tap|rap|strum|thrum|click #finger|fingertip|nail|claw|hand on|agains
 phrase drum|tap #finger|fingertip|nail  =>  pat part=finger i=0.4 loop
 phrase ponder|consider|muse|mull|contemplate|weigh|wonder|reflect  =>  ponder once
 phrase think|hum|hmm|calculate  =>  think once
-phrase jump|hop|leap|spring|vault|bound|clamber|scramble ?#{SELFW} ?up onto|upon|atop|on_top_of @O  =>  sit need_target hold
+# up on the furniture: on their feet up there, except that one hops onto a crate to sit on it (and
+# climbs onto a bed or a stool, "weak", to be on it: the parser sits them down there)
+phrase jump|leap|spring|vault|bound ?#{SELFW} ?back|right|nimbly ?up onto|upon|atop|on_top_of @O  =>  stand rel=on spd=1.2 need_target weak hold
+phrase climb|clamber|scramble|get ?#{SELFW} ?back|right|quickly ?up onto|upon|atop|on_top_of|on @O  =>  stand rel=on need_target weak hold
+phrase step|stand|stride ?#{SELFW} ?right ?up onto|upon|atop|on_top_of|on @O  =>  stand rel=on need_target hold
+phrase hop ?#{SELFW} ?up onto|upon|atop|on_top_of @O  =>  sit need_target hold
 phrase jump|hop|leap|bounce|spring ?up|in_the_air|on_the_spot|into_the_air|up_and_down  =>  jump once
 phrase bounce|rock on #heel|toe|ball|foot  =>  sway axis=up_down i=0.6 loop
 phrase dance|twirl|spin|jig|sashay|shimmy|boogie|waltz  =>  sway i=1.4 loop
@@ -2791,7 +2854,7 @@ phrase knock|rap|tap ?#knuckle on|at|against|upon @O  =>  knock need_target once
 # tapping the bottle against the table: the bottle (in hand) knocks on the table
 phrase knock|rap|tap|bang|clink|thump {HELD} ?once|twice|lightly|idly on|against|upon @O  =>  knock need_target once
 phrase hand|pass|give #it|them ?right|straight ?back|over to @A  =>  give need_target gaze once
-phrase hop|jump|leap|spring|bounce|pop|shoot|climb|scramble|clamber|push|heave ?#{SELFW} ?back up from|off|out_of @O  =>  stand hold
+phrase hop|jump|leap|spring|bounce|pop|shoot|climb|scramble|clamber|push|heave ?#{SELFW} ?back up from|off|out_of @O  =>  stand rel=down hold
 phrase offer|proffer {HELD}  =>  give context gaze once
 phrase hold out {HELD}  =>  give context gaze once
 # something of theirs that nobody has seen yet: the hand goes to where they keep it
@@ -2838,7 +2901,7 @@ phrase help|assist|bring|coax @A ?up|back to @P  =>  pull gaze once
 phrase push|pull|haul|heave|lever|hoist|drag|pick|lift ?#{SELFW} ?up|upright|off|to #foot|feet  =>  stand hold
 phrase push|haul|heave|lever|hoist ?#{SELFW} up|upright|off ?@O  =>  stand hold
 phrase rise|get|get_up|stand_up|climb|clamber|scramble|leap|spring|jump|stagger|struggle|lurch|haul|push|come|surge|shoot ?up ?to|onto|upon #foot|feet  =>  stand hold
-phrase get|climb|hop|slide|step|jump|slip|clamber|push|rise|jolt|spring|leap|bolt|pop down|off ?from|of ?@O  =>  stand hold
+phrase get|climb|hop|slide|step|jump|slip|clamber|push|rise|jolt|spring|leap|bolt|pop down|off ?from|of ?@O  =>  stand rel=down hold
 # "straightens", "straightening": standing up straight from bent over, but sitting up straight on a seat (weak)
 phrase straighten ?up ?from|off ?@O  =>  stand weak hold
 phrase rise|get_up|stand_up ?up|from|off ?@O  =>  stand hold
@@ -3083,7 +3146,14 @@ phrase take|step|move|shift|slide|edge|sidle ?a|one|two #step|pace|stride|half-s
 phrase give|allow|leave|grant @A ?some ?more #distance|space  =>  retreat i=0.5 once weak
 phrase give|allow|leave|grant @A ?some|enough ?more #room  =>  retreat i=0.5 once weak
 phrase walk|storm|stride|march|stomp|stalk|head|wander|stroll|drift|go away|off|out  =>  retreat i=2 once
-phrase leave  =>  retreat i=2 once
+phrase leave @A  =>  retreat i=2 once
+phrase leave @A|@P #side|arms|embrace|lap  =>  retreat once
+phrase leave #side|arms|embrace  =>  retreat once
+phrase leave #it|that|matter|subject|question|room|option|door|gate|window|lid|chest|box|drawer|cupboard|curtain|shutter|light|lamp|candle ?be|alone|at|there|unsaid|unanswered|hanging|open|ajar|unlocked|closed|shut|lit|burning|on|for ?#that  =>  nothing
+phrase leave|exit|depart ?quietly|quickly|silently ?through|by|via|out_of ?#door|doorway|gate|entrance|archway  =>  go_out once
+phrase turn|spin|wheel|pivot|get_up|rise|stand|stand_up|start|move|make ?up|around|away|back go  =>  go_out once
+# (the parser makes "turns to leave" a walk over to the door: whoever wants to stop them still can)
+phrase leave|exit|depart  =>  go_out once
 phrase slow|quicken|ease|steady ?down|off|up #pace|rhythm|tempo|movement|motion|stroke|step|stride  =>  nothing
 phrase obey|comply|submit|yield|acquiesce  =>  nothing
 phrase settle|sink|slip|retreat|lapse|fall|relax ?back|deeper|further|down into #stillness|silence|quiet|calm|watchfulness|thought|rhythm|routine|composure|ease|contentment  =>  nothing

@@ -38,6 +38,8 @@ Each scene is written to catch one way things go wrong in real play: the pattern
 | `armoured.txt` | Whose armour: "taps a finger against his breastplate" and "hooks a thumb in his belt" are on his own, not on the other guard just named or on the adventurer he is looking at. |
 | `card_table.txt` | Players "look up from their cards" at the newcomer, not at the ceiling; "catches Mira's grin with a cool glance" is a glance at Mira; kneeling a long step off, a hand on someone shuffles you up on your knees; and a hand left stroking someone stays there through their long answer. |
 | `header.txt` | A header the way the dungeon game writes it, each person's looks, personality, attitude and weak spot indented under them (with brackets in them): only the people's own lines are people. |
+| `in_and_out.txt` | The door: walking out is out of the room and gone; whoever does something in here next has come back in by it; following someone who leaves goes out after them, and turning to leave is only as far as the door. |
+| `up_on_it.txt` | Up on the furniture: climbing onto a table is standing on it, hopping onto a crate is sitting on it, and getting down (or walking off somewhere) comes down first. |
 | `demo_*.txt` | The web demo's examples (`web/app.js`) in the demo's own room (`viewer/demo_room.h`): they should play the way they read. Change one with the other. |
 
 The format is a conversation log (see `stage_test.c`): a header with the room and the people, `NARRATOR:` and `YOU:` messages (or a person's own, under their name in capitals: `MIRA:`), and `?` lines after a message for what should hold. Write what *should* happen; a failing expectation is a bug to fix, not a line to change.

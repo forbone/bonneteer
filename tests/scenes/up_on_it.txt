@@ -1,0 +1,34 @@
+# Up on the furniture: climbing onto a table or stepping up on a crate is standing on it, hopping onto a
+# crate is sitting on it, and getting down, or walking off somewhere, comes down first.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+MIRA:
+*She climbs onto the table and raises her arms.*
+? Mira standing (table)
+
+WILLIAM:
+*He folds his arms and shakes his head at her.*
+? Mira standing (table)
+? William not near Mira 0.4
+
+MIRA:
+*She hops down and walks over to William.*
+? Mira not standing (table)
+? Mira near William 1.2
+
+WILLIAM:
+*He leaps onto the crate and bows.*
+? William standing (crate)
+
+WILLIAM:
+*He walks over to you.*
+? William not standing (crate)
+? William near You 1.3
+
+MIRA:
+*She hops onto the crate and swings her legs.*
+? Mira sitting (crate)

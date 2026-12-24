@@ -1,0 +1,36 @@
+# Out through the door and back: whoever leaves is out of the room (not stood by the wall), whoever
+# follows goes out after them, and they come back in by the same door for the next thing they do.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+MIRA:
+*She strolls to the door and slips out of the room.*
+? Mira gone
+? William not gone
+
+WILLIAM:
+*He stares after her, then sinks down onto the bench.*
+? William sitting (bench)
+? Mira gone
+
+MIRA:
+*She walks back in and sits down beside him on the bench.*
+? Mira not gone
+? Mira sitting (bench)
+? Mira near William 0.9
+
+WILLIAM:
+*He gets up and storms out, slamming the door behind him.*
+? William gone
+
+MIRA:
+*She follows him out.*
+? Mira gone
+
+WILLIAM:
+*He comes back in and shakes your hand.*
+? William near You 1.0
+? Mira gone
