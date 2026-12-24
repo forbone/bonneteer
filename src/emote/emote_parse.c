@@ -1346,6 +1346,19 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
         if (is_func(u->w) || is_det(u->w) || pronoun(u->w)) break;
         Chunk tmp;
         chunk_clear(&tmp);
+        /* "a slow, wicked smile": how it is, though "slow", "quiet", "light" and "calm" are nouns too */
+        static const char *const HOW_TOO[] = { "slow", "quiet", "light", "calm", NULL };
+        if (det && k + 3 < b && in_list(u->w, HOW_TOO) && x->tok[k + 1].punct == ',' && !x->tok[k + 2].punct && !is_func(x->tok[k + 2].w) &&
+            !is_det(x->tok[k + 2].w) && !pronoun(x->tok[k + 2].w) && !x->tok[k + 2].entEnd && !x->tok[k + 3].punct && !x->tok[k + 3].entEnd) {
+            Chunk t2;
+            chunk_clear(&t2);
+            if (noun_info(x, k + 3, &t2)) {
+                if (firstMod < 0) firstMod = k;
+                lastMod = k;
+                mods++;
+                continue;
+            }
+        }
         if ((det || !is_dirword(u->w)) && noun_info(x, k, &tmp)) {
             /* a bare "hand": could be the verb, but not "..., fingers splayed on the wood" (a part
              * at the start of a clause, then how it is) */
