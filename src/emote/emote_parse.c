@@ -1326,6 +1326,23 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             ent_info(x, k, c);
             return u->entEnd;
         }
+        /* "her still sore arm", "the now empty bench", "her very cold hands": how much, or since when,
+         * between whose it is and what it's like */
+        if (det && k == j + mods && k + 2 < b && !x->tok[k + 1].punct && !x->tok[k + 2].punct && !x->tok[k + 1].poss) {
+            static const char *const HOW[] = { "still", "now", "once", "very", "so", "too", "just", "almost", "nearly", "quite", NULL };
+            const Tok *v = &x->tok[k + 1], *n = &x->tok[k + 2];
+            Chunk t1, t2;
+            chunk_clear(&t1);
+            chunk_clear(&t2);
+            if (in_list(u->w, HOW) && !v->entEnd && !is_func(v->w) && !is_det(v->w) && !pronoun(v->w) && !is_dirword(v->w) &&
+                (!is_verbish(v) || !(ends_with(v->w, "s") || ends_with(v->w, "ing"))) && (!noun_info(x, k + 1, &t1) || t1.nk == NK_OTHER) &&
+                ((n->entEnd && n->entKind == 'p') || (!n->entEnd && !is_func(n->w) && noun_info(x, k + 2, &t2)))) {
+                if (firstMod < 0) firstMod = k;
+                lastMod = k;
+                mods++;
+                continue;
+            }
+        }
         if (is_func(u->w) || is_det(u->w) || pronoun(u->w)) break;
         Chunk tmp;
         chunk_clear(&tmp);
@@ -1465,10 +1482,11 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
          * shorts": adjectives, with a noun right after) */
         bool adjBeforeNoun = false;
         if (mods > 0 && is_verbish(u) && !ends_with(u->w, "s") && !ends_with(u->w, "ing") &&
-            k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].poss && !x->tok[k + 1].entEnd && !is_func(x->tok[k + 1].w)) {
+            k + 1 < b && !x->tok[k + 1].punct && !x->tok[k + 1].poss && (!x->tok[k + 1].entEnd || x->tok[k + 1].entKind == 'p') &&
+            !is_func(x->tok[k + 1].w)) {
             Chunk t2;
             chunk_clear(&t2);
-            adjBeforeNoun = noun_info(x, k + 1, &t2);
+            adjBeforeNoun = noun_info(x, k + 1, &t2) || x->tok[k + 1].entEnd;
             /* "softened" before a noun is a verb ("her voice softened words"), except before a body
              * part: "his tousled red hair", "her furrowed brow" */
             if (adjBeforeNoun && ends_with(u->w, "ed")) adjBeforeNoun = t2.nk == NK_PART;

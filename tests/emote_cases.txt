@@ -6364,3 +6364,50 @@ I can't not take a quick glance at William.
 @expect
 [1] William retreat once
 @end
+
+@case her-still-sore-arm
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira rubs her still sore arm.*
+@expect
+[1] Mira stroke t=Mira.arm once
+@end
+
+@case the-now-empty-bench
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira looks at the now empty bench.*
+@expect
+[1] Mira look t=bench hold
+@end
+
+@case his-very-cold-hands
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira squeezes his very cold hands.*
+@expect
+[1] Mira hold t=William.hand.both i=0.8 once
+[1] Mira look t=William hold +
+@end
+
+@case already-heavy-chest
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her already heavy chest lifts with the motion. She turns to bare the back of her neck.*
+@expect
+[1] Mira turn t=dir:around once
+[1] Mira lower_head i=0.6 hold
+@end
+
+@case hugs-once-more
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira hugs him once more.*
+@expect
+[1] Mira hug t=William n=1 once
+@end
