@@ -2912,6 +2912,8 @@ static bool move_spot(EmoteStage *s, StageAct *x, Vector3 *spot, float *yaw, boo
     }
 }
 
+static void straighten(EmoteStage *s, int ai);
+
 static void stop_cmd(EmoteStage *s, int ai, const EmoteCmd *c)
 {
     StageActor *a = &s->actors[ai];
@@ -3122,12 +3124,7 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
     if (cmd->weak && cmd->action == EA_STAND && !a->hasGoal &&
         (a->post.kind == SP_SIT || a->post.kind == SP_SIT_FLOOR || a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2 ||
          a->post.kind == SP_LIE || a->post.kind == SP_STRADDLE || a->post.kind == SP_CRAWL)) {
-        if (a->post.slouch != 0.0f || a->post.lean != 0.0f) {
-            StagePostureState ps = a->post;
-            ps.slouch = ps.lean = 0.0f;
-            set_posture(a, ps, 0.6f);
-            a->prevPost = a->post;
-        }
+        straighten(s, (int)(a - s->actors));
         return;
     }
     /* "the shake in his arms as they push at the rough boards", of someone on all fours or
@@ -3537,7 +3534,8 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         if (act == EA_PAT || act == EA_KNOCK) base += (act_count(x, 3) - 3) * 0.3f;
         x->dur = (hold && (act == EA_PLACE || act == EA_TOUCH || act == EA_PULL)) ? 0.0f : base / sp;
         if (loop) x->dur = loopDur;
-        if (act == EA_STRIKE || act == EA_KICK || act == EA_POKE) { x->fadeIn = 0.06f; x->fadeOut = 0.35f; }
+        if (act == EA_STRIKE || act == EA_KICK) { x->fadeIn = 0.06f; x->fadeOut = 0.35f; }
+        if (act == EA_POKE) { x->fadeIn = 0.25f / sp; x->fadeOut = 0.35f; }   /* (the hand has to get there first) */
         x->block = x->dur > 0 ? fminf(x->dur * 0.7f, 1.4f) : 0.6f;
         break;
     }
@@ -4237,6 +4235,7 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         }
         x->side = cmd->effSide == ES_LEFT ? 0 : 1;
         x->chans = piece_chans(pc, x->side);
+        if (pc && !strcmp(pc->name, "stand_tall")) straighten(s, ai);
         x->fadeIn = fmaxf(pc->fade, 0.02f) / sp;
         x->fadeOut = fmaxf(pc->fade, 0.02f);
         int n = act_count(x, 1);
@@ -7055,6 +7054,23 @@ static void apply_limbs(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
     }
     default: break;
     }
+}
+
+/* sitting (or standing) up straight ends a slump and a lean on nothing */
+static void straighten(EmoteStage *s, int ai)
+{
+    StageActor *a = &s->actors[ai];
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        StageAct *x = &s->acts[i];
+        if (x->live && !x->ending && x->actor == ai && (x->cmd.action == EA_SLUMP || x->cmd.action == EA_LEAN) && x->phase != 0 &&
+            (x->cmd.target.kind == ER_NONE || x->cmd.target.kind == ER_DIR))
+            act_end(s, x, 0.5f);
+    }
+    if (a->hasGoal || (a->post.slouch == 0.0f && a->post.lean == 0.0f)) return;
+    StagePostureState ps = a->post;
+    ps.slouch = ps.lean = 0.0f;
+    set_posture(a, ps, 0.6f);
+    a->prevPost = a->post;
 }
 
 /* legs: foot goals, before the IK */
