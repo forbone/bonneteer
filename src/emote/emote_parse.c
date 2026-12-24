@@ -8047,6 +8047,7 @@ static void note_pose(EmoteContext *cx, const EmoteCmd *c)
     if (c->weak && cx->pose[a] != EPOSE_STAND && cx->pose[a] != EPOSE_BENT &&
         (c->action == EA_STAND || c->action == EA_MOVE || c->action == EA_APPROACH || c->action == EA_RETREAT))
         return;
+    if (c->action != EA_STAND || c->rel != EREL_NONE || cx->pose[a] != EPOSE_STAND) cx->upOn[a] = c->action == EA_STAND && c->rel == EREL_ON;
     switch (c->action) {
     case EA_STAND: case EA_MOVE: case EA_APPROACH: case EA_RETREAT: case EA_PACE: case EA_CIRCLE:
         cx->pose[a] = EPOSE_STAND;
@@ -8250,6 +8251,21 @@ static void posture_props(EmoteScript *out, const EmoteCast *cast, const char *t
                 c->rel = EREL_FRONT;
             }
             continue;
+        }
+        /* "climbs onto the table", "stands on the crate": up on it, on their feet. Climbing (weak)
+         * onto a bed or a stool is getting on it, not standing on it. Nobody stands on a shelf. */
+        if (c->action == EA_STAND && c->mode != EM_STOP && c->rel == EREL_ON) {
+            const EmotePropDef *p = c->target.kind == ER_PROP && c->target.id >= 0 && c->target.id < cast->propCount ? &cast->props[c->target.id] : NULL;
+            bool soft = p && (strstr(p->name, "bed") || strstr(p->name, "couch") || strstr(p->name, "sofa") || strstr(p->name, "mattress"));
+            bool stool = p && (p->flags & (EMOTE_PROP_SEAT | EMOTE_PROP_SURFACE)) == EMOTE_PROP_SEAT;
+            if (p && c->weak && (soft || stool)) {
+                c->action = EA_SIT;
+                c->rel = EREL_NONE;
+            } else if (!p || !(p->flags & (EMOTE_PROP_SEAT | EMOTE_PROP_SURFACE))) {
+                c->rel = EREL_NONE;
+                c->target = (EmoteRef){ .kind = ER_NONE, .id = -1 };
+            }
+            c->weak = false;
         }
         /* "pulls herself onto the crate": up onto it, sitting */
         if ((c->action == EA_PUSH || c->action == EA_PULL) && c->mode != EM_STOP && c->target.kind == ER_PROP &&
@@ -8616,6 +8632,8 @@ static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
             for (int k = 0; k < cx->npos && !busy; k++) busy = cx->pos[k].actor == c.actor && oral_beh(cx->pos[k].beh);
             if (busy) continue;
         }
+        /* "hops down": off the table they're stood on, or just up from where they sit */
+        if (c.action == EA_STAND && c.rel == EREL_DOWN && !cx->upOn[c.actor]) c.rel = EREL_NONE;
         if (body_cmd(c.action) && !c.implied && c.mode != EM_STOP && c.target.kind == ER_NONE) {
             int k = position_with(cx, c.actor);
             /* "pulling back just enough to speak", "eases back, letting him breathe" (or from
@@ -8659,6 +8677,31 @@ static void positions(EmoteScript *out, const EmoteCast *cast, EmoteContext *cx)
     }
     memcpy(out->cmds, buf, sizeof buf[0] * (size_t)o.n);
     out->count = o.n;
+}
+
+/* "turns to leave", "gets up to go": as far as the door, and whoever wants to stop them can */
+static void meant_to_leave(EmoteScript *out, const char *text)
+{
+    static const char *const MEANT[] = { "to leave", "to go", "to exit", "to depart", "to walk out", "to head out" };
+    for (int i = 0; i < out->count; i++) {
+        EmoteCmd *c = &out->cmds[i];
+        if (c->action != EA_MOVE || c->rel != EREL_PAST || c->target.kind != ER_SURFACE || c->target.id != EMS_DOOR || c->clause < 0 ||
+            c->clause >= out->clauseCount)
+            continue;
+        const EmoteClause *cl = &out->clauses[c->clause];
+        const char *from = text + (cl->start >= 3 ? cl->start - 3 : 0), *end = text + cl->start + cl->len;
+        for (int k = 0; k < 6; k++) {
+            const char *at = strstr(from, MEANT[k]);
+            if (at && at < end) c->rel = EREL_TO;
+        }
+        /* ("walks to the door to leave": there already) */
+        if (c->rel == EREL_TO && i > 0 && out->cmds[i - 1].action == EA_MOVE && out->cmds[i - 1].actor == c->actor && out->cmds[i - 1].rel == EREL_TO &&
+            out->cmds[i - 1].target.kind == ER_SURFACE && out->cmds[i - 1].target.id == EMS_DOOR) {
+            memmove(c, c + 1, sizeof *c * (size_t)(out->count - i - 1));
+            out->count--;
+            i--;
+        }
+    }
 }
 
 void emote_parse(const char *text, const EmoteCast *cast, EmoteScript *out)
@@ -8972,6 +9015,7 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
     leave_behind(out, cx);
     positions(out, cast, cx);
     emote_expand_behaviours(out, cast);
+    meant_to_leave(out, text);
     /* whose groin a hand's on now, for the next message's "him" */
     for (int i = 0; i < out->count; i++) {
         const EmoteCmd *c = &out->cmds[i];

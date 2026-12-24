@@ -136,6 +136,8 @@ typedef struct Viewer {
     Mesh floorMesh, wallMesh, shadowMesh;   /* the floor (or ground) and the walls (or scenery) */
     Mesh detailMesh;          /* small things without outlines (the meadow's grass), if hasDetail */
     bool hasDetail;
+    Mesh doorMesh;            /* the door itself (build_door_leaf), and how far open it is, 0 to 1 */
+    float doorOpen;
     bool sceneBuilt;          /* floorMesh and wallMesh are V.scene's */
     int scene;                /* SceneId */
     char *spec, *looks;       /* who's in the room, as last set up (a new scene sets them up again) */
@@ -224,22 +226,33 @@ static Mesh build_walls(void)
     return m;
 }
 
-/* the door in the back wall: planks, a frame and a ring */
+/* the door's frame in the back wall */
 static void build_door(MeshBuilder *mb)
 {
-    const Color wood = { 112, 74, 46, 255 }, dark = { 70, 46, 30, 255 }, iron = { 50, 48, 56, 255 };
-    for (int k = 0; k < 4; k++) {
-        float w = (DOOR_X1 - DOOR_X0) / 4.0f;
-        box(mb, (Vector3){ DOOR_X0 + w * (k + 0.5f), 1.0f, WALL_BACK - 0.06f }, (Vector3){ w * 0.5f - 0.008f, 1.0f, 0.04f },
-            k % 2 ? wood : (Color){ 104, 68, 42, 255 });
-    }
+    const Color dark = { 70, 46, 30, 255 };
     box(mb, (Vector3){ DOOR_X0 - 0.05f, 1.05f, WALL_BACK }, (Vector3){ 0.06f, 1.05f, 0.06f }, dark);
     box(mb, (Vector3){ DOOR_X1 + 0.05f, 1.05f, WALL_BACK }, (Vector3){ 0.06f, 1.05f, 0.06f }, dark);
     box(mb, (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, 2.06f, WALL_BACK }, (Vector3){ (DOOR_X1 - DOOR_X0) * 0.5f + 0.11f, 0.06f, 0.06f }, dark);
-    for (int k = 0; k < 2; k++)
-        box(mb, (Vector3){ (DOOR_X0 + DOOR_X1) * 0.5f, 0.45f + k * 1.1f, WALL_BACK - 0.005f }, (Vector3){ 0.5f, 0.035f, 0.025f }, iron);
-    box(mb, (Vector3){ DOOR_X1 - 0.2f, 1.0f, WALL_BACK + 0.01f }, (Vector3){ 0.035f, 0.035f, 0.02f }, iron);
 }
+
+/* ... and the door in it, planks, iron bands and a ring, about its hinge: it swings open, away from
+ * the room, for whoever goes out or comes in */
+#define DOOR_HINGE (Vector3){ DOOR_X0, 0.0f, WALL_BACK - 0.06f }
+static Mesh build_door_leaf(void)
+{
+    const Color wood = { 112, 74, 46, 255 }, iron = { 50, 48, 56, 255 };
+    const float wide = DOOR_X1 - DOOR_X0, w = wide / 4.0f;
+    MeshBuilder mb;
+    mb_init(&mb);
+    for (int k = 0; k < 4; k++)
+        box(&mb, (Vector3){ w * (k + 0.5f), 1.0f, 0.0f }, (Vector3){ w * 0.5f - 0.008f, 1.0f, 0.04f }, k % 2 ? wood : (Color){ 104, 68, 42, 255 });
+    for (int k = 0; k < 2; k++) box(&mb, (Vector3){ wide * 0.5f, 0.45f + k * 1.1f, 0.055f }, (Vector3){ 0.5f, 0.035f, 0.025f }, iron);
+    box(&mb, (Vector3){ wide - 0.2f, 1.0f, 0.07f }, (Vector3){ 0.035f, 0.035f, 0.02f }, iron);
+    Mesh m = mb_to_mesh(&mb, false);
+    mb_free(&mb);
+    return m;
+}
+
 
 /* ------------------------------------------------------------------ the bedroom */
 
@@ -639,7 +652,20 @@ static void build_scene_meshes(void)
         V.wallMesh = build_walls();
         break;
     }
+    if (!V.sceneBuilt) V.doorMesh = build_door_leaf();
     V.sceneBuilt = true;
+}
+
+/* someone on their way out is nearly at the door, or in it, or coming in */
+static bool door_in_use(void)
+{
+    for (int i = 0; V.stage && i < V.stage->actorCount; i++) {
+        const StageActor *a = &V.stage->actors[i];
+        if (a->gone == 1 || a->gone == 3) return true;
+        if (!a->hasGoal || a->goalAct < 0 || V.stage->acts[a->goalAct].cmd.rel != EREL_PAST) continue;
+        if (V.stage->acts[a->goalAct].cmd.target.kind == ER_SURFACE && Vector3Distance(a->doorPt, a->ch->position) < 1.0f) return true;
+    }
+    return false;
 }
 
 /* ------------------------------------------------------------------ the people */
@@ -1383,6 +1409,10 @@ static void draw_scene(Camera3D cam)
     if (V.hasDetail) DrawMesh(V.detailMesh, V.litMat, MatrixIdentity());
     render_set_outlined(V.lit, true);
     DrawMesh(V.wallMesh, V.litMat, MatrixIdentity());
+    if (DEMO_SCENES[V.scene].walls) {
+        float k = V.doorOpen * V.doorOpen * (3.0f - 2.0f * V.doorOpen);
+        DrawMesh(V.doorMesh, V.litMat, MatrixMultiply(MatrixRotateY(k * 1.75f), MatrixTranslate(DOOR_HINGE.x, DOOR_HINGE.y, DOOR_HINGE.z)));
+    }
     for (int i = 0; i < V.stage->propCount; i++) {
         const EmoteStageProp *p = &V.stage->props[i];
         if ((p->flags & EMOTE_PROP_LID) && p->user == PROP_CHEST) {
@@ -1396,6 +1426,7 @@ static void draw_scene(Camera3D cam)
     }
     if (V.outlines) render_gbuffer_writes(false);
     for (int i = 0; i < (V.preview ? 0 : V.people); i++) {
+        if (emote_stage_gone(V.stage, i)) continue;   /* (out of the room) */
         Vector3 p = V.chars[i].position;
         DrawMesh(V.shadowMesh, V.plainMat, MatrixTranslate(p.x, 0.004f, p.z));
     }
@@ -1408,7 +1439,8 @@ static void draw_scene(Camera3D cam)
     if (V.preview) {
         if (V.hasPreview) character_draw(&V.previewChar, V.litMat);
     } else {
-        for (int i = 0; i < V.people; i++) character_draw(&V.chars[i], V.litMat);
+        for (int i = 0; i < V.people; i++)
+            if (!emote_stage_gone(V.stage, i)) character_draw(&V.chars[i], V.litMat);
     }
     rlEnableBackfaceCulling();
     if (V.outlines) render_gbuffer_writes(false);
@@ -1433,7 +1465,7 @@ static void draw_labels(Camera3D cam)
         bool vis;
         Vector2 sp = head_point(i, cam, &vis);
         if (!vis) continue;
-        if (V.noLabels) {   /* a bubble sits over the head */
+        if (V.noLabels || emote_stage_gone(V.stage, i)) {   /* a bubble sits over the head (or, out of the room, at the door) */
             if (i < BUBBLES_MAX) anchor[i] = sp, shown[i] = true;
             continue;
         }
@@ -1962,6 +1994,7 @@ static void frame(void)
     /* (a chat played faster or paused: the stage and what's said, not the camera) */
     float play = dt * chat_time();
     for (float left = play; left > 0.0f; left -= 1.0f / 20.0f) emote_stage_update(V.stage, fminf(left, 1.0f / 20.0f));
+    V.doorOpen = Clamp(V.doorOpen + (door_in_use() ? 2.6f : -1.8f) * play, 0.0f, 1.0f);
     if (V.preview && V.hasPreview) character_update(&V.previewChar, dt, false);
     bubbles_update(&V.bubbles, play);
 

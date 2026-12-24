@@ -44,7 +44,7 @@ static Vector3 foot_home(const StageActor *a, int i, Vector3 body, float yaw)
 {
     float x = rig_bind(a->ch, RIG_THIGH[i]).x * (1.0f - 0.35f * a->gaitW);   /* closer together walking */
     Vector3 h = Vector3Add(body, Vector3Scale(left_of(yaw), x));
-    h.y = 0.0f;
+    h.y = body.y;   /* (the floor, or what they're standing on) */
     return h;
 }
 
@@ -250,7 +250,7 @@ bool stage_feet_pose(StageActor *a, Pose *p, StageLimbGoal hold[2])
         float up = f->up ? sinf(PI * f->t) * (0.035f + 0.05f * a->gaitW) * sc : 0.0f;
         Vector3 fw = ahead_of(yaw);
         g[i].on = true;
-        g[i].p = Vector3Add(v3(m.x, ay + up, m.z), Vector3Scale(fw, az));
+        g[i].p = Vector3Add(v3(m.x, ay + up + (f->at.y - c->position.y), m.z), Vector3Scale(fw, az));
         g[i].fwd = v3(fw.x * cosf(r), -sinf(r), fw.z * cosf(r));
         g[i].palm = v3(fw.x * sinf(r), cosf(r), fw.z * sinf(r));
         g[i].pole = Vector3Add(Vector3Add(fw, v3(0, 0, 1)), v3(rig_sg(i) * 0.12f, 0, 0));

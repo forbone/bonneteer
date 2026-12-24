@@ -226,6 +226,12 @@ typedef struct StageActor {
     int putAct, putSerial;
     Vector3 shove;               /* world velocity from a push */
 
+    /* up on something, and out of the room */
+    int top;                     /* 1 + the prop they're standing on (0: the floor) */
+    struct { bool on, jump; float t, dur; Vector3 from, to; float yaw; int top; Vector3 foot[2]; float footYaw[2]; } hop;   /* on the way up onto it, or down */
+    int gone;                    /* 0 here, 1 going out through the door, 2 outside, 3 coming back in */
+    Vector3 doorPt, doorN;       /* ... the door it was */
+
     /* hands */
     int held[2];                 /* stage prop in each hand (-1) */
 
@@ -380,6 +386,10 @@ void emote_stage_settle(EmoteStage *s);
 bool emote_stage_settled(const EmoteStage *s);
 /* Who's looking at whom by default: the actor the scene is about (the speaker). */
 void emote_stage_set_focus(EmoteStage *s, int castActor);
+
+/* Someone who has left the room ("walks out", "slips through the door"): don't draw them, or what
+ * they hold. They come back in by the same door for the next thing they do. */
+bool emote_stage_gone(const EmoteStage *s, int stageActor);
 
 /* For a HUD: what an actor is doing, e.g. "sit crate, look William, arms crossed". Ends with
  * "THROUGH THE WALL (head, 0.21 m)" when the body pokes through one. */

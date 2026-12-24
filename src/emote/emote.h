@@ -291,6 +291,7 @@ typedef struct EmoteContext {
     int partner[EMOTE_MAX_ACTORS];     /* whom each one last touched, or was touched by (-1 none) */
     EmotePose pose[EMOTE_MAX_ACTORS];
     int poseOn[EMOTE_MAX_ACTORS];      /* EPOSE_ASTRIDE: on whom */
+    bool upOn[EMOTE_MAX_ACTORS];       /* EPOSE_STAND: up on a table or a crate */
     int npos;
     EmotePosition pos[EMOTE_MAX_POSITIONS];
     bool youNamed;                     /* the narrator has called the player "the adventurer" */

@@ -366,7 +366,7 @@ static void report(const EmoteStage *st, const EmoteContext *cx, int msg, bool c
         StagePosture k = a->post.kind;
         bool floor = k == SP_STAND || k == SP_KNEEL || k == SP_KNEEL2 || k == SP_CROUCH || k == SP_SIT_FLOOR || k == SP_CRAWL;
         for (int p = 0; p < st->propCount; p++) {
-            if (a->post.prop == p) continue;
+            if (a->post.prop == p || a->top == p + 1 || a->gone) continue;   /* (up on it, or out of the room) */
             if (floor && inside(&st->props[p], a->ch->position)) {
                 printf("  #%d INSIDE: %s is %s inside the %s\n", msg, st->cast.actors[a->cast].name,
                        k == SP_STAND ? "standing" : "on the floor", prop_name(st, p));
@@ -382,6 +382,7 @@ static void report(const EmoteStage *st, const EmoteContext *cx, int msg, bool c
                 }
         for (int j = i + 1; j < st->actorCount; j++) {
             const StageActor *b = &st->actors[j];
+            if (a->gone || b->gone) continue;
             static const int CORE[] = { BONE_PELVIS, BONE_CHEST };
             bool paired = false;   /* in a position: that close on purpose */
             for (int k = 0; k < cx->npos; k++)
@@ -971,10 +972,12 @@ static int run_log(const char *path, bool check, bool score)
         int jerks[8] = { 0 };
         static const int LIMB[3] = { BONE_HEAD, BONE_HAND_L, BONE_HAND_R };
         Vector3 limbWas[8][3];
+        int goneWas[8] = { 0 };
         float jump[8][3] = { { 0 } }, jumpT[8][3] = { { 0 } };
         for (int i = 0; i < st->actorCount && i < 8; i++) {
             lastHead[i] = joint(&st->actors[i], BONE_HEAD);
             lastStep[i] = (Vector3){ 0 };
+            goneWas[i] = st->actors[i].gone;
             for (int b = 0; b < 3; b++) limbWas[i][b] = joint(&st->actors[i], LIMB[b]);
         }
         float t = 0, lingerUntil = -1.0f;
@@ -999,9 +1002,12 @@ static int run_log(const char *path, bool check, bool score)
                     jerks[i]++;
                 lastHead[i] = h;
                 lastStep[i] = step;
+                /* (out of sight at the door, back in by it, and a real leap onto a table: not a pose cut short) */
+                bool cut = st->actors[i].gone == 2 || (st->actors[i].gone == 3 && goneWas[i] == 2) || (st->actors[i].hop.on && st->actors[i].hop.jump);
+                goneWas[i] = st->actors[i].gone;
                 for (int b = 0; b < 3; b++) {
                     Vector3 at = joint(&st->actors[i], LIMB[b]);
-                    float d = Vector3Distance(at, limbWas[i][b]) * k;
+                    float d = cut ? 0.0f : Vector3Distance(at, limbWas[i][b]) * k;
                     if (d > jump[i][b]) jump[i][b] = d, jumpT[i][b] = t;
                     limbWas[i][b] = at;
                 }

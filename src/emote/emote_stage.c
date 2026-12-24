@@ -306,7 +306,7 @@ static bool spot_ok(const EmoteStage *s, int ai, Vector3 p, int ignoreProp)
         if (prop_dist(q, p) < 0.17f) return false;
     }
     for (int i = 0; i < s->actorCount; i++) {
-        if (i == ai) continue;
+        if (i == ai || s->actors[i].gone) continue;
         const StageActor *b = &s->actors[i];
         Vector3 bp = b->hasGoal ? b->goal : b->ch->position;
         if (flat_dist(bp, p) < 0.42f) return false;
@@ -317,6 +317,12 @@ static bool spot_ok(const EmoteStage *s, int ai, Vector3 p, int ignoreProp)
 /* ------------------------------------------------------------------ making way */
 
 static void start_cmd(EmoteStage *s, const EmoteCmd *cmd);
+static bool stands_on(const EmoteStageProp *p);
+static void hop_to(StageActor *a, Vector3 to, float yaw, int top, bool jump);
+static void hop_down(EmoteStage *s, int ai, Vector3 want, bool jump);
+static bool door_at(const EmoteStage *s, Vector3 from, Vector3 *pt, Vector3 *n);
+static bool leaving(const EmoteStage *s, int ai);
+static void come_back(StageActor *a);
 static bool carries(const StageAct *x);
 static bool carried_by(const StageActor *b, int ai) { return b->post.kind == SP_STRADDLE && b->post.perch == 3 && b->post.onActor == ai; }
 static void lift_up(EmoteStage *s, StageAct *x);
@@ -330,7 +336,7 @@ static bool prop_movable(const EmoteStage *s, int qi)
     const EmoteStageProp *q = &s->props[qi];
     if (!(q->flags & EMOTE_PROP_SOLID) || q->holder >= 0 || q->pos.y > 0.05f || q->half.y > 0.6f || q->sliding) return false;
     for (int i = 0; i < s->actorCount; i++)
-        if (s->actors[i].post.prop == qi && s->actors[i].post.kind != SP_STAND) return false;
+        if ((s->actors[i].post.prop == qi && s->actors[i].post.kind != SP_STAND) || s->actors[i].top == qi + 1) return false;
     /* a table set with a mug and a bottle isn't shoved aside for someone to walk past */
     for (int i = 0; i < s->propCount; i++) {
         const EmoteStageProp *o = &s->props[i];
@@ -406,7 +412,7 @@ static bool make_way(EmoteStage *s, int ai, int tactor, Vector3 p, Vector3 dir, 
         }
     }
     for (int i = 0; i < s->actorCount; i++) {
-        if (i == ai || i == tactor) continue;
+        if (i == ai || i == tactor || s->actors[i].gone) continue;
         StageActor *b = &s->actors[i];
         Vector3 bp = b->hasGoal ? b->goal : b->ch->position;
         if (flat_dist(bp, p) >= 0.42f) continue;
@@ -639,7 +645,7 @@ static Vector3 audience(const EmoteStage *s, int ai)
     int n = 0;
     if (s->focus >= 0 && s->focus != ai) return s->actors[s->focus].ch->position;
     for (int i = 0; i < s->actorCount; i++) {
-        if (i == ai) continue;
+        if (i == ai || s->actors[i].gone == 2) continue;
         sum = vadd(sum, s->actors[i].ch->position);
         n++;
     }
@@ -3080,6 +3086,14 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
             start_cmd(s, &k);
         }
     }
+    /* someone who has left does something in here (or has something done to them): back in they come */
+    bool far = cmd->action == EA_LOOK || cmd->action == EA_GLANCE || cmd->action == EA_LOOK_AWAY || cmd->action == EA_EXPRESS;
+    if (a->gone == 2 && !cmd->implied && !far && cmd->action != EA_MOVE) come_back(a);
+    if (cmd->target.kind == ER_ACTOR && !cmd->implied && !far && cmd->action != EA_WAVE && cmd->action != EA_POINT && cmd->action != EA_BECKON &&
+        cmd->action != EA_TURN && cmd->action != EA_MOVE && cmd->action != EA_APPROACH && cmd->action != EA_PIECE) {
+        int ti = stage_of(s, cmd->target.id);
+        if (ti >= 0) come_back(&s->actors[ti]);
+    }
     StageAct *x = act_new(s);
     x->cmd = *cmd;
     x->actor = ai;
@@ -3797,6 +3811,19 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         x->chans = CH_POSTURE;
         x->dur = 0.0f;
         x->block = 0.9f;
+        /* "climbs onto the table", "stands on the crate": to its edge, and up */
+        if (cmd->rel == EREL_ON && x->prop >= 0 && stands_on(&s->props[x->prop])) {
+            const EmoteStageProp *p = &s->props[x->prop];
+            if (a->top == x->prop + 1 && !a->hop.on) { x->live = false; return; }
+            Vector3 n, e = prop_side(p, a->ch->position, 0.0f, &n);
+            Vector3 spot = find_spot(s, ai, flatv(e), n, 0.24f * a->ch->measure.s, x->prop);
+            go_to(s, x, spot, yaw_to(spot, flatv(e)), true);
+            x->block = 1.2f;
+        } else if (a->top && (cmd->rel == EREL_DOWN || x->prop == a->top - 1)) {
+            /* "hops down" */
+            hop_down(s, ai, audience(s, ai), sp > 1.15f);
+            x->dur = a->hop.dur;
+        }
         break;
     case EA_SIT:
         /* "he's seated just right" of someone already astride, or sat: where they are already */
@@ -4012,6 +4039,41 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         Vector3 spot;
         float yaw;
         bool keep;
+        bool byDoor = act == EA_MOVE && r->kind == ER_SURFACE && r->id == EMS_DOOR;
+        /* "she leaves, and he follows her": out after her */
+        bool after = act == EA_MOVE && cmd->rel == EREL_BEHIND && x->tactor >= 0 && leaving(s, x->tactor);
+        if (after || (byDoor && cmd->rel == EREL_PAST)) {
+            if (a->gone == 1 || a->gone == 2) { x->live = false; return; }
+            if (!door_at(s, a->ch->position, &a->doorPt, &a->doorN)) {
+                /* (outdoors: off, away from everyone) */
+                EmoteCmd q = plain_cmd(cmd->actor, EA_RETREAT, EM_ONCE);
+                q.intensity = 2.0f;
+                q.speed = cmd->speed;
+                x->live = false;
+                start_cmd(s, &q);
+                return;
+            }
+            x->cmd.rel = EREL_PAST;
+            x->cmd.target = (EmoteRef){ ER_SURFACE, EMS_DOOR, EP_NONE, ES_ANY, false };
+            x->tactor = -1;
+            go_to(s, x, vadd(a->doorPt, vmul(a->doorN, 0.45f)), atan2f(-a->doorN.x, -a->doorN.z), true);
+            a->speedMul = clampf(sp, 0.5f, 2.2f);
+            x->dur = 0.05f;
+            x->block = 0.0f;
+            x->fadeIn = x->fadeOut = 0.05f;
+            break;
+        }
+        if (byDoor && cmd->rel == EREL_FRONT) {
+            /* "comes back in": through the door if they'd gone, else (they're here) a step in */
+            if (a->gone == 2 || a->gone == 1) {
+                if (a->gone == 1) a->gone = 3;
+                come_back(a);
+                x->live = false;
+                return;
+            }
+            x->cmd.rel = EREL_NONE;
+            x->cmd.target = (EmoteRef){ ER_DIR, ED_FORWARD, EP_NONE, ES_ANY, false };
+        }
         /* "she breaks away", "pulls back", with her back against the wall: there's no back to step,
          * it's her face that comes away (a kiss ends) */
         if (act == EA_RETREAT && act_I(x) < 1.5f && !a->hasGoal && on_wall(a) && x->prop < 0 && close_to(s, ai, 1.0f)) {
@@ -4319,6 +4381,24 @@ static void on_run(EmoteStage *s, StageAct *x)
     case EA_STAND:
         if (a->post.kind != SP_STAND) set_posture(a, standing(), 0.9f / sp);
         x->dur = 0.95f / sp;
+        if (x->cmd.rel == EREL_ON && x->prop >= 0 && stands_on(&s->props[x->prop])) {
+            /* in the middle of it, or as near as leaves room for whoever's up there already */
+            const EmoteStageProp *p = &s->props[x->prop];
+            Vector3 at = prop_top(p, a->ch->position, fminf(fminf(p->half.x, p->half.z), 0.26f * a->ch->measure.s));
+            for (int i = 0; i < s->actorCount; i++) {
+                const StageActor *b = &s->actors[i];
+                if (i == x->actor || (b->top != x->prop + 1 && !(b->post.prop == x->prop && b->post.kind != SP_STAND)) || flat_dist(b->ch->position, at) > 0.5f) continue;
+                Vector3 away = flatv(vsub(at, b->ch->position)), l = p->half.x > p->half.z ? left_of(p->yaw) : fwd_of(p->yaw);
+                at = prop_top(p, vadd(b->ch->position, vmul(l, Vector3DotProduct(away, l) < 0.0f ? -0.55f : 0.55f)), 0.15f);
+            }
+            at.y = p->pos.y + p->top;
+            hop_to(a, at, a->ch->yaw, x->prop + 1, sp > 1.15f);
+            x->dur = a->hop.dur;
+        }
+        break;
+    case EA_MOVE:
+        /* at the door: on through it */
+        if (x->cmd.rel == EREL_PAST && x->cmd.target.kind == ER_SURFACE && x->cmd.target.id == EMS_DOOR && a->gone != 2 && !a->hasGoal) a->gone = 1;
         break;
     case EA_TURN: case EA_TURN_AWAY: {
         Vector3 tp;
@@ -4910,10 +4990,228 @@ static void tick_act(EmoteStage *s, StageAct *x, float dt)
 
 /* ------------------------------------------------------------------ locomotion */
 
+/* walking or not: the clip under the pose */
+static void loco_anim(StageActor *a, bool crawl)
+{
+    Character *c = a->ch;
+    if (!a->hasGoal || a->speed <= 0.0f) a->vel = v3(0, 0, 0);
+    bool walk = a->speed > 0.08f && !crawl;
+    if (walk && c->anim.base != anim_walk()) animator_set_base(&c->anim, anim_walk(), 0.2f);
+    else if (!walk && c->anim.base == anim_walk()) animator_set_base(&c->anim, anim_idle(), 0.3f);
+    c->anim.speed = 1.0f;   /* (emote_stage_feet.c keeps the walk in step with the feet) */
+}
+
+/* ---- up onto things, and down off them */
+
+/* can someone stand on it? */
+static bool stands_on(const EmoteStageProp *p)
+{
+    return (p->flags & EMOTE_PROP_SOLID) && p->holder < 0 && !p->flying && p->top > 0.12f && p->top < 1.15f && fminf(p->half.x, p->half.z) > 0.13f;
+}
+
+/* a jump: down into the knees, a real one's time in the air (a little floaty), and the landing */
+#define HOP_DIP  0.34f
+#define HOP_LAND 0.42f
+#define HOP_G    7.0f
+static float hop_peak(float dy) { return fmaxf(dy, 0.0f) + 0.1f; }
+static float hop_air(float dy) { return sqrtf(2.0f * hop_peak(dy) / HOP_G) + sqrtf(2.0f * (hop_peak(dy) - dy) / HOP_G); }
+
+static void hop_to(StageActor *a, Vector3 to, float yaw, int top, bool jump)
+{
+    Character *c = a->ch;
+    a->hop.on = true;
+    a->hop.jump = jump;
+    a->hop.t = 0.0f;
+    a->hop.dur = jump ? HOP_DIP + hop_air(to.y - c->position.y) + HOP_LAND : 1.1f + 1.1f * fabsf(to.y - c->position.y);
+    a->hop.from = c->position;
+    a->hop.to = to;
+    a->hop.yaw = yaw;
+    a->hop.top = top;
+    if (!a->feetSet) stage_feet_reset(a);
+    for (int h = 0; h < 2; h++) {
+        a->hop.foot[h] = a->feet[h].at;
+        a->hop.footYaw[h] = a->feet[h].yaw;
+    }
+    a->speed = 0.0f;
+    a->vel = v3(0, 0, 0);
+}
+
+/* down to the floor beside it, on the side toward `want` */
+static void hop_down(EmoteStage *s, int ai, Vector3 want, bool jump)
+{
+    StageActor *a = &s->actors[ai];
+    const EmoteStageProp *p = &s->props[a->top - 1];
+    Vector3 n, e = prop_side(p, want, 0.0f, &n);
+    Vector3 spot = flatv(find_spot(s, ai, flatv(e), n, 0.3f * a->ch->measure.s, -1));
+    hop_to(a, spot, yaw_to(a->ch->position, spot), 0, jump);
+}
+
+/* a step in it (0..1): from u0 to u1 of the way through, eased */
+static float hop_part(float k, float u0, float u1) { return rig_smooth(clampf((k - u0) / (u1 - u0), 0.0f, 1.0f)); }
+
+/* One foot up first, then the body over it, then the other foot; down again the lead foot goes
+ * down first. Or a jump: down into the knees, both feet off and up in an arc, and down into the
+ * knees again. */
+static void hop_tick(StageActor *a, float dt)
+{
+    Character *c = a->ch;
+    a->hop.t = fminf(a->hop.dur, a->hop.t + dt);
+    float k = a->hop.t / a->hop.dur;
+    Vector3 from = a->hop.from, to = a->hop.to;
+    bool up = to.y > from.y;
+    float kb, y;
+    if (a->hop.jump) {
+        float t = a->hop.t - HOP_DIP, air = hop_air(to.y - from.y);
+        kb = clampf(t / air, 0.0f, 1.0f);
+        t = kb * air;
+        y = kb >= 1.0f ? to.y : from.y + sqrtf(2.0f * HOP_G * hop_peak(to.y - from.y)) * t - 0.5f * HOP_G * t * t;
+    } else {
+        kb = up ? hop_part(k, 0.3f, 0.85f) : hop_part(k, 0.1f, 0.7f);
+        y = from.y + (to.y - from.y) * (up ? hop_part(k, 0.34f, 0.85f) : hop_part(k, 0.22f, 0.72f));
+    }
+    c->position = v3(from.x + (to.x - from.x) * kb, y, from.z + (to.z - from.z) * kb);
+    float turn = wrapf(a->hop.yaw - c->yaw);
+    c->yaw = wrapf(c->yaw + clampf(turn, -TURN_RATE * dt, TURN_RATE * dt));
+    for (int h = 0; h < 2; h++) {
+        Vector3 at = vadd(to, vmul(left_of(a->hop.yaw), rig_bind(c, RIG_THIGH[h]).x));
+        Vector3 f = a->hop.foot[h];
+        if (a->hop.jump) {
+            /* under the body, a little drawn up in the middle of it */
+            Vector3 under = vadd(c->position, vmul(left_of(c->yaw), rig_bind(c, RIG_THIGH[h]).x));
+            under.y += 4.0f * kb * (1.0f - kb) * 0.12f;
+            a->feet[h].at = kb <= 0.0f ? f : kb >= 1.0f ? at : under;
+            a->feet[h].roll = kb > 0.0f && kb < 1.0f ? 26.0f : 0.0f;
+        } else {
+            float u = h == 1 ? clampf((k - 0.04f) / 0.42f, 0.0f, 1.0f) : clampf((k - 0.52f) / 0.44f, 0.0f, 1.0f);
+            /* clear of the edge: up before it's over it, over it before it's down */
+            float over = up ? hop_part(u, 0.25f, 1.0f) : hop_part(u, 0.0f, 0.7f), high = up ? hop_part(u, 0.0f, 0.7f) : hop_part(u, 0.3f, 1.0f);
+            at.y = to.y;
+            a->feet[h].at = v3(f.x + (at.x - f.x) * over, f.y + (at.y - f.y) * high + 0.07f * sinf(PI * u), f.z + (at.z - f.z) * over);
+            a->feet[h].roll = 0.0f;
+        }
+        a->feet[h].yaw = a->hop.footYaw[h] + wrapf(a->hop.yaw - a->hop.footYaw[h]) * hop_part(k, 0.0f, 0.6f);
+        a->feet[h].up = false;
+    }
+    a->feetPos = c->position;
+    a->feetYaw = c->yaw;
+    a->feetTurn = 0.0f;
+    a->gaitOn = false;
+    if (k >= 1.0f) {
+        c->position = to;
+        a->top = a->hop.top;
+        a->hop.on = false;
+    }
+}
+
+/* the back and the knees going into it (before the legs are solved) */
+static void hop_pose(const StageActor *a, Pose *p)
+{
+    float k = a->hop.t / a->hop.dur, sc = a->ch->measure.s, h = clampf(fabsf(a->hop.to.y - a->hop.from.y) / 0.6f, 0.4f, 1.3f);
+    if (a->hop.jump) {
+        float t = a->hop.t, land = a->hop.dur - HOP_LAND;
+        float low = rig_env(t, 0.0f, 0.22f, 0.24f, HOP_DIP + 0.08f) + 0.8f * rig_env(t, land - 0.04f, land + 0.12f, land + 0.14f, a->hop.dur);
+        float air = rig_env(t, HOP_DIP - 0.08f, HOP_DIP + 0.1f, land - 0.12f, land + 0.14f);
+        p->local[BONE_PELVIS].t.y -= 0.17f * sc * low;
+        rig_add(p, BONE_SPINE, 20.0f * low + 4.0f * air, 0, 0, 1);
+        for (int i = 0; i < 2; i++) rig_add_side(p, RIG_UPPER, i, 26.0f * low - 42.0f * air, 0, -16.0f * air, 1);
+    } else {
+        float e = rig_env(k, 0.05f, 0.4f, 0.6f, 0.95f) * h;
+        rig_add(p, BONE_PELVIS, 8.0f * e, 0, 0, 1);
+        rig_add(p, BONE_SPINE, 14.0f * e, 0, 0, 1);
+        rig_add(p, BONE_HEAD, -8.0f * e, 0, 0, 1);
+        for (int i = 0; i < 2; i++) rig_add_side(p, RIG_UPPER, i, (i == 1 ? 14.0f : -22.0f) * e, 0, -12.0f * e, 1);
+    }
+}
+
+/* ---- out through the door, and back in by it */
+
+static bool door_at(const EmoteStage *s, Vector3 from, Vector3 *pt, Vector3 *n)
+{
+    if (!s->world.door || !s->world.door(s->world.user, from, pt, n)) return false;
+    *pt = flatv(*pt);
+    *n = vnorm(flatv(*n));
+    return true;
+}
+
+bool emote_stage_gone(const EmoteStage *s, int ai) { return ai >= 0 && ai < s->actorCount && s->actors[ai].gone == 2; }
+
+/* on their way out, or gone already */
+static bool leaving(const EmoteStage *s, int ai)
+{
+    if (s->actors[ai].gone == 1 || s->actors[ai].gone == 2) return true;
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
+        const StageAct *x = &s->acts[i];
+        if (x->live && !x->ending && x->actor == ai && x->cmd.action == EA_MOVE && x->cmd.rel == EREL_PAST &&
+            x->cmd.target.kind == ER_SURFACE && x->cmd.target.id == EMS_DOOR) return true;
+    }
+    return false;
+}
+
+static void come_back(StageActor *a)
+{
+    if (a->gone != 2) return;
+    a->gone = 3;
+    a->ch->position = vsub(a->doorPt, vmul(a->doorN, 0.7f));
+    a->ch->yaw = atan2f(a->doorN.x, a->doorN.z);
+    a->speed = 0.0f;
+    a->vel = v3(0, 0, 0);
+    stage_feet_reset(a);
+}
+
+/* straight through it: the wall's no obstacle there */
+static void door_tick(StageActor *a, float dt)
+{
+    Character *c = a->ch;
+    float way = a->gone == 1 ? -1.0f : 1.0f;
+    Vector3 to = vadd(a->doorPt, vmul(a->doorN, way < 0.0f ? -0.7f : 0.6f)), d = flatv(vsub(to, c->position));
+    float dist = vlen(d), head = atan2f(a->doorN.x * way, a->doorN.z * way);
+    c->yaw = wrapf(c->yaw + clampf(wrapf(head - c->yaw), -TURN_RATE * dt, TURN_RATE * dt));
+    float want = WALK_SPEED * clampf(a->speedMul > 0.0f ? a->speedMul : 1.0f, 0.6f, 1.8f);
+    a->speed += clampf(want - a->speed, -4.0f * dt, 3.0f * dt);
+    if (dist <= fmaxf(a->speed * dt, 0.02f)) {
+        c->position = to;
+        if (a->gone == 1) {
+            /* out of sight: kept just inside, for whoever goes to the door after them */
+            a->gone = 2;
+            a->speed = 0.0f;
+            c->position = vadd(a->doorPt, vmul(a->doorN, 0.45f));
+            stage_feet_reset(a);
+        } else a->gone = 0;
+        return;
+    }
+    c->position = vadd(c->position, vmul(vnorm(d), a->speed * dt));
+}
+
 static void loco_tick(EmoteStage *s, int ai, float dt)
 {
     StageActor *a = &s->actors[ai];
     Character *c = a->ch;
+    if (a->gone == 2) {
+        if (!a->hasGoal) { loco_anim(a, false); return; }
+        come_back(a);
+    }
+    if (a->gone) {
+        door_tick(a, dt);
+        loco_anim(a, false);
+        return;
+    }
+    if (a->hop.on) {
+        hop_tick(a, dt);
+        loco_anim(a, false);
+        return;
+    }
+    if (a->top) {
+        const EmoteStageProp *p = &s->props[a->top - 1];
+        /* somewhere else to be (a step on the thing itself is no reason to get down) */
+        if (a->top > s->propCount || p->holder >= 0) a->top = 0, c->position.y = 0.0f;
+        else if (prop_dist(p, c->position) > 0.1f) {   /* (pushed out from under them) */
+            hop_down(s, ai, c->position, true);
+            return;
+        } else if (a->hasGoal && (prop_dist(p, a->goal) > 0.0f || flat_dist(a->goal, prop_top(p, a->goal, 0.12f)) > 0.05f)) {
+            hop_down(s, ai, a->goal, false);
+            return;
+        }
+    }
     if (a->postT < a->postDur) a->postT = fminf(a->postDur, a->postT + dt);
     if (a->postT >= a->postDur) a->prevPost = a->post;
     if (a->post.kind != SP_SIT || a->hasGoal) {
@@ -4999,7 +5297,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
     }
 
     /* stood up on something (off a bed, out of the middle of it): step off */
-    if (!a->hasGoal && upright(a)) {
+    if (!a->hasGoal && !a->top && upright(a)) {
         int going = on_prop(s, ai);   /* about to kneel or sit on it */
         for (int i = 0; i < s->propCount; i++) {
             if (i == going) continue;
@@ -5048,7 +5346,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
             float dist = vlen(d);
             /* round the furniture: the corners first (worked out again now and then, as things
              * and people move). On the knees it's a step or two, straight there. */
-            if (dist > 0.3f && !shuffle) {
+            if (dist > 0.3f && !shuffle && !a->top) {
                 a->wayT += dt;
                 if (!a->waySet || flat_dist(a->wayGoal, a->goal) > 0.05f || a->wayT > 0.8f) {
                     a->wayCount = stage_find_way(s, ai, a->goalAct >= 0 ? s->acts[a->goalAct].tactor : -1, a->goal, a->way, EMOTE_STAGE_MAX_WAY);
@@ -5084,7 +5382,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                 /* the one they're going to (on their lap, into a hug) doesn't keep them off */
                 int goalTo = a->goalAct >= 0 ? s->acts[a->goalAct].tactor : -1;
                 for (int i = 0; i < s->actorCount; i++) {
-                    if (i == ai || carried_by(&s->actors[i], ai) || (i == goalTo && flat_dist(a->goal, s->actors[i].ch->position) < 0.5f)) continue;
+                    if (i == ai || s->actors[i].gone || carried_by(&s->actors[i], ai) || (i == goalTo && flat_dist(a->goal, s->actors[i].ch->position) < 0.5f)) continue;
                     Vector3 o = flatv(vsub(c->position, s->actors[i].ch->position));
                     float od = vlen(o);
                     if (od < 0.55f && od > 1e-3f && flat_dist(a->goal, s->actors[i].ch->position) > od * 0.6f)
@@ -5093,7 +5391,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                 int ignore = a->goalAct >= 0 ? s->acts[a->goalAct].prop : -1;
                 for (int i = 0; i < s->propCount; i++) {
                     const EmoteStageProp *p = &s->props[i];
-                    if (!(p->flags & EMOTE_PROP_SOLID) || p->holder >= 0 || (i == ignore && dist < 0.8f)) continue;
+                    if (!(p->flags & EMOTE_PROP_SOLID) || p->holder >= 0 || (i == ignore && dist < 0.8f) || i == a->top - 1) continue;
                     float pd = prop_dist(p, c->position);
                     /* (a corner on the way round is as near as it should be) */
                     float keep = a->wayNext < a->wayCount ? 0.18f : 0.32f;
@@ -5106,7 +5404,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
                 /* and never right through someone: past them, a shoulder's breadth off (or as near
                  * as where they're going is to them) */
                 for (int i = 0; i < s->actorCount; i++) {
-                    if (i == ai || carried_by(&s->actors[i], ai) || carried_by(a, i)) continue;
+                    if (i == ai || s->actors[i].gone || carried_by(&s->actors[i], ai) || carried_by(a, i)) continue;
                     Vector3 o = flatv(vsub(s->actors[i].ch->position, c->position));
                     float od = vlen(o), keep = fminf(0.4f * a->ch->measure.s, flat_dist(a->goal, s->actors[i].ch->position));
                     if (od >= keep || od < 1e-3f || !upright(&s->actors[i])) continue;
@@ -5171,11 +5469,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
         }
     }
 
-    if (!a->hasGoal || a->speed <= 0.0f) a->vel = v3(0, 0, 0);
-    bool walk = a->speed > 0.08f && !crawl;
-    if (walk && c->anim.base != anim_walk()) animator_set_base(&c->anim, anim_walk(), 0.2f);
-    else if (!walk && c->anim.base == anim_walk()) animator_set_base(&c->anim, anim_idle(), 0.3f);
-    c->anim.speed = 1.0f;   /* (emote_stage_feet.c keeps the walk in step with the feet) */
+    loco_anim(a, crawl);
 }
 
 /* ------------------------------------------------------------------ building the pose */
@@ -5844,7 +6138,7 @@ static float clear_of_others(const EmoteStage *s, int ai)
     body_segs(&s->actors[ai], g);
     float worst = -1.0f;   /* (less than nothing: that far clear) */
     for (int bi = 0; bi < s->actorCount; bi++) {
-        if (bi == ai) continue;
+        if (bi == ai || s->actors[bi].gone) continue;
         bool mouth = false;
         for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !mouth; i++) {
             const StageAct *x = &s->acts[i];
@@ -5895,7 +6189,7 @@ static void body_clear(EmoteStage *s, int ai, Pose *p, float dt)
     bool free = (k == SP_STAND || k == SP_KNEEL || k == SP_KNEEL2 || k == SP_CROUCH) && !a->hasGoal && posed(a) &&
                 a->post.prop < 0 && a->post.height <= 0.01f;   /* (on the floor: not shuffled about on a bed) */
     for (int bi = 0; bi < s->actorCount && free; bi++) {
-        if (bi == ai) continue;
+        if (bi == ai || s->actors[bi].gone) continue;
         const StageActor *b = &s->actors[bi];
         if ((b->post.kind == SP_STRADDLE && b->post.onActor == ai) || b->post.kind == SP_LIE) continue;
         /* (not out of someone they've just come in close to on purpose: "kneels close", a
@@ -5949,7 +6243,7 @@ static float arm_in_body(const EmoteStage *s, int ai, int h)
     in = fmaxf(in, fa->r + g[BS_HEAD].r - seg_dist(fa->a, fa->b, g[BS_HEAD].a, g[BS_HEAD].b));
     in = fmaxf(in, up->r + g[BS_HEAD].r - seg_dist(up->a, up->b, g[BS_HEAD].a, g[BS_HEAD].b));
     for (int bi = 0; bi < s->actorCount; bi++) {
-        if (bi == ai) continue;
+        if (bi == ai || s->actors[bi].gone) continue;
         BodySeg o[BS_COUNT];
         body_segs(&s->actors[bi], o);
         for (int v = BS_HEAD; v <= BS_TORSO; v++) {
@@ -6986,7 +7280,7 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
 {
     StageActor *a = &s->actors[ai];
     Character *c = a->ch;
-    if (!s->bindPose) stage_feet_step(a, dt);
+    if (!s->bindPose && !a->hop.on) stage_feet_step(a, dt);
     character_animate(c, dt, s->bindPose);
     if (s->bindPose) {
         character_finish(c, dt);
@@ -6995,6 +7289,7 @@ static void pose_actor(EmoteStage *s, int ai, float dt)
     Pose *p = &c->pose;
     Matrix xf = axf(a);
     StageLimbGoal stood[2];
+    if (a->hop.on) hop_pose(a, p);
     bool onFeet = stage_feet_pose(a, p, stood);
     for (int h = 0; h < 2; h++) {
         memset(&a->hand[h], 0, sizeof a->hand[h]);
@@ -7515,7 +7810,7 @@ bool emote_stage_busy(const EmoteStage *s)
 {
     if (s->playing || s->lineLeft > 0.0f) return true;
     for (int i = 0; i < s->actorCount; i++)
-        if (s->actors[i].hasGoal) return true;
+        if (s->actors[i].hasGoal || s->actors[i].hop.on || s->actors[i].gone == 1 || s->actors[i].gone == 3) return true;
     return false;
 }
 
@@ -7545,6 +7840,9 @@ void emote_stage_settle(EmoteStage *s)
             a->hasGoal = false;
             a->goalAct = -1;
         }
+        come_back(a);
+        if (a->gone == 1) a->gone = 3;
+        if (a->top && !a->hop.on) hop_down(s, i, audience(s, i), false);
         for (int h = 0; h < 2; h++) {
             int pi = a->held[h];
             if (pi < 0 || (h == 1 && a->held[0] == pi)) continue;
@@ -7566,7 +7864,7 @@ bool emote_stage_settled(const EmoteStage *s)
         if (s->acts[i].live) return false;
     for (int i = 0; i < s->actorCount; i++) {
         const StageActor *a = &s->actors[i];
-        if (a->hasGoal || a->held[0] >= 0 || a->held[1] >= 0) return false;
+        if (a->hasGoal || a->held[0] >= 0 || a->held[1] >= 0 || a->gone || a->top || a->hop.on) return false;
         if (a->post.kind != SP_STAND || a->postT < a->postDur) return false;
     }
     return true;
@@ -7583,7 +7881,7 @@ static const char *posture_name(StagePosture k)
 float emote_stage_wall_clip(const EmoteStage *s, int ai, int *boneOut)
 {
     if (boneOut) *boneOut = -1;
-    if (ai < 0 || ai >= s->actorCount || !s->world.wall) return 0.0f;
+    if (ai < 0 || ai >= s->actorCount || !s->world.wall || s->actors[ai].gone) return 0.0f;
     const StageActor *a = &s->actors[ai];
     float worst = 0.0f, sc = a->ch->measure.s;
     for (int b = BONE_PELVIS; b < BONE_COUNT; b++) {
@@ -7612,7 +7910,7 @@ float emote_stage_body_overlap(const EmoteStage *s, int ai, int bi, const char *
 {
     if (partA) *partA = NULL;
     if (partB) *partB = NULL;
-    if (ai < 0 || bi < 0 || ai >= s->actorCount || bi >= s->actorCount) return 0.0f;
+    if (ai < 0 || bi < 0 || ai >= s->actorCount || bi >= s->actorCount || s->actors[ai].gone || s->actors[bi].gone) return 0.0f;
     BodySeg ga[BS_COUNT], gb[BS_COUNT];
     body_segs(&s->actors[ai], ga);
     body_segs(&s->actors[bi], gb);
@@ -7652,7 +7950,12 @@ int emote_stage_describe(const EmoteStage *s, int ai, char *buf, int size)
 {
     if (ai < 0 || ai >= s->actorCount || size <= 0) return 0;
     const StageActor *a = &s->actors[ai];
+    if (a->gone == 2) return snprintf(buf, (size_t)size, "gone");
     int n = snprintf(buf, (size_t)size, "%s", posture_name(a->post.kind));
+    if (a->top && a->post.kind == SP_STAND && n < size) {
+        int cp = s->props[a->top - 1].castProp;
+        if (cp >= 0 && cp < s->cast.propCount) n += snprintf(buf + n, (size_t)(size - n), " (%s)", s->cast.props[cp].name);
+    }
     if (a->post.prop >= 0 && a->post.kind != SP_STAND && a->post.prop < s->propCount) {
         int cp = s->props[a->post.prop].castProp;
         if (cp >= 0 && cp < s->cast.propCount && n < size) n += snprintf(buf + n, (size_t)(size - n), " (%s)", s->cast.props[cp].name);

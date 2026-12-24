@@ -49,7 +49,7 @@ static float going(const Trip *t, Vector3 p)
         if (d < EASY) cost += 2.0f * (EASY - d) / EASY;
     }
     for (int i = 0; i < s->actorCount; i++) {
-        if (i == t->ai || i == t->to || s->actors[i].hasGoal) continue;
+        if (i == t->ai || i == t->to || s->actors[i].hasGoal || s->actors[i].gone) continue;
         if (s->actors[i].post.kind == SP_STRADDLE && s->actors[i].post.onActor == t->ai) continue;   /* up in their arms */
         float d = flat_dist(s->actors[i].ch->position, p);
         if (d < 0.5f) cost += 5.0f * (0.5f - d) / 0.5f;
@@ -64,7 +64,7 @@ static bool someone_between(const Trip *t)
     Vector3 d = { t->goal.x - t->from.x, 0, t->goal.z - t->from.z };
     float l2 = d.x * d.x + d.z * d.z;
     for (int i = 0; i < s->actorCount && l2 > 0.01f; i++) {
-        if (i == t->ai || i == t->to || s->actors[i].hasGoal) continue;
+        if (i == t->ai || i == t->to || s->actors[i].hasGoal || s->actors[i].gone) continue;
         if (s->actors[i].post.kind == SP_STRADDLE && s->actors[i].post.onActor == t->ai) continue;
         Vector3 p = { s->actors[i].ch->position.x, 0, s->actors[i].ch->position.z };
         float u = ((p.x - t->from.x) * d.x + (p.z - t->from.z) * d.z) / l2;
