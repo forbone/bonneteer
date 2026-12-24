@@ -651,8 +651,8 @@ piece ease_down length=2.2 once add fade=0.3
     key 2.20 chest          0    0    0
     key 0.00 shoulder       0    0    0
     key 0.55 shoulder       0    0   -6
-    key 1.20 shoulder       0    0    7
-    key 1.70 shoulder       0    0    6
+    key 1.20 shoulder       0    0    4
+    key 1.70 shoulder       0    0    3
     key 2.20 shoulder       0    0    0
     key 0.00 head           0    0    0
     key 0.55 head          -3    0    0
@@ -1021,12 +1021,12 @@ end
 # up you get: a hand out, a pull, and they're standing
 behaviour help_up
     pull t=@.hand once
-    & @: stand hold
+    @: stand hold
 end
 
 behaviour turn_them
     push t=@.shoulder i=0.4 once
-    & @: turn t=dir:around once
+    @: turn t=dir:around once
 end
 
 # the hand gets to the mouth by reaching, whoever's arm it is
@@ -1057,19 +1057,29 @@ behaviour shush
 end
 
 behaviour high_five
-    raise_hand once
-    & @: raise_hand once
-    touch eff=hand.r t=@.hand.r once
+    move t=@ rel=front near=0.6 hold
+    @: raise_hand once
+    & pat eff=hand.r t=@.hand.r spd=1.35 n=1 once
 end
 
 behaviour bump_fists
-    poke eff=fist t=@.hand once
-    & @: offer_hand once
+    move t=@ rel=front near=0.7 hold
+    @: offer_hand eff=fist once
+    & poke eff=fist.r t=@.hand.r spd=1.35 n=1 once
 end
 
 behaviour press_close
     approach t=@ near=0.34 hold
     & place eff=hand t=@.chest hold
+end
+
+behaviour lick
+    kiss t=@ once
+    & express tongue once
+end
+
+behaviour nibble
+    kiss t=@ n=3 i=0.4 once
 end
 
 behaviour leave_by
@@ -1158,6 +1168,8 @@ phrase bite|chew|worry|catch|gnaw ?at|on|down ?on #lip ?between|with|in ?#tooth|
 phrase #tooth|teeth catch|sink|dig|worry|tug|press ?into|at|on|against #lip  =>  express bite_lip hold
 phrase lick|wet|moisten #lip  =>  express lick_lips once
 phrase #tongue dart|flick|sweep|slide|run|swipe|trace ?out ?over|across|along|to #lip  =>  express lick_lips once
+phrase lick @P ?slowly|gently|playfully  =>  lick others need_target
+phrase nibble|nip ?gently|lightly|playfully ?at|on @P  =>  nibble others need_target
 phrase run|drag|slide|sweep|flick #tongue over|across|along #lip  =>  express lick_lips once
 phrase stick|poke ?out #tongue ?out ?at ?@A  =>  express tongue gaze once
 phrase puff ?out #cheek ?out  =>  express pout once
@@ -1244,6 +1256,7 @@ phrase cup|frame @P ?gently|tenderly|softly ?in|with|between ?#hand|palm|finger 
 phrase wipe|brush|dab|swipe|thumb|dry ?away|at|off #tear|blood|sweat|smudge|crumb|dirt|grime|smear|mud|sauce|rain ?away|off from|off|on|at @P ?with ?@E  =>  stroke part=finger others need_target gaze once
 phrase wipe|dab|dry @P ?clean|dry|off|gently ?with ?@E  =>  stroke part=hand others need_target gaze once
 phrase tug|pull|pluck|yank ?insistently|gently|lightly at|on @A ?#sleeve|cuff|cloak|coat|shirt|robe|arm  =>  pull tpart=arm i=0.6 need_target gaze once
+phrase tug|pull|pluck|yank ?insistently|gently|lightly|sharply|urgently at|on #sleeve|cuff|coat|cloak  =>  pull tpart=arm i=0.6 others need_target gaze once
 phrase straighten|adjust|fix|tidy|arrange|smooth|neaten ?down|out @P  =>  stroke others need_target gaze once
 phrase press|push|flatten|mold|mould|squeeze|snuggle #{SELFW}|body ?up|close|closer|flush|tight|bodily|back|full_length ?up against|into|to @A  =>  press_close need_target
 phrase whisper|murmur|breathe|hiss|mutter|purr ?softly|something|words ?in|into|against|at|by @P  =>  place part=mouth tpart=ear others need_target gaze once
@@ -1261,6 +1274,8 @@ phrase trip @A ?up|over  =>  kick tpart=leg i=0.6 need_target gaze once
 phrase twist|wrench|bend|force|yank|pin|pull|hold|tie|bind|draw|wrap @P ?up|together|back|high behind #back  =>  hold rel=behind others need_target gaze hold
 phrase swing|slash|thrust|stab|hack|lunge|jab|cut ?#{WEAPON} ?hard|wildly|down ?at|toward|towards|into @T ?with ?#{WEAPON}  =>  strike need_target gaze once
 phrase stab|slash|run_through @A ?with|in|across|through ?@Q  =>  strike need_target gaze once
+phrase stand|stop|pause|halt|hover|linger|freeze|wait|stay|sit ?only|just|mere|barely|scant inches_from|a_breath_from @P  =>  approach near=0.4 others need_target gaze once
+phrase stand|stop|pause|halt|hover|linger|freeze|wait|stay ?only|just|mere|barely|scant inches_from|a_breath_from @A  =>  approach near=0.4 need_target gaze once
 phrase follow|trail|tail|shadow|accompany @A ?closely|silently|quietly|slowly|eagerly|out|in|inside|outside|along|down|up|around|over|back  =>  move rel=behind near=0.9 need_target gaze hold
 phrase dance|waltz|sway ?slowly|close|together|around with|against @A ?around|across ?@O  =>  dancing need_target
 
@@ -1505,6 +1520,7 @@ phrase lift|rise|return|come|flick|snap|drift|slide|climb|flit ?back|up to meet|
 phrase #eye|gaze|stare|attention fixed|locked|trained|glued|riveted|focused|set|intent|firmly on|upon|to @T  =>  look need_target hold
 phrase #eye|gaze|stare on|upon @T  =>  look need_target hold
 # "her focus is all on him", "his attention entirely on you"
+phrase #eye|gaze|stare|look|glare be|seem|turn|become|go ?like ?pure|sheer|chips_of #knife|dagger|blade|razor|ice|steel|flint|stone|iron|winter|frost  =>  express narrow i=1.3 gaze hold
 phrase #eye|gaze|stare|attention|focus ?be|seem ?all|entirely|wholly|solely|only|squarely|still|firmly on|upon @T  =>  look need_target hold
 phrase #eye|gaze|stare dart|flick|shift|wander|roam|search|drift|drop|fall|lower|cast|slide @D  =>  look hold
 phrase #eye|gaze|stare drop|fall|lower  =>  look dir=down hold
@@ -1813,7 +1829,10 @@ phrase hold|put #hand|palm|finger up|high|aloft  =>  raise_hand own once
 phrase hold|put up #hand|palm|finger  =>  raise_hand own once
 # "they hold hands": each other's
 phrase hold|clasp|join #hand  =>  hold tpart=hand each_other need_target hold
-phrase hold up|out #hand|palm|finger  =>  raise_hand once
+phrase hold up #hand|palm|finger  =>  raise_hand once
+phrase hold out #hand|palm  =>  offer_hand once
+phrase hold out #finger  =>  point once
+phrase pat|press|push|smooth|tamp ?down ?at|on|against #air ?down|gently  =>  press_down once
 phrase shake #fist ?at|toward|towards ?@T  =>  fist gaze once
 phrase raise|brandish|lift|wave #fist ?at|toward|towards ?@T  =>  fist gaze hold
 phrase offer|extend|hold|stretch|reach|put|thrust|stick ?out #hand|arm|palm ?out to|toward|towards|for @A  =>  offer_hand need_target gaze once

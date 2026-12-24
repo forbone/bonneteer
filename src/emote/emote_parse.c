@@ -3328,6 +3328,18 @@ static void emit(Ctx *x, EmoteCmd *c)
             break;
         }
     }
+    /* "walks to the door to leave": there first, and then off; "walks over to him, stopping inches from
+     * his face": that's how near the walk goes */
+    for (int i = o->count - 1; i >= 0 && x->groupUsed && (c->action == EA_RETREAT || (c->action == EA_APPROACH && c->near > 0.0f)); i--) {
+        EmoteCmd *p = &o->cmds[i];
+        if (p->group != x->group || p->actor != c->actor || p->action != EA_MOVE || p->mode != EM_HOLD || p->implied) continue;
+        if (c->action == EA_RETREAT && c->target.kind == ER_NONE && (p->target.kind == ER_PROP || p->target.kind == ER_SURFACE)) boundary(x);
+        else if (c->action == EA_APPROACH && p->rel == EREL_TO && p->target.kind == ER_ACTOR && p->target.id == c->target.id) {
+            p->near = c->near;
+            return;
+        }
+        break;
+    }
     /* the same thing said twice in one breath ("glares, jaw clenched"; "hops onto the table and sits") */
     if (x->groupUsed) {
         for (int i = 0; i < o->count; i++) {
@@ -5614,6 +5626,20 @@ static bool holds_verb(const Ctx *x, const Clause *cl)
     return false;
 }
 
+/* Is what follows "when" something that happens (rather than how things are at the time)? */
+static bool when_done(Ctx *x, int k, int c1)
+{
+    for (; k < c1 && x->ch[k].kind != 'p'; k++) {
+        const Chunk *c = &x->ch[k];
+        if (x->tok[c->t1 - 1].be) return false;
+        if (c->kind != 'w') continue;
+        const char *w = chunk_word(x, k);
+        if (in_list(w, BE) || !strcmp(w, "had") || !strcmp(w, "has") || !strcmp(w, "have") || ends_with(w, "ing")) return false;
+        if (verb_at(x, k, k) == SV_FINITE) return true;
+    }
+    return false;
+}
+
 /* The sentence in pieces with a verb each at most, and how each one starts. A piece ends at a comma,
  * at "and", "while", "before"..., and where a clause inside it opens or closes. */
 static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
@@ -6158,6 +6184,8 @@ static int cut_sentence(Ctx *x, int c0, int c1, Clause *cls, SynSeg *seg)
             else if (!strcmp(w, "before")) q.seg.lead = EL_BEFORE;
             else if (!strcmp(w, "after")) q.seg.lead = EL_AFTER;
             else if (!strcmp(w, "until") || !strcmp(w, "till")) q.seg.lead = EL_UNTIL;
+            /* "when he sits, she stands": he sits, and then she stands ("when he is sitting" is a while) */
+            else if (!strcmp(w, "when") && when_done(x, k + 1, c1)) q.seg.lead = EL_AFTER;
             else if (!strcmp(w, "as") || !strncmp(w, "whil", 4) || !strcmp(w, "whereas") || !strcmp(w, "when") || !strcmp(w, "whenever"))
                 q.seg.lead = word_at(x, k + 1, c1, "if") || word_at(x, k + 1, c1, "though") ? EL_AS_IF : EL_WHILE;
             else if (!strcmp(w, "because") || !strcmp(w, "though") || !strcmp(w, "although")) q.seg.lead = EL_WHY;

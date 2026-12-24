@@ -2077,8 +2077,7 @@ His whole body goes taut.
 @text
 *She nips at his ear.*
 @expect
-[1] Mira kiss t=William.ear once
-[1] Mira look t=William hold +
+[1] Mira kiss t=William.ear i=0.4 n=3 once
 @end
 
 @case watches-unnamed
@@ -4080,9 +4079,9 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 @text
 *She high-fives William.*
 @expect
-[1] Mira raise_hand once
-[1] William raise_hand once
-[2] Mira touch eff=hand.r t=William.hand.r once
+[1] Mira move t=William rel=front near=0.6 hold
+[2] William raise_hand once
+[2] Mira pat eff=hand.r t=William.hand.r spd=1.35 n=1 once
 @end
 
 @case do-wakes-him
@@ -4103,7 +4102,7 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 *She helps William up.*
 @expect
 [1] Mira pull t=William.hand once
-[1] William stand hold
+[2] William stand hold
 @end
 
 @case do-spins-him
@@ -4113,7 +4112,7 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 *She spins William around.*
 @expect
 [1] Mira push t=William.shoulder i=0.4 once
-[1] William turn t=dir:around once
+[2] William turn t=dir:around once
 @end
 
 @case do-feels-his-pulse
@@ -4232,6 +4231,115 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [2] Mira move t=William rel=to spd=0.85 hold
 [2] Mira look t=William hold +
 [3] Mira give t=William obj=mug once
+@end
+
+# what happens "when" something does, and more
+
+@case do-when-in-order
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*When William sits, she stands.*
+@expect
+[1] William sit hold
+[2] Mira stand hold
+@end
+
+@case do-when-after-main
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She stands when William sits.*
+@expect
+[1] William sit hold
+[2] Mira stand hold
+@end
+
+@case do-when-is-sitting
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*When William is sitting, she stands.*
+@expect
+[1] William sit hold
+[1] Mira stand hold
+@end
+
+@case do-walks-there-to-leave
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She walks to the door to leave.*
+@expect
+[1] Mira move t=door rel=to hold
+[2] Mira retreat i=2 once
+@end
+
+@case do-stands-inches-from
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She stands inches from William's face.*
+@expect
+[1] Mira approach t=William.face near=0.4 once
+[1] Mira look t=William hold +
+@end
+
+@case do-gaze-is-a-knife
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her gaze is a knife.*
+@expect
+[1] Mira express narrow i=1.3 hold
+@end
+
+@case do-eyes-like-steel
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her eyes are like steel.*
+@expect
+[1] Mira express narrow i=1.3 hold
+@end
+
+@case do-tugs-his-sleeve
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She tugs at William's sleeve.*
+@expect
+[1] Mira pull t=William.arm i=0.6 once
+[1] Mira look t=William hold +
+@end
+
+@case do-licks-his-ear
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She licks William's ear.*
+@expect
+[1] Mira kiss t=William.ear once
+[1] Mira express tongue once
+@end
+
+@case do-holds-out-a-hand
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She holds out a hand.*
+@expect
+[1] Mira offer_hand eff=hand t=You once
+[1] Mira look t=You hold +
+@end
+
+@case do-pats-the-air
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She pats the air.*
+@expect
+[1] Mira press_down once
 @end
 
 # picked up, carried, laid down; led and dragged

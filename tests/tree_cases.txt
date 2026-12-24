@@ -285,8 +285,8 @@ main: She watches William  (ok 1)
 
 > It is only when he bows that she smiles.
 main: It is only  (no actor 1)
-  while: he bows  (ok 1)
-  and: she smiles  (ok 1)
+  after: he bows  (ok 1)
+  and: she smiles  (ok 2)
 
 > What William does is laugh.
 main: What William does is  (ok 1)
@@ -369,20 +369,20 @@ main: She kneels beside the man  (ok 1)
   and: takes his hand  (ok 1)
 
 > She claps when he bows and laughs when he falls.
-main: She claps  (ok 1)
-  while: he bows  (ok 1)
-  and: laughs  (ok 1)
-    while: he falls  (ok 1)
+main: She claps  (ok 2)
+  after: he bows  (ok 1)
+  and: laughs  (ok 3)
+    after: he falls  (ok 2)
 
 > She smiles when he sits and he smiles when she stands.
-main: She smiles  (ok 1)
-  while: he sits  (ok 1)
-  and: he smiles  (ok 1)
-    while: she stands  (ok 1)
+main: She smiles  (ok 2)
+  after: he sits  (ok 1)
+  and: he smiles  (ok 3)
+    after: she stands  (ok 2)
 
 > She claps when he bows and smiles.
-main: She claps  (ok 1)
-  while: he bows  (ok 1)
+main: She claps  (ok 2)
+  after: he bows  (ok 1)
     and: smiles  (ok 1)
 
 > She waits until he sits and kisses him.
