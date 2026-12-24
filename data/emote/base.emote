@@ -2276,6 +2276,8 @@ phrase #eye|gaze|stare dart|flick|shift|wander|roam|search|flit  =>  look dir=ar
 phrase glance|peek|peep at|toward|towards|to|over_at|over|across_at|back_at|up_at|down_at|sideways_at @T  =>  glance need_target once
 phrase peek|peer|look|glance ?out from behind|around @O  =>  move rel=behind need_target hold + look dir=forward
 phrase peek|peer|look|glance ?out|around from behind|around @O at|to|toward|towards @T  =>  glance need_target once
+phrase look|stare|gaze|peer|squint ?out|down|idly|absently|silently out|out_of|through @O  =>  look need_target hold
+phrase glance|peek ?out|down|idly|absently|quickly out|out_of|through @O  =>  glance need_target once
 phrase glance|peek @D  =>  glance once
 phrase glance|peek  =>  glance dir=around once
 phrase look|stare|gaze|peer  =>  look hold

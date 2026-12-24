@@ -8087,3 +8087,21 @@ I can't not take a quick glance at William.
 @expect
 [1] William move t=dir:middle spd=1.25 hold
 @end
+
+@case looks-out-of-the-window
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She looks out of the window.*
+@expect
+[1] Mira look t=window hold
+@end
+
+@case glances-out-the-window
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*He glances out the window at the snow.*
+@expect
+[1] William glance t=window once
+@end
