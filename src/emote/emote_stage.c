@@ -957,6 +957,34 @@ static bool chan_busy_but(const EmoteStage *s, int ai, unsigned chans, const Sta
     return false;
 }
 
+/* A hand on each of two people (tp, where x's goes; op, where the other one stays): somewhere free
+ * with both an easy reach away, in front of both rather than behind them (tn and on: which way each
+ * place faces), the arms not crossed. False when there's nowhere. */
+static bool spot_for_two(EmoteStage *s, const StageAct *x, Vector3 tp, Vector3 tn, Vector3 op, Vector3 on, Vector3 *spot)
+{
+    const StageActor *a = &s->actors[x->actor];
+    float sc = a->ch->measure.s, best = 1e9f;
+    Vector3 mid = vmul(vadd(flatv(op), flatv(tp)), 0.5f), was = flatv(a->ch->position);
+    const Vector3 at[2] = { flatv(tp), flatv(op) }, out[2] = { flatv(tn), flatv(on) };
+    for (int r = 0; r < 7; r++)
+        for (int i = 0; i < 24; i++) {
+            float ang = (float)i * PI / 12.0f, rad = (0.24f + 0.07f * (float)r) * sc;
+            Vector3 p = vadd(mid, v3(sinf(ang) * rad, 0, cosf(ang) * rad));
+            float cost = 0.12f * vlen(vsub(p, was));
+            for (int k = 0; k < 2; k++) {
+                Vector3 to = vsub(p, at[k]);
+                float d = vlen(to) / sc;
+                cost += 4.0f * fmaxf(0.0f, d - 0.42f) + 3.0f * fmaxf(0.0f, 0.3f - d);
+                if (vlen(out[k]) > 0.3f && d > 0.01f) cost += 0.4f * (1.0f - Vector3DotProduct(vnorm(out[k]), vnorm(to)));
+            }
+            if (x->side != 2 && Vector3DotProduct(left_of(yaw_to(p, mid)), vsub(at[0], at[1])) * rig_sg(x->side) < 0) cost += 0.6f;
+            if (cost >= best || !spot_ok(s, x->actor, p, x->prop)) continue;
+            best = cost;
+            *spot = p;
+        }
+    return best < 1e8f;
+}
+
 /* contacts: the hand (or foot) goes to a point on someone, a prop, a wall or the floor */
 static void setup_contact(EmoteStage *s, StageAct *x)
 {
@@ -1208,9 +1236,17 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         Vector3 face = tp, fc = flatv(tp), fdir = dir;
         float frad = standoff;
         if (keep && keep->tactor >= 0) {
-            Vector3 op = actor_part(&s->actors[keep->tactor], (EmotePart)keep->tpart, keep->tside[keep->side], NULL);
+            Vector3 on, tn = v3(0, 0, 0);
+            Vector3 op = actor_part(&s->actors[keep->tactor], (EmotePart)keep->tpart, keep->tside[keep->side], &on);
+            if (x->tactor >= 0) actor_part(&s->actors[x->tactor], (EmotePart)x->tpart, x->tside[x->side == 2 ? 0 : x->side], &tn);
             float apart = flat_dist(op, tp);
-            if (apart < 1.6f * reach) {
+            Vector3 two = tp;
+            if (apart < 1.6f * reach && spot_for_two(s, x, tp, tn, op, on, &two)) {
+                spot = two;
+                face = fc = vmul(vadd(flatv(op), flatv(tp)), 0.5f);
+                fdir = vnorm(vsub(flatv(spot), fc));
+                frad = flat_dist(spot, fc);
+            } else if (apart < 1.6f * reach) {
                 Vector3 mid = vmul(vadd(flatv(op), flatv(tp)), 0.5f);
                 Vector3 across = vnorm(flatv(vsub(tp, op)));
                 Vector3 out = v3(-across.z, 0, across.x);   /* square to the line between them, on our side */
