@@ -38,6 +38,8 @@ typedef struct EmotePiece {
     EmoteMode mode;           /* how it plays when the text doesn't say */
     int face;                 /* an EmoteExpr to wear while it plays, or -1 */
     bool additive;            /* layered on top instead of taking the bones over */
+    char walk[96];            /* a way of walking: played once a stride, for as long as they walk,
+                               * by anyone who walks with one of these verbs ("limp|hobble") */
     unsigned bones;           /* bit per bone it keys */
     int keyCount;
     EmotePieceKey *keys;      /* sorted by time */

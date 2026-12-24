@@ -2483,18 +2483,19 @@ static void suppress(StageActor *a, int side, float w);
 static void apply_piece(StageActor *a, StageAct *x, Pose *p, unsigned which)
 {
     const EmotePiece *pc = emote_piece_get(x->cmd.ext);
-    const AnimClip *clip = emote_stage_piece_clip(x->cmd.ext, x->cmd.mode == EM_LOOP);
+    const AnimClip *clip = emote_stage_piece_clip(x->cmd.ext, x->cmd.mode == EM_LOOP || (pc && pc->walk[0]));
     if (!pc || !clip || x->phase == 0 || x->w <= 0.0f) return;
     float t = x->t * act_sp(x), len = pc->length;
     int n = act_count(x, 1);
     if (x->cmd.mode == EM_LOOP) t = fmodf(t, len);
     else if (x->cmd.mode == EM_HOLD || t >= len * (float)n) t = fminf(t, len * (float)n) - len * (float)(n - 1);
     else t = fmodf(t, len);
+    if (pc->walk[0]) t = a->gait * len;   /* once a stride, in step with it */
     if (t > len) t = len;
     Pose cp;
     bool mask[MAX_BONES];
     clip_sample(clip, t, &cp, mask);
-    float w = x->w, I = act_I(x);
+    float w = x->w * (pc->walk[0] ? a->gaitW : 1.0f), I = act_I(x);
     unsigned touched = 0;
     for (int b = 1; b < BONE_COUNT; b++) {
         if (!mask[b]) continue;
@@ -3538,6 +3539,11 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         int n = act_count(x, 1);
         x->dur = hold ? 0.0f : loop ? loopDur : pc->length * (float)n / sp;
         x->block = fminf(pc->length * (float)n / sp * 0.75f, 2.0f);
+        if (pc->walk[0]) {   /* as long as the walk (step_act ends it) */
+            x->chans &= ~(CH_ARMS | CH_LEGS | CH_FACE);
+            x->dur = 0.0f;
+            x->block = 0.0f;
+        }
         break;
     }
     default:
@@ -3990,6 +3996,14 @@ static void step_act(EmoteStage *s, StageAct *x, float dt)
     const EmoteAction act = x->cmd.action;
     float sp = act_sp(x);
     switch (act) {
+    case EA_PIECE: {
+        const EmotePiece *pc = emote_piece_get(x->cmd.ext);
+        if (!pc || !pc->walk[0] || x->ending) break;
+        /* a way of walking: over when they get there (or if they never set off) */
+        if (a->hasGoal) x->sub = 1;
+        else if (x->sub == 1 || x->t > 8.0f) act_end(s, x, 0.3f);
+        break;
+    }
     case EA_HOLD:
         /* the pick-up: grab at the end of the reach */
         if (x->prop >= 0 && x->sub == 0 && x->t >= 0.5f / sp && !x->ending) {

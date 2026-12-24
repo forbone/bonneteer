@@ -99,7 +99,7 @@
 #
 # ------------------------------------------------------------------ pieces
 #
-#   piece <name> length=<seconds> [once|hold|loop] [face=<expression>] [add] [fade=<s>]
+#   piece <name> length=<seconds> [once|hold|loop] [face=<expression>] [add] [fade=<s>] [walk=verb|verb]
 #     key <time> <bone> <x> <y> <z>
 #   end
 #
@@ -112,6 +112,8 @@
 # A piece takes over the bones it keys (and the face, with face=); "add" layers it on top of
 # whatever else is going on instead, which suits heads and spines. An added thigh key on a leg
 # the posture is holding in place (sitting, kneeling) swings the whole leg about the hip.
+# walk= makes it a way of walking: anyone who walks somewhere by one of those verbs ("limps to the
+# door") gets it, added on top of the walk and played once a stride.
 
 # ------------------------------------------------------------------ the base pieces
 
@@ -410,6 +412,132 @@ piece throat_clear length=0.9 once add fade=0.15
     key 0.90 head           0    0    0
 end
 
+# ways of walking (walk=...: these verbs walk like that). Played once a stride, in step with the
+# feet and for as long as they walk, on top of the ordinary walk: 0 is the right foot coming down.
+piece limp length=1 walk=limp|hobble fade=0.3
+    key 0.00 spine          4    0    8
+    key 0.14 spine          9    0   10
+    key 0.45 spine          3    0   -3
+    key 0.75 spine          3    0   -3
+    key 1.00 spine          4    0    8
+    key 0.00 head          -2    0   -5
+    key 0.14 head           3    0   -6
+    key 0.45 head          -2    0    2
+    key 1.00 head          -2    0   -5
+    key 0.00 upperarm.l     0    0   12
+    key 0.50 upperarm.l     0    0    4
+    key 1.00 upperarm.l     0    0   12
+end
+
+piece stagger length=1 walk=stagger|stumble|lurch|totter|reel|weave|sway fade=0.3
+    key 0.00 spine          7    0    9
+    key 0.25 spine         11   -5    0
+    key 0.50 spine          5    0   -9
+    key 0.75 spine          9    6    0
+    key 1.00 spine          7    0    9
+    key 0.00 head           6    0    8
+    key 0.50 head           2    0   -8
+    key 1.00 head           6    0    8
+    key 0.00 upperarm       0    0  -14
+    key 0.50 upperarm     -10    0  -24
+    key 1.00 upperarm       0    0  -14
+end
+
+# low, the hands up and ready
+piece sneak length=1 walk=sneak|creep|prowl|slink|skulk|steal fade=0.4
+    key 0.00 spine         13    4    0
+    key 0.50 spine         13   -4    0
+    key 1.00 spine         13    4    0
+    key 0.00 chest          9    0    0
+    key 1.00 chest          9    0    0
+    key 0.00 neck          -9    0    0
+    key 1.00 neck          -9    0    0
+    key 0.00 head          -8    0    0
+    key 1.00 head          -8    0    0
+    key 0.00 shoulder       0    0   -4
+    key 1.00 shoulder       0    0   -4
+    key 0.00 upperarm     -16    0  -10
+    key 1.00 upperarm     -16    0  -10
+    key 0.00 forearm      -58    0    0
+    key 1.00 forearm      -58    0    0
+end
+
+piece tiptoe length=1 walk=tiptoe fade=0.35
+    key 0.00 spine          6    0    2
+    key 0.50 spine          6    0   -2
+    key 1.00 spine          6    0    2
+    key 0.00 shoulder       0    0   -7
+    key 1.00 shoulder       0    0   -7
+    key 0.00 upperarm      -6    0  -22
+    key 0.50 upperarm      -6    0  -28
+    key 1.00 upperarm      -6    0  -22
+    key 0.00 forearm      -42    0    0
+    key 1.00 forearm      -42    0    0
+    key 0.00 head          -4    0    0
+    key 1.00 head          -4    0    0
+end
+
+# upright, the arms swinging from the shoulder
+piece march length=1 walk=march|goose-step fade=0.3
+    key 0.00 chest         -5    0    0
+    key 1.00 chest         -5    0    0
+    key 0.00 head          -3    0    0
+    key 1.00 head          -3    0    0
+    key 0.00 upperarm.r    22    0    0
+    key 0.50 upperarm.r   -30    0    0
+    key 1.00 upperarm.r    22    0    0
+    key 0.00 upperarm.l   -30    0    0
+    key 0.50 upperarm.l    22    0    0
+    key 1.00 upperarm.l   -30    0    0
+end
+
+# the hips swinging, the shoulders against them, the chest out
+piece strut length=1 walk=strut|swagger|saunter|sashay|parade fade=0.35
+    key 0.00 pelvis         0    5   -5
+    key 0.50 pelvis         0   -5    5
+    key 1.00 pelvis         0    5   -5
+    key 0.00 spine         -3   -5    4
+    key 0.50 spine         -3    5   -4
+    key 1.00 spine         -3   -5    4
+    key 0.00 chest         -5   -4    3
+    key 0.50 chest         -5    4   -3
+    key 1.00 chest         -5   -4    3
+    key 0.00 head          -4    2   -2
+    key 0.50 head          -4   -2    2
+    key 1.00 head          -4    2   -2
+end
+
+# worn out: folded forward, the head hanging, rolling from foot to foot
+piece trudge length=1 walk=trudge|plod|slouch|drag|slog|shamble|shuffle fade=0.4
+    key 0.00 spine          9    0    3
+    key 0.50 spine          9    0   -3
+    key 1.00 spine          9    0    3
+    key 0.00 chest          9    0    0
+    key 1.00 chest          9    0    0
+    key 0.00 neck           5    0    0
+    key 1.00 neck           5    0    0
+    key 0.00 head          10    0    0
+    key 0.50 head          12    0    0
+    key 1.00 head          10    0    0
+end
+
+piece skip length=1 walk=skip|prance|frolic|gambol fade=0.3
+    key 0.00 chest         -4    7    0
+    key 0.25 chest         -9    0    0
+    key 0.50 chest         -4   -7    0
+    key 0.75 chest         -9    0    0
+    key 1.00 chest         -4    7    0
+    key 0.00 head          -3    0    4
+    key 0.50 head          -3    0   -4
+    key 1.00 head          -3    0    4
+    key 0.00 upperarm.r    18    0  -10
+    key 0.50 upperarm.r   -36    0  -10
+    key 1.00 upperarm.r    18    0  -10
+    key 0.00 upperarm.l   -36    0   10
+    key 0.50 upperarm.l    18    0   10
+    key 1.00 upperarm.l   -36    0   10
+end
+
 # ------------------------------------------------------------------ the base behaviours
 
 # nerves: the hands wringing, the eyes dropping away, a swallow
@@ -509,7 +637,7 @@ end
 # ------------------------------------------------------------------ phrases
 
 # walking somewhere: "walks to the door", "stops beside you"
-define MV pass|walk|step|move|stride|saunter|stroll|wander|march|stalk|creep|sidle|edge|shuffle|hurry|rush|run|dash|dart|limp|slink|glide|drift|come|go|head|cross|amble|lope|trudge|stomp|pad|tiptoe|sprint|scurry|swagger|strut|prowl|slip|weave|position|plant|station|stand|hover|loom|lead|return|stop|halt|pause|lumber|stagger|stumble|totter|meander|roam|proceed|advance|shoulder|barge|storm|charge|race|bolt|stalk|swoop|sweep|float|retreat|back|duck|scramble|clamber|hop|jog|trot
+define MV pass|walk|step|move|stride|saunter|stroll|wander|march|stalk|creep|sidle|edge|shuffle|hurry|rush|run|dash|dart|limp|slink|glide|drift|come|go|head|cross|amble|lope|trudge|stomp|pad|tiptoe|sprint|scurry|swagger|strut|prowl|slip|weave|position|plant|station|stand|hover|loom|lead|return|stop|halt|pause|lumber|stagger|stumble|totter|meander|roam|proceed|advance|shoulder|barge|storm|charge|race|bolt|stalk|swoop|sweep|float|retreat|back|duck|scramble|clamber|hop|jog|trot|skip|sneak|skulk|hobble|plod|lurch|shamble|prance|gallop|scamper|scuttle|hustle|hasten|venture|reel|parade|sashay|slog|toddle|waddle|traipse|clomp|speed|zoom|sweep
 # verbs that only go somewhere with a word that says so: "shifts closer to you", "slides over to
 # the bench" (but "presses into your hand", "her tunic shifting at her hips", "draws a breath")
 define MVX close|draw|press|squeeze|shift|scoot|get|make|place|settle|slide

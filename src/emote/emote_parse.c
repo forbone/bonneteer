@@ -3563,6 +3563,33 @@ static float gait_speed(Ctx *x, const PPat *pp, const Match *m)
     return 1.0f;
 }
 
+/* "limps to the door": the piece that walks like that (walk=limp|hobble), over the walk */
+static void gait_style(Ctx *x, const PPat *pp, const Match *m, int actor)
+{
+    for (int e = 0; e < pp->n; e++) {
+        if (pp->el[e].kind != 'w' || m->bind[e] < 0) continue;
+        const Tok *t = &x->tok[x->ch[m->bind[e]].head];
+        for (int i = 0; i < emote_piece_count(); i++) {
+            const EmotePiece *pc = emote_piece_get(i);
+            for (const char *s = pc->walk; *s;) {
+                char w[WLEN];
+                size_t n = strcspn(s, "|");
+                snprintf(w, sizeof w, "%.*s", (int)(n < WLEN ? n : WLEN - 1), s);
+                if (w[0] && lem_has(&t->lem, w)) {
+                    EmoteCmd g;
+                    cmd_init(&g, actor, EA_PIECE, EM_LOOP);
+                    g.ext = i;
+                    g.implied = true;
+                    emit(x, &g);
+                    return;
+                }
+                s += n + (s[n] == '|');
+            }
+        }
+        return;   /* only the verb */
+    }
+}
+
 /* "carries the box to the table": picks it up (unless it's in hand), takes it there, and puts it
  * down on it, or hands it over to someone. One after the other. */
 static void emit_carry(Ctx *x, const Match *m, int actor, const Cues *cu)
@@ -3935,7 +3962,10 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         c.target.kind = ER_DIR;
         c.target.id = ED_BACK;
     }
+    int before = x->out->count;
     finish_cmd(x, &c, cu, (lp->flags & LX_GAZE) != 0, weapon);
+    if ((c.action == EA_MOVE || c.action == EA_APPROACH || c.action == EA_PACE || c.action == EA_CIRCLE) && c.mode != EM_STOP && x->out->count > before)
+        gait_style(x, pp, m, c.actor);
     if (lp->also) {
         EmoteCmd a;
         cmd_init(&a, actor, lp->also, lp->also == EA_EXPRESS && c.mode == EM_HOLD ? EM_HOLD : EM_ONCE);

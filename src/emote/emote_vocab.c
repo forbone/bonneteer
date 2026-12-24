@@ -536,6 +536,7 @@ static void begin_block(Reader *r, int kind, char *rest)
             int m = mode_of(t);
             if (m >= 0 && m != EM_STOP) { p->mode = (EmoteMode)m; continue; }
             if (!strcmp(t, "add")) { p->additive = true; continue; }
+            if (!strncmp(t, "walk=", 5)) { snprintf(p->walk, sizeof p->walk, "%s", t + 5); p->additive = true; continue; }
             if (!strncmp(t, "length=", 7)) { p->length = (float)atof(t + 7); continue; }
             if (!strncmp(t, "fade=", 5)) { p->fade = (float)atof(t + 5); continue; }
             if (!strncmp(t, "face=", 5)) {

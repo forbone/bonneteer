@@ -1693,6 +1693,7 @@ Mira shrugs. "Your call." She sits on the stool.
 *She creeps toward the door.*
 @expect
 [1] Mira move t=door rel=to spd=0.45 hold
+[1] Mira sneak loop +
 @end
 
 # across, once: not pacing
@@ -3863,4 +3864,71 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] William pull t=Mira obj=bench rel=down once
 [1] Mira sit t=bench hold
 [1] William look t=Mira hold +
+@end
+
+# ---- more of what people do: faces, ways of walking, everyday gestures, carrying and leading
+
+# ways of walking: a piece in step with the walk
+
+@case do-limps
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William limps to the door.*
+@expect
+[1] William move t=door rel=to spd=0.55 hold
+[1] William limp loop +
+@end
+
+@case do-tiptoes-past
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira tiptoes across the room.*
+@expect
+[1] Mira move t=dir:forward spd=0.5 once
+[1] Mira tiptoe loop +
+@end
+
+@case do-staggers-in
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William staggers toward the table.*
+@expect
+[1] William move t=table rel=to spd=0.7 hold
+[1] William look t=table hold +
+[1] William stagger loop +
+@end
+
+@case do-struts
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira struts over to William.*
+@expect
+[1] Mira move t=William rel=to hold
+[1] Mira look t=William hold +
+[1] Mira strut loop +
+@end
+
+@case do-trudges
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William trudges to the bench.*
+@expect
+[1] William move t=bench rel=to spd=0.6 hold
+[1] William look t=bench hold +
+[1] William trudge loop +
+@end
+
+@case do-sneaks-up
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira sneaks up behind William.*
+@expect
+[1] Mira move t=William rel=behind spd=0.55 hold
+[1] Mira sneak loop +
 @end
