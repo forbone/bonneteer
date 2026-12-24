@@ -58,7 +58,7 @@ Adverbs | manner adverb known | *She slowly walks to the door.* | walk slow | co
 Adverbs | manner adverb emotional | *She waves happily at William.* | wave + smile | correct |  | Mira wave t=William once; Mira look t=William hold +; Mira express smile i=0.8 once
 Adverbs | manner adverb angrily | *She walks angrily to the door.* | walk + angry face | correct |  | Mira move t=door rel=to hold; Mira express angry i=0.8 once
 Adverbs | degree adverb | *She smiles slightly.* | small smile | correct |  | Mira express smile i=0.5 once
-Where | comparative | *She steps closer to William.* | steps nearer | correct |  | Mira move t=William rel=to hold; Mira look t=William hold +
+Where | comparative | *She steps closer to William.* | steps nearer | correct |  | Mira approach t=William once; Mira look t=William hold +
 Where | distance phrase | *She stands inches from William's face.* | close stance | correct |  | Mira approach t=William.face near=0.4 once; Mira look t=William hold +
 Where | spatial behind | *She stands behind William.* | stand behind | correct |  | Mira move t=William rel=behind hold
 Where | spatial between | *She stands between William and the door.* | between | correct |  | Mira move t=William rel=between hold

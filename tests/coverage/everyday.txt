@@ -247,7 +247,7 @@ locomotion | turn | She turns away from William. | correct |  | Mira turn_away t
 locomotion | dance | She dances. | correct |  | Mira sway i=1.4 loop
 locomotion | crawl | She crawls toward William. | correct |  | Mira crawl t=William hold
 locomotion | slide | She slides off the bench. | correct |  | Mira stand t=bench hold
-locomotion | edge | She edges closer to William. | correct |  | Mira move t=William rel=to spd=0.6 hold; Mira look t=William hold +
+locomotion | edge | She edges closer to William. | correct |  | Mira approach t=William spd=0.6 once; Mira look t=William hold +
 locomotion | sidle | She sidles up to William. | correct |  | Mira move t=William rel=to spd=0.7 hold; Mira look t=William hold +
 locomotion | step behind | She steps behind William. | correct |  | Mira move t=William rel=behind hold
 locomotion | stand between | She stands between William and you. | correct |  | Mira move t=William rel=between hold

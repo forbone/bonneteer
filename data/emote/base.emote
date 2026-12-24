@@ -1975,7 +1975,8 @@ phrase sway|wobble|teeter|totter|weave ?once|slightly|gently|slowly|lightly|a_li
 phrase #hand|finger fidget|twist|twine|knot|wring|fuss|pluck in|on #lap  =>  arms clasped hold
 # (on a seat, so on it: someone who got up to reach for something is back in it)
 phrase fidget|squirm|wriggle|shift|bounce ?about|around|a_little|slightly on|in|atop #stool|chair|seat|bench|crate|barrel|throne  =>  sit hold + sway
-phrase fidget|squirm|wriggle|shift ?#weight  =>  sway i=0.5 once
+phrase fidget|squirm|wriggle  =>  sway i=0.5 loop
+phrase shift ?#weight  =>  sway i=0.5 once
 # pouring: from what's named or in hand (a bottle), into what's named (a mug)
 phrase pour|splash|slosh|tip|decant ?#{SELFW} ?@A ?some|a|more ?{HELD} into|in|over|onto|to @O  =>  pour gaze once
 phrase pour|splash|slosh|decant ?#{SELFW} ?@A ?some|a|more ?{HELD}  =>  pour gaze once

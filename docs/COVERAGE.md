@@ -106,7 +106,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07, 2026-12-23 and
 | 52 | Adverbs | manner adverb emotional | *She waves happily at William.* | `Mira wave t=William once; Mira look t=William hold +; Mira express smile i=0.8 once` | correct |
 | 53 | Adverbs | manner adverb angrily | *She walks angrily to the door.* | `Mira move t=door rel=to hold; Mira express angry i=0.8 once` | correct |
 | 54 | Adverbs | degree adverb | *She smiles slightly.* | `Mira express smile i=0.5 once` | correct |
-| 55 | Where | comparative | *She steps closer to William.* | `Mira move t=William rel=to hold; Mira look t=William hold +` | correct |
+| 55 | Where | comparative | *She steps closer to William.* | `Mira approach t=William once; Mira look t=William hold +` | correct |
 | 56 | Where | distance phrase | *She stands inches from William's face.* | `Mira approach t=William.face near=0.4 once; Mira look t=William hold +` | correct |
 | 57 | Where | spatial behind | *She stands behind William.* | `Mira move t=William rel=behind hold` | correct |
 | 58 | Where | spatial between | *She stands between William and the door.* | `Mira move t=William rel=between hold` | correct |
@@ -394,7 +394,7 @@ Graded 2026-11-22; the lines that read differently by 2026-12-07 and 2026-12-24 
 | Walking and moving | dance | She dances. | `Mira sway i=1.4 loop` | correct |
 | Walking and moving | crawl | She crawls toward William. | `Mira crawl t=William hold` | correct |
 | Walking and moving | slide | She slides off the bench. | `Mira stand t=bench hold` | correct |
-| Walking and moving | edge | She edges closer to William. | `Mira move t=William rel=to spd=0.6 hold; Mira look t=William hold +` | correct |
+| Walking and moving | edge | She edges closer to William. | `Mira approach t=William spd=0.6 once; Mira look t=William hold +` | correct |
 | Walking and moving | sidle | She sidles up to William. | `Mira move t=William rel=to spd=0.7 hold; Mira look t=William hold +` | correct |
 | Walking and moving | step behind | She steps behind William. | `Mira move t=William rel=behind hold` | correct |
 | Walking and moving | stand between | She stands between William and you. | `Mira move t=William rel=between hold` | correct |
