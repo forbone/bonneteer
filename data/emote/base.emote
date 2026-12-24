@@ -2498,7 +2498,7 @@ phrase {MVX} ?#{SELFW} closer|nearer|forward ?to|toward|towards ?@T  =>  approac
 phrase approach|advance|close_in|draw_near|come_closer|step_up  =>  approach once
 # (letting go, not leaving: "pulls back from the kiss with a laugh" is half a step)
 phrase pull|draw|ease|lean back|away ?from ?#kiss|embrace|hug  =>  retreat i=0.4 once weak
-phrase pull|draw|ease away|back|off ?from ?@T  =>  retreat i=0.4 once weak
+phrase pull|draw|ease away|back ?from ?@T  =>  retreat i=0.4 once weak
 phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|pull|draw|ease|sidle away|back|off|up|backward|backwards ?from ?@T  =>  retreat once weak
 phrase retreat|withdraw|backpedal|back_off  =>  retreat once
 phrase step|pull|slip|ease|twist|wriggle|squirm|tug|break|wrench free|clear|loose|away ?of|from ?@T  =>  retreat once
