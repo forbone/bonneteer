@@ -926,8 +926,8 @@ end
 # a hand to the brim, and a nod under it
 piece tip_hat length=1.5 once fade=0.18
     key 0.00 upperarm.r    -2    0    0
-    key 0.38 upperarm.r   -29   39  -67
-    key 0.95 upperarm.r   -29   39  -67
+    key 0.38 upperarm.r   -84   24  -40
+    key 0.95 upperarm.r   -84   24  -40
     key 1.50 upperarm.r    -2    0    0
     key 0.00 forearm.r     -9    0    0
     key 0.38 forearm.r   -133    0    0
@@ -1124,6 +1124,114 @@ piece stirring length=1.5 loop fade=0.35
     key 1.50 forearm.r    -52    0    0
     key 0.00 head          16    0    0
     key 1.50 head          16    0    0
+end
+
+# ---- clothes
+
+# a hat off: up to it, and down and out with it
+piece hat_off length=1.5 once fade=0.18
+    key 0.00 upperarm.r    -2    0    0
+    key 0.38 upperarm.r   -84   24  -40
+    key 0.55 upperarm.r   -92   20  -44
+    key 1.00 upperarm.r   -34    0  -16
+    key 1.50 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.38 forearm.r   -133    0    0
+    key 0.55 forearm.r   -128    0    0
+    key 1.00 forearm.r    -62    0    0
+    key 1.50 forearm.r     -9    0    0
+    key 0.00 head           0    0    0
+    key 0.45 head           8    0    0
+    key 1.00 head           0    0    0
+end
+
+# a hat on, a hood up: both hands from the shoulders over the head
+piece hat_on length=1.7 once fade=0.2
+    key 0.00 upperarm      -2    0    0
+    key 0.40 upperarm     -70   18  -24
+    key 0.80 upperarm     -98   20  -42
+    key 1.20 upperarm     -84   24  -40
+    key 1.70 upperarm      -2    0    0
+    key 0.00 forearm       -9    0    0
+    key 0.40 forearm     -112    0    0
+    key 0.80 forearm     -132    0    0
+    key 1.20 forearm     -133    0    0
+    key 1.70 forearm       -9    0    0
+    key 0.00 head           0    0    0
+    key 0.80 head           9    0    0
+    key 1.30 head           0    0    0
+end
+
+# a cloak, a coat off: undone at the collar, then the arms back and down out of it
+piece coat_off length=2.2 once fade=0.25
+    key 0.00 upperarm      -2    0    0
+    key 0.40 upperarm     -28   42   -4
+    key 0.85 upperarm     -28   42   -4
+    key 1.35 upperarm      22    0  -46
+    key 1.75 upperarm      30    0  -20
+    key 2.20 upperarm      -2    0    0
+    key 0.00 forearm       -9    0    0
+    key 0.40 forearm     -132    0    0
+    key 0.85 forearm     -128    0    0
+    key 1.35 forearm      -46    0    0
+    key 1.75 forearm      -22    0    0
+    key 2.20 forearm       -9    0    0
+    key 0.00 chest          0    0    0
+    key 0.85 chest          2    0    0
+    key 1.35 chest         -9    0    0
+    key 2.20 chest          0    0    0
+    key 0.00 head           0    0    0
+    key 0.40 head          14    0    0
+    key 1.35 head          -4    0    0
+    key 2.20 head           0    0    0
+end
+
+# ... and on: swung round behind, and drawn together in front
+piece coat_on length=2.2 once fade=0.25
+    key 0.00 upperarm      -2    0    0
+    key 0.45 upperarm      26    0  -44
+    key 0.95 upperarm     -30    0  -78
+    key 1.45 upperarm     -28   42   -4
+    key 1.80 upperarm     -28   42   -4
+    key 2.20 upperarm      -2    0    0
+    key 0.00 forearm       -9    0    0
+    key 0.45 forearm      -40    0    0
+    key 0.95 forearm     -112    0    0
+    key 1.45 forearm     -128    0    0
+    key 1.80 forearm     -120    0    0
+    key 2.20 forearm       -9    0    0
+    key 0.00 chest          0    0    0
+    key 0.45 chest         -7    0    0
+    key 1.45 chest          2    0    0
+    key 2.20 chest          0    0    0
+end
+
+# gloves, on or off: one hand pulling at the other
+piece pull_glove length=1.8 once fade=0.25
+    key 0.00 upperarm.l    -2    0    0
+    key 0.35 upperarm.l   -22  -28    4
+    key 1.40 upperarm.l   -22  -28    4
+    key 1.80 upperarm.l    -2    0    0
+    key 0.00 forearm.l     -9    0    0
+    key 0.35 forearm.l    -86    0    0
+    key 1.40 forearm.l    -86    0    0
+    key 1.80 forearm.l     -9    0    0
+    key 0.00 upperarm.r    -2    0    0
+    key 0.35 upperarm.r   -26   46    0
+    key 0.65 upperarm.r   -26   26   -6
+    key 0.90 upperarm.r   -26   46    0
+    key 1.25 upperarm.r   -28   14  -12
+    key 1.80 upperarm.r    -2    0    0
+    key 0.00 forearm.r     -9    0    0
+    key 0.35 forearm.r    -94    0    0
+    key 0.65 forearm.r    -92    0    0
+    key 0.90 forearm.r    -94    0    0
+    key 1.25 forearm.r    -84    0    0
+    key 1.80 forearm.r     -9    0    0
+    key 0.00 head           0    0    0
+    key 0.35 head          15    4    0
+    key 1.40 head          15    4    0
+    key 1.80 head           0    0    0
 end
 
 # ---- a fight
@@ -1595,6 +1703,20 @@ phrase produce|unearth|procure #{THING}  =>  tuck_away once + study_thing
 phrase stir|mix|tend ?at|in @O ?slowly|with|absently  =>  stir_it need_target loop
 phrase stir|mix #pot|stew|soup|tea|cauldron|broth|brew|potion|batter|drink|porridge ?slowly|with|absently  =>  stirring loop
 phrase pack|load #bag|pack|satchel|thing  =>  rummage loop
+
+# ---- clothes: on, off, straightened
+phrase take|pull|sweep|whip|tug|yank|pluck|lift|remove|doff|shed ?off #{HAT} ?off|away|back|down ?from|of ?#head|face|hair  =>  hat_off once
+phrase lower|push|drop|throw|shake back|down|off #hood|cowl|veil  =>  hat_off once
+phrase lower|push|drop|throw|shake #hood|cowl|veil ?back|down|off  =>  hat_off once
+phrase put|pull|draw|tug|set|don|place|slip|raise|jam|settle|fasten|lift ?on|up #{HAT} ?back ?on|up|down|low|lower|over ?over|on|onto|about ?#head|face|eye|hair|brow  =>  hat_on once
+phrase take|pull|slip|shrug|throw|peel|strip|cast|remove|shed|doff|toss|kick|unclasp|unfasten|unpin|undo|discard ?off|out_of|aside|away #{COAT} ?off|away|aside|from|at ?#shoulder|throat|neck|back  =>  coat_off once
+phrase shrug|slip|wriggle|struggle|step out_of #{COAT}  =>  coat_off once
+phrase put|pull|throw|slip|shrug|don|swing|wrap|drape|draw|clasp|fasten|button|tug|gather|lace|buckle ?on|into|up #{COAT}|blanket|fur ?back ?on|closed|shut|up|tight|tighter|close|closer|around|about|over ?around|about|over|against|at ?#{SELFW}|shoulder|chest|throat|body|neck  =>  coat_on once
+phrase pull|peel|tug|slip|strip|take|yank|draw|put|remove|don|shed|work ?off|on #glove|gauntlet|mitten ?off|on|free|away  =>  pull_glove once
+phrase pull|tug|lace|unlace|tie|untie|slip|put|yank|take|buckle|fasten|work|remove ?off|on|up #boot|shoe|sandal|shoelace|lace ?off|on|up  =>  touch part=foot self both once
+phrase buckle|unbuckle|tighten|fasten|unfasten|adjust|cinch #belt|sash|swordbelt|girdle  =>  stroke part=waist self both n=2 once
+phrase straighten|smooth|adjust|tug|brush|fix|dust ?at|down|out|off #{COAT}|skirt|dress|gown|clothes|collar|uniform|lapel  =>  stroke part=stomach own self once
+phrase dust|brush #{SELFW} off|down  =>  stroke part=stomach self n=2 once
 
 # ---- a fight
 phrase draw|unsheathe|unsheath|pull|whip|slide ?out #{WEAPON} ?free|out|loose ?from|of|out_of ?#{WEAPON}|belt|back|boot|sleeve|hip  =>  draw_blade hold
