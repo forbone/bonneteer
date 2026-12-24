@@ -1080,6 +1080,15 @@ static void reword(Ctx *x)
     static const char *const WHO[] = { "he", "she", "they", "you", "i", "we", "it", "the", "his", "her", "their", "your", "my", NULL };
     static const char *const BEFORE[] = { "and", "or", "but", "as", "while", "when", "whenever", "until", "till", "before", "after",
                                           "then", "that", "if", "so", "because", NULL };
+    /* "reading every flinch and blush": things to read, not a blush of hers */
+    for (int i = 0; i + 3 < x->ntok; i++) {
+        if (strcmp(x->tok[i].w, "every") && strcmp(x->tok[i].w, "each")) continue;
+        if (x->tok[i + 1].punct || strcmp(x->tok[i + 2].w, "and") || x->tok[i + 3].punct || ends_with(x->tok[i + 3].w, "s") ||
+            (i + 4 < x->ntok && !x->tok[i + 4].punct && strcmp(x->tok[i + 4].w, "of"))) continue;
+        x->tok[i + 1].end = x->tok[i + 3].end;
+        memmove(&x->tok[i + 2], &x->tok[i + 4], (size_t)(x->ntok - i - 4) * sizeof x->tok[0]);
+        x->ntok -= 2;
+    }
     /* "a small, knowing smile tugs at her mouth": one thing described twice, not two clauses */
     for (int i = 2; i + 2 < x->ntok; i++) {
         const Tok *t = &x->tok[i];
@@ -1190,6 +1199,35 @@ static void add_ent(Ctx *x, char kind, int id, const char *phrase)
         s = t;
     }
     if (e->n) x->nent++;
+}
+
+/* the noun in the first of someone's other names when that's several words: "retired smuggler who
+ * came back" is a smuggler. false: it's one word (a name already), or no noun to be sure of */
+static bool role_noun(const char *aliases, char *out)
+{
+    static const char *const ENDS[] = { "who", "that", "of", "with", "from", "for", "to", "in", "at", "and", "on", "turned", "by", "whose", "without", NULL };
+    char words[6][WLEN];
+    int n = 0;
+    const char *p = aliases;
+    while (*p && *p != ',') {
+        while (*p == ' ') p++;
+        int l = 0;
+        char w[WLEN];
+        for (; *p && *p != ' ' && *p != ','; p++)
+            if (l < WLEN - 1) w[l++] = (char)tolower((unsigned char)*p);
+        w[l] = 0;
+        if (!l) continue;
+        if (in_list(w, ENDS) || n == 6) break;
+        snprintf(words[n++], WLEN, "%s", w);
+    }
+    if (n < 2 || !strcmp(words[0], "the")) return false;
+    const char *w = words[n - 1];
+    size_t l = strlen(w);
+    if (l < 4 || is_func(w) || ends_with(w, "ly") || ends_with(w, "ing") || ends_with(w, "ed")) return false;
+    for (int i = 0; i < (int)l; i++) if (!isalpha((unsigned char)w[i])) return false;
+    for (int i = 0; LEX_PARTS[i].w; i++) if (!strcmp(w, LEX_PARTS[i].w)) return false;
+    snprintf(out, WLEN, "%s", w);
+    return true;
 }
 
 static void add_ent_list(Ctx *x, char kind, int id, const char *list)
@@ -1952,7 +1990,11 @@ static void build_chunks(Ctx *x)
         c->t1 = i + 1;
         Chunk tmp;
         chunk_clear(&tmp);
-        if (!is_dirword(t->w) && noun_info(x, i, &tmp)) {
+        /* ("to grip your hip": not a grip of hers) */
+        static const char *const TO_DO[] = { "grip", "grasp", "clutch", "clasp", "hold", "palm", "finger", "thumb", "knee", "elbow", "shoulder", "face", NULL };
+        bool todo = i > 0 && !strcmp(x->tok[i - 1].w, "to") && in_list(t->w, TO_DO) && i + 1 < x->ntok && !x->tok[i + 1].punct &&
+                    (is_det(x->tok[i + 1].w) || pronoun(x->tok[i + 1].w) || x->tok[i + 1].poss);
+        if (!is_dirword(t->w) && !todo && noun_info(x, i, &tmp)) {
             tmp.kind = 'w';
             tmp.t0 = tmp.head = i;
             tmp.t1 = i + 1;
@@ -2105,6 +2147,11 @@ static int resolve_pron(Ctx *x, int pg, int pc, int subj, bool selfLikely)
     }
     /* object or possessive */
     bool subjFits = subj >= 0 && (pron_fits(x, subj, pg) || !exists);
+    /* ("she glances up at his face", and nobody's said to be a he: not hers, it's the one nothing's
+     * said about) */
+    if (pc == PC_POSS && !exists && subj >= 0 && subj < x->cast->actorCount && (gender_is(x, subj, PG_HE) || gender_is(x, subj, PG_SHE)))
+        for (int a = 0; a < x->cast->actorCount && subjFits; a++)
+            if (a != subj && !gender_is(x, a, PG_HE) && !gender_is(x, a, PG_SHE)) subjFits = false;
     /* "moves up behind the adventurer, his hands settling on his shoulders": the one just named, not his own */
     if (pc == PC_POSS && selfLikely && x->you >= 0 && x->you != subj && x->clauseNo - x->youNamedClause <= 1 &&
         x->cast->speaker < 0 && pron_fits(x, x->you, pg))
@@ -2512,6 +2559,11 @@ static bool splitter(Ctx *x, int k, int c0, int c1, char *kind)
             *kind = 's';
             return true;
         }
+        /* ("until you're standing between his knees") */
+        if (prep && k + 2 < c1 && x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_ACTOR && x->tok[x->ch[k + 1].t1 - 1].be) {
+            *kind = 's';
+            return true;
+        }
         /* ("Before William, who is sitting, stands, ...": his standing is still to come) */
         if (prep && k == c0 && k + 3 < c1 && x->ch[k + 1].kind == 'n' && x->ch[k + 1].nk == NK_ACTOR &&
             word_at(x, x->ch[k + 2].kind == 'p' ? k + 3 : k + 2, c1, "who")) {
@@ -2733,6 +2785,14 @@ static void detect_subject(Ctx *x, Clause *cl)
             }
         return;
     }
+    /* "a faint crease appears between his brows": his doing */
+    if (c->nk == NK_OTHER && (!strcmp(x->tok[c->head].w, "crease") || !strcmp(x->tok[c->head].w, "furrow")))
+        for (int j = k + 1; j < cl->c1 && x->ch[j].kind != 'p'; j++)
+            if (x->ch[j].kind == 'n' && x->ch[j].nk == NK_PART && (x->ch[j].ownerPg || x->ch[j].owner >= 0 || x->ch[j].ownerPerson >= 0)) {
+                cl->how = 'p';
+                cl->sk[cl->nsk++] = j;
+                return;
+            }
     /* "the door creaks", "the torchlight flickers" (where the unknown noun phrase swallowed the verb) */
     if ((c->nk == NK_PROP || c->nk == NK_SURFACE || c->nk == NK_OTHER || c->nk == NK_IT || c->nk == NK_DIRNOUN) &&
         (k + 1 < cl->c1 ? x->ch[k + 1].kind == 'w' : (c->nk == NK_OTHER && c->det)))
@@ -5272,6 +5332,13 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                 held = q->actor != was && q->target.kind == ER_ACTOR && q->target.id == was && q->action != EA_LOOK && q->action != EA_GLANCE;
             }
             whose |= on && rests && !held;
+            /* "she waits, one hand pressing to her chest", "a hand flying to her mouth": her own */
+            static const char *const PRESS[] = { "pressing", "pressed", "flying", "rising", "clutching", "going", "lifting", "coming", "held", "splayed", NULL };
+            for (int k = hk + 1; k + 2 < cl->c1 && !held && !whose; k++) {
+                const Chunk *d = &x->ch[k + 2];
+                whose = in_list(chunk_word(x, k), PRESS) && word_at(x, k + 1, cl->c1, "to") && d->nk == NK_PART &&
+                        (d->part == EP_CHEST || d->part == EP_MOUTH || d->part == EP_NECK || d->part == EP_STOMACH || d->part == EP_FOREHEAD || d->part == EP_HEAD);
+            }
         }
         for (int k = hk + 1; k < cl->c1 && !pg && !whose; k++) {
             const Chunk *d = &x->ch[k];
@@ -5326,6 +5393,15 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         for (int j = from; j < ci; j++) someone |= cls[j].how == 'a' || cls[j].how == 'p' || cls[j].how == 'n';
         for (int k = cls[ci - 1].c0 + 1; k < cls[ci - 1].c1; k++) verb |= x->ch[k].kind == 'w';   /* not just "The cool," */
         if (!someone && verb) cl->how = 'x';
+    }
+    /* "the iron bars rattle as they sink back into the floor": they, the bars */
+    if (ci > 0 && cls[ci - 1].how == 'x' && cl->nsk == 1 && x->ch[cl->sk[0]].pg == PG_THEY && x->ch[cl->sk[0]].nk == NK_ACTOR) {
+        bool people = false;
+        for (int j = 0; j < ci; j++) people |= cls[j].how == 'a' || cls[j].how == 'p';
+        if (!people) {
+            cl->how = 'x';
+            ns = 0;
+        }
     }
     /* who the tree says: the one the clause before named for it ("tells William to sit", "the man
      * who"), or whoever does the clause it hangs from ("Without looking at him, she ...") */
@@ -9243,6 +9319,15 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
     for (int p = 0; p < cast->propCount; p++) add_ent(x, 'p', p, cast->props[p].name);
     for (int a = 0; a < cast->actorCount; a++) add_ent_list(x, 'a', a, cast->actors[a].aliases);
     for (int p = 0; p < cast->propCount; p++) add_ent_list(x, 'p', p, cast->props[p].aliases);
+    /* and what they are, said shorter: "the swordmaster" for a "wandering swordmaster" */
+    for (int a = 0; a < cast->actorCount; a++) {
+        char what[WLEN], other[WLEN];
+        if (cast->actors[a].player || !role_noun(cast->actors[a].aliases, what)) continue;
+        bool only = true;
+        for (int b = 0; b < cast->actorCount && only; b++)
+            only = b == a || !role_noun(cast->actors[b].aliases, other) || strcmp(what, other);
+        if (only) add_ent(x, 'a', a, what);
+    }
 
     /* the actions: between asterisks, or if there are none, everything outside quotes. A
      * narrator's prose outside the asterisks counts too ("Mira rolls her eyes."): it speaks only

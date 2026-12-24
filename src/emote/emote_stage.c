@@ -15,6 +15,7 @@
 #include "emote/emote_stage.h"
 #include "emote/emote_stage_rig.h"
 #include "emote/emote_vocab.h"
+#include "emote/emote_lexicon.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -205,6 +206,17 @@ static int find_prop(const EmoteStage *s, int kind, int ai, bool preferHeld)
         if (p->holder >= 0 && p->holder != ai) d += 50.0f;
         if (d < bd) { bd = d; best = i; }
     }
+    /* none in the room: something like it ("the box" where there are only crates) */
+    if (best < 0 && kind >= 0 && kind < s->cast.propCount)
+        for (int i = 0; LEX_ALIKE[i][0] && best < 0; i++) {
+            if (strcmp(LEX_ALIKE[i][0], s->cast.props[kind].name)) continue;
+            for (int p = 0; p < s->propCount; p++) {
+                const EmoteStageProp *q = &s->props[p];
+                if (q->castProp < 0 || q->castProp >= s->cast.propCount || strcmp(s->cast.props[q->castProp].name, LEX_ALIKE[i][1])) continue;
+                float d = flat_dist(q->pos, a->ch->position) + (q->holder >= 0 && q->holder != ai ? 50.0f : 0.0f);
+                if (d < bd) { bd = d; best = p; }
+            }
+        }
     return best;
 }
 
@@ -3535,7 +3547,7 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         x->dur = (hold && (act == EA_PLACE || act == EA_TOUCH || act == EA_PULL)) ? 0.0f : base / sp;
         if (loop) x->dur = loopDur;
         if (act == EA_STRIKE || act == EA_KICK) { x->fadeIn = 0.06f; x->fadeOut = 0.35f; }
-        if (act == EA_POKE) { x->fadeIn = 0.25f / sp; x->fadeOut = 0.35f; }   /* (the hand has to get there first) */
+        if (act == EA_POKE) { x->fadeIn = 0.42f / sp; x->fadeOut = 0.4f; }   /* (the hand has to get there first) */
         x->block = x->dur > 0 ? fminf(x->dur * 0.7f, 1.4f) : 0.6f;
         break;
     }
@@ -7026,7 +7038,7 @@ static void apply_limbs(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
             case EA_PAT: off = 0.05f * sc * fabsf(sinf(fmaxf(0.0f, tt - 0.35f) * PI * 2.8f)); break;
             case EA_STROKE: slide = vmul(along, 0.06f * sc * sinf(fmaxf(0.0f, tt - 0.4f) * PI * 1.6f)); break;
             case EA_KNOCK: off = 0.06f * sc * (1.0f - fabsf(sinf(fmaxf(0.0f, tt - 0.3f) * PI * 3.2f))); break;
-            case EA_POKE: off = 0.06f * sc * (1.0f - fabsf(sinf(fmaxf(0.0f, tt - 0.2f) * PI * 2.5f))); break;
+            case EA_POKE: off = 0.06f * sc * (1.0f - fabsf(sinf(fmaxf(0.0f, tt - 0.35f) * PI * 2.5f))); break;
             case EA_PUSH: off = -0.06f * sc * rig_env(tt, 0.4f, 0.65f, 0.9f, 1.2f); break;
             case EA_PULL: slide = vmul(dir_to_model(a, vnorm(flatv(vsub(a->ch->position, pt)))), 0.12f * sc * rig_env(tt, 0.45f, 0.8f, 5.0f, 6.0f)); break;
             case EA_STRIKE: {

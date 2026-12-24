@@ -1,0 +1,41 @@
+# What long narration got wrong about whose doing it is: a hand on one's own sash, someone called
+# by what they are, "every flinch and blush", a face looked back up at, a denial after a body part.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   Mira (female, she/her), wandering swordmaster
+#   William (male, he/him), retired smuggler who came back
+
+NARRATOR:
+*Mira stops a few paces away. One hand rests on her sash, fingers drumming once. Her smile doesn't falter.*
+? + Mira hips
+? - You
+? - neutral
+
+NARRATOR:
+*The cool, unshakable swordmaster sags against the wall, one hand pressing to her chest as she catches her breath.*
+? + Mira lean t=wall
+? - You place
+? Mira leaning back
+
+NARRATOR:
+*The smuggler glances down at her hand, then back up at her face, reading every flinch and blush.*
+? + William glance t=Mira.face
+? - blush
+
+NARRATOR:
+*His lips press into a thin line. The iron bars groan, then rattle as they sink back into the floor.*
+? + William express frown
+? - kiss
+? - t=floor
+
+NARRATOR:
+*William sits on the bench and slumps. "Well?" he asks nervously. Then he sits up straighter, like he's bracing for a blow.*
+? + William express scared
+? + William stand_tall
+? William sitting
+
+NARRATOR:
+*Mira takes hold of his wrist, just enough to draw him up until he's standing beside her. Her hand doesn't rest on his arm for long.*
+? + Mira hold t=William
+? William near Mira 1.0

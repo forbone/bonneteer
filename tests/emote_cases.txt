@@ -7874,3 +7874,80 @@ I can't not take a quick glance at William.
 [1] Mira express closed hold
 [2] Mira express neutral once
 @end
+
+@case every-flinch-and-blush
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+**Her green eyes linger on your face, reading every flinch and blush.**
+@expect
+[1] Mira look t=You.face hold
+[1] Mira look hold
+@end
+
+@case crease-between-brows
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+**A faint crease appears between her brows.**
+@expect
+[1] Mira express frown i=0.27 hold
+@end
+
+@case hand-pressing-to-her-chest
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+**Mira waits a moment longer, one gloved hand pressing to her chest as she steadies her breathing.**
+@expect
+[1] Mira arms heart side=r hold
+[1] Mira heavy_breathing i=0.6 loop
+@end
+
+@case stays-against-the-wall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+**Mira stays against the wall a moment longer.**
+@expect
+[1] Mira lean t=wall rel=against hold
+@end
+
+@case hand-slides-to-grip-wrist
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+**His hand slides from the table to grip your wrist.**
+@expect
+[1] William place eff=hand t=You.forearm hold
+[1] William look t=You hold +
+@end
+
+@case bars-rattle-as-they-sink
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+**The iron bars groan, then rattle as they sink back into the floor, clearing the way.**
+@expect
+@end
+
+@case until-youre-standing
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+**William takes hold of your wrist, just enough to draw you in until you're standing beside him.**
+@expect
+[1] William hold t=You.forearm hold
+[1] William look t=You hold +
+[1] William pull t=You i=0.5 once
+[2] You move t=William rel=next_to hold
+@end
+
+@case keeps-her-bent-over-it
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+**One hand settles on her back, keeping her bent over the barrel.**
+@expect
+[1] William place eff=hand t=Mira.back hold
+@end

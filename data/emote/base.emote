@@ -2388,6 +2388,7 @@ phrase #smile|grin curl|tug|twist|lift|quirk|pull|play ?at|on ?#lip|mouth|corner
 phrase #smirk curl|tug|twist|lift|quirk|pull|play ?at|on ?#lip|mouth|corner  =>  express smirk once
 phrase curl #lip  =>  express disgust once
 phrase #lip|mouth|corner thin|press|tighten|flatten|harden|compress|set  =>  express frown i=0.7 hold
+phrase #crease|furrow|frown|wrinkle appear|form|deepen|settle|etch ?itself between|on|across #brow|eyebrow|forehead  =>  express frown i=0.6 hold
 phrase #lip|mouth press|flatten|thin|compress|draw|pull|settle|set|tighten ?together ?back in|into #line|slash  =>  express frown i=0.7 hold
 phrase #lip|mouth|corner curl|twist|quirk|twitch|tug|lift|tick|tilt ?up|upward|into  =>  express smirk once
 phrase #mouth|jaw fall|drop|hang|gape ?open  =>  express surprised once
@@ -2743,7 +2744,9 @@ phrase brace|plant|set|press|rest|put|place|lay|spread|splay|prop|flatten #hand|
 phrase #hand|palm|arm|fist|knuckle|finger|forearm brace|plant|press|flatten|spread|splay ?flat|wide ?against|on|upon|beside|by|atop|over @T  =>  place need_target hold
 # keeping at it: what goes on is already going on
 phrase keep|hold|maintain #grip|hold|grasp on|around @T  =>  hold need_target gaze hold
+phrase keep|hold @A bent|doubled|leaning|folded|sprawled|down over|across|on @O  =>  nothing
 phrase keep|hold|pin|trap @A against|to|on @O  =>  push rel=against need_target gaze hold
+phrase stay|remain|linger ?slumped|leaning|there|pressed|propped against @O  =>  lean rel=against need_target hold
 phrase keep|stay|hug|stick|cling ?close|near|tight to|near|by|against|along|beside @O  =>  move rel=next_to need_target hold
 phrase keep|continue|carry_on|go ?on pacing ?@O  =>  pace loop
 phrase keep|hold|maintain|steady|even #touch|pressure|pace|rhythm|tempo|movement|motion|breathing|breath|voice|word|tone|expression|face|posture|stance|weight|balance|distance|attention|focus|seat|spot|position|ground|composure  =>  nothing
