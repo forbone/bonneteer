@@ -4082,8 +4082,9 @@ static void step_act(EmoteStage *s, StageAct *x, float dt)
                 Vector3 dir = vnorm(flatv(vsub(b->ch->position, a->ch->position)));
                 if (act == EA_PULL) dir = vmul(dir, -1.0f);
                 float push = act == EA_PUSH ? 0.9f : act == EA_PULL ? 0.6f : act == EA_STRIKE ? 0.35f : act == EA_KICK ? 0.5f : 0.1f;
-                bool into = act == EA_PUSH && (x->cmd.rel == EREL_AGAINST || x->cmd.rel == EREL_DOWN) && upright(b) && !b->hasGoal;
-                if (upright(b)) b->shove = vadd(b->shove, vmul(dir, push * act_I(x) * (into ? 0.4f : 1.0f)));
+                bool onto = x->cmd.rel == EREL_DOWN && x->cmd.obj.kind == ER_PROP;   /* where they end up is a command of its own */
+                bool into = act == EA_PUSH && !onto && (x->cmd.rel == EREL_AGAINST || x->cmd.rel == EREL_DOWN) && upright(b) && !b->hasGoal;
+                if (upright(b)) b->shove = vadd(b->shove, vmul(dir, push * act_I(x) * (into || onto ? 0.3f : 1.0f)));
                 if (into) push_into(s, x, b, dir);
                 if (act != EA_PULL) {
                     b->flinchT = act == EA_POKE ? 0.4f : 0.8f;
@@ -6196,8 +6197,59 @@ static void start_line(EmoteStage *s, const StageLine *L)
     s->lineLeft = d + 0.2f;   /* and a breath */
 }
 
+/* "pushes her onto the bed": two commands, his push and her lying down. She goes down when his hands
+ * reach her, not as he sets off: hers waits for the push in the same step */
+static bool waits_for_push(EmoteStage *s, int idx)
+{
+    const EmoteCmd *c = &s->script.cmds[idx];
+    if (c->action != EA_SIT && c->action != EA_LIE && c->action != EA_LEAN) return false;
+    for (int i = 0; i < s->actorCount; i++) {
+        StageActor *b = &s->actors[i];
+        if (b->cast != c->actor) continue;
+        if (b->putN > 0 && b->putN < (int)(sizeof b->putCmd / sizeof b->putCmd[0])) {
+            b->putCmd[b->putN++] = idx;
+            return true;
+        }
+        if (c->action == EA_LEAN) return false;
+        for (int k = 0; k < EMOTE_STAGE_MAX_ACTS; k++) {
+            const StageAct *x = &s->acts[k];
+            if (!x->live || x->ending || x->reacted || x->play != s->playId || x->tactor != i || x->cmd.group != c->group ||
+                (x->cmd.action != EA_PUSH && x->cmd.action != EA_PULL) || x->cmd.rel != EREL_DOWN || x->cmd.obj.kind != ER_PROP)
+                continue;
+            b->putCmd[0] = idx;
+            b->putN = 1;
+            b->putAct = k;
+            b->putSerial = x->serial;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void put_down(EmoteStage *s)
+{
+    for (int i = 0; i < s->actorCount; i++) {
+        StageActor *b = &s->actors[i];
+        if (b->putN <= 0) continue;
+        const StageAct *x = &s->acts[b->putAct];
+        if (x->live && !x->ending && !x->reacted && x->serial == b->putSerial) continue;
+        int n = b->putN;
+        b->putN = 0;
+        for (int k = 0; k < n; k++) start_cmd(s, &s->script.cmds[b->putCmd[k]]);
+        /* it's a few steps off: whoever pushed them goes along */
+        StageAct *w = &s->acts[b->putAct];
+        StageActor *a = &s->actors[w->actor];
+        if (!w->live || w->ending || w->serial != b->putSerial || !w->reacted || !b->hasGoal || a->hasGoal || !upright(a)) continue;
+        Vector3 to = flatv(vsub(a->ch->position, b->goal));
+        if (vlen(to) < 1.2f) continue;
+        Vector3 at = vadd(b->goal, vmul(vnorm(to), 0.75f * a->ch->measure.s));
+        if (spot_ok(s, w->actor, at, -1)) go_to(s, w, at, yaw_to(at, b->goal), true);
+    }
+}
+
 static void schedule(EmoteStage *s, float dt)
 {
+    put_down(s);
     if (s->lineLeft > 0.0f) {
         s->lineLeft -= dt;
         if (s->lineLeft <= 0.0f) s->lineActor = s->lineCovers = -1;
@@ -6237,7 +6289,7 @@ static void schedule(EmoteStage *s, float dt)
     if (s->lineNext < s->lineCount && s->lines[s->lineNext].with && s->lines[s->lineNext].slot == s->nextGroup)
         start_line(s, &s->lines[s->lineNext++]);
     for (int i = 0; i < s->script.count; i++)
-        if (s->script.cmds[i].group == s->nextGroup) start_cmd(s, &s->script.cmds[i]);
+        if (s->script.cmds[i].group == s->nextGroup && !waits_for_push(s, i)) start_cmd(s, &s->script.cmds[i]);
     s->nextGroup++;
     s->groupClock = 0.0f;
 }
@@ -6401,6 +6453,7 @@ static void play_lines(EmoteStage *s, const EmoteScript *script, const char *tex
     s->playId++;
     s->playing = true;
     s->nextGroup = 0;
+    for (int i = 0; i < EMOTE_MAX_ACTORS; i++) s->actors[i].putN = 0;
     s->groupClock = 0.0f;
     s->waiting = false;
     s->pauseLeft = 0.0f;

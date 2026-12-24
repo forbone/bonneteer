@@ -3716,3 +3716,151 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 [1] William wave t=You once
 [1] William look t=You hold +
 @end
+
+@case tree-cloth-on-forehead
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira lays a cool cloth on William's forehead.*
+@expect
+[1] Mira place t=William.forehead once
+[1] Mira look t=William hold +
+@end
+
+@case tree-blanket-over
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira lays a blanket over William.*
+@expect
+[1] Mira place t=William.shoulder once
+[1] Mira look t=William hold +
+@end
+
+@case tree-wraps-in-blanket
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She wraps him in a blanket.*
+@expect
+[1] Mira place t=William.shoulder once
+[1] Mira look t=William hold +
+@end
+
+@case tree-bandage
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She wraps a bandage around his arm.*
+@expect
+[1] Mira place t=William.arm once
+[1] Mira look t=William hold +
+@end
+
+@case tree-legs-over-side
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He swings his legs over the side of the bed.*
+@expect
+[1] William sit t=bed hold
+@end
+
+@case tree-leg-over-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She swings a leg over him.*
+@expect
+[1] Mira sit t=William rel=on hold
+@end
+
+@case tree-starts-rubbing
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She starts rubbing his back.*
+@expect
+[1] Mira stroke t=William.back loop
+[1] Mira look t=William hold +
+@end
+
+@case tree-starts-laughing
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She starts laughing.*
+@expect
+[1] Mira laugh once
+@end
+
+@case tree-hand-up-and-down
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She runs her hand up and down his arm.*
+@expect
+[1] Mira stroke eff=hand t=William.arm loop
+[1] Mira look t=William hold +
+@end
+
+@case tree-pulls-her-back
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He pulls her back.*
+@expect
+[1] William pull t=Mira once
+[1] William look t=Mira hold +
+@end
+
+@case tree-rubs-her-back
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He rubs her back.*
+@expect
+[1] William stroke t=Mira.back once
+[1] William look t=Mira hold +
+@end
+
+@case tree-her-back-wall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He pushes her back against the wall.*
+@expect
+[1] William push t=Mira obj=wall rel=against once
+[1] William look t=Mira hold +
+@end
+
+@case tree-own-back-wall
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She presses her back against the wall.*
+@expect
+[1] Mira lean t=wall hold
+@end
+
+@case tree-pushes-onto-bed
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He pushes her back onto the bed.*
+@expect
+[1] William push t=Mira obj=bed rel=down once
+[1] Mira lie t=bed hold
+[1] William look t=Mira hold +
+@end
+
+@case tree-pulls-onto-bench
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*He pulls her down onto the bench.*
+@expect
+[1] William pull t=Mira obj=bench rel=down once
+[1] Mira sit t=bench hold
+[1] William look t=Mira hold +
+@end

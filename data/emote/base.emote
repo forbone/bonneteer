@@ -1080,6 +1080,9 @@ phrase think|hum|hmm|calculate  =>  think once
 phrase jump|hop|leap|bounce|spring ?up|in_the_air|on_the_spot|into_the_air|up_and_down  =>  jump once
 phrase bounce|rock on #heel|toe|ball|foot  =>  sway axis=up_down i=0.6 loop
 phrase dance|twirl|spin|jig|sashay|shimmy|boogie|waltz  =>  sway i=1.4 loop
+# ("swings his legs over the side of the bed": sitting up; "swings a leg over him": onto his lap)
+phrase swing|throw|sling|hook #leg|thigh|knee over|across @A  =>  sit rel=on need_target hold
+phrase swing|slide|drop #leg|foot|feet ?down|back over|off|out_of|from|onto|to|around ?@O  =>  sit hold
 phrase swing|kick|dangle|bounce #leg|foot|feet|heel  =>  sway i=0.5 loop
 phrase sway|rock|bob ?gently|slowly|back_and_forth|side_to_side|to_the_music|on #foot|heel  =>  sway loop
 phrase sway|wobble|teeter|totter|weave ?once|slightly|gently|slowly|lightly|a_little|unsteadily|drunkenly|in_place|back  =>  sway once
@@ -1103,6 +1106,8 @@ phrase #hand|palm|finger|fingertip|thumb|knuckle|nail|claw trail|drag|slide|glid
 # ... and with nothing named: where it already is, or on whoever they're with ("my hand slides lower")
 # "her hand returns to his hair", "his hand goes to your hip": the hand lands there (no one walks)
 phrase #hand|palm|finger|fingertip|thumb return|go|come|move|drift|wander|slide|stray|find_its_way ?back to|into|onto|on|over|along @P  =>  place gaze hold
+# "runs her hand up and down his arm"
+phrase run|move|slide|glide|rub|trail|sweep|smooth|work|stroke|drag|brush #hand|palm|finger|fingertip|thumb|knuckle|nail ?slowly|gently|lightly up_and_down|back_and_forth|side_to_side ?over|along|across|on|against @T  =>  stroke need_target gaze loop
 phrase #hand|palm|finger|fingertip|thumb|knuckle|nail|claw slide|slip|drift|move|travel|wander|trail|glide|skim|roam|creep|dip|sink|venture|inch|stray|rove|ease|work|keep_working|stroke|rub|circle|knead|squeeze|tease|smooth|sweep|brush|press|trace|explore|map ?down|up|lower|higher|further|back|around|beneath|under|inside|between|faster|slower|again|steadily|deeper|on  =>  stroke context once
 # working at someone: "I work him", "his hand works you, rougher now"
 phrase work|knead|pump|milk @A ?with|through|over ?@E  =>  stroke need_target gaze loop
@@ -1399,6 +1404,12 @@ phrase crawl|creep|scramble|scuttle ?#{SELFW} ?forward|closer|over|back in_front
 phrase drop|get|go|fall|sink|lower|crouch ?down ?onto|to|on #all_fours|hands_and_knees  =>  crawl hold
 phrase on #all_fours|hands_and_knees  =>  crawl hold
 phrase crouch|squat|hunker|stoop|duck|bend|kneel ?down ?beside|next_to|by|in_front_of|before|near|over|low|behind ?@T  =>  crouch gaze hold
+# laying something on someone: "lays a cool cloth on his forehead", "drapes a cloak around her shoulders"
+define CLOTHS cloth|blanket|bandage|compress|cloak|hat|crown|towel|rag|scarf|shawl|coat|sheet|quilt|fur|kerchief|handkerchief|necklace|pendant|wreath|jacket|cape|poultice|garland
+phrase lay|place|put|press|set|drape|hold|spread|throw|wrap|tie|fasten|dab|pull|draw|tuck|settle|pin|slip|fit|wind|tug #{CLOTHS} ?gently|carefully|back|down|up|tight|tighter over|around|on|onto|upon|against|across|to|about|round @P  =>  place need_target gaze once
+phrase lay|place|put|set|drape|spread|throw|wrap|tie|fasten|pull|draw|tuck|settle|pin|slip|tug #{CLOTHS} ?gently|carefully|back|down|up|tight|tighter over|around|on|onto|upon|across|about|round @A  =>  place tpart=shoulder need_target gaze once
+phrase wrap|drape|cover|bundle|tuck @A ?up in|with #{CLOTHS}  =>  place tpart=shoulder need_target gaze once
+phrase lay|laid ?out|down #{CLOTHS}  =>  nothing
 phrase lie|lay|stretch|sprawl|lounge|recline|collapse|flop|fall|curl|drape|loll|spread ?#{SELFW} ?down|back|out|up ?flat ?on|onto|upon|across|along|atop|in|over @O  =>  lie need_target hold
 phrase lie|lay|stretch|sprawl|recline|flop ?down|back|out ?flat ?on #back|stomach|side|belly|front on|onto|upon|across|along|atop @O  =>  lie need_target hold
 phrase lie|lay|stretch|sprawl|recline|flop ?down|back|out ?flat ?on #back|stomach|side|belly|front  =>  lie hold

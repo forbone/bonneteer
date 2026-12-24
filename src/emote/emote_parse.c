@@ -553,6 +553,7 @@ typedef struct Cues {
     float intensity, speed, pauseLen;
     float near;            /* CUE_NEAR: how close a move ends up (m), 0 = not said */
     bool loop, once, hold, stop, pause;
+    bool begins;           /* "starts rubbing": it goes on, when it's a thing that does */
     int count;
     int neg[8], nneg;
 } Cues;
@@ -1425,6 +1426,18 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
 static bool lem_in(const Lemmas *l, const char *const *list);
 
 /* "makes her smile", "lets her pull him up": her, and what she does, not a smile or a pull of hers */
+/* "pushes her back onto the chest", "pulls her back": her, and which way (not her back, as in "rubs her
+ * back", "presses her back against the wall") */
+static bool her_backward(const Ctx *x, int i, int b)
+{
+    static const char *const MOVES[] = { "push", "shove", "pull", "drag", "throw", "knock", "drive", "force", "walk", "guide", "ease", "bring",
+                                         "send", "fling", "toss", "nudge", "yank", "tug", "haul", "steer", "lead", "chase", "follow", NULL };
+    static const char *const WHERE[] = { "onto", "into", "against", "to", "toward", "towards", "down", "up", "from", "on", "in", "inside", "across",
+                                         "until", "and", "then", "before", "when", "as", "a", "over_to", "away_from", "out_of", "with", NULL };
+    if (i < 1 || i + 1 >= b || strcmp(x->tok[i].w, "her") || strcmp(x->tok[i + 1].w, "back") || !lem_in(&x->tok[i - 1].lem, MOVES)) return false;
+    return i + 2 >= b || x->tok[i + 2].punct || in_list(x->tok[i + 2].w, WHERE) || ends_with(x->tok[i + 2].w, "ly");
+}
+
 static bool irregular(const char *w);
 static bool her_doing(const Ctx *x, int i, int b)
 {
@@ -1446,7 +1459,7 @@ static bool her_doing(const Ctx *x, int i, int b)
 
 static int np_at(Ctx *x, int i, int b, Chunk *c)
 {
-    if (her_doing(x, i, b)) b = i + 1;
+    if (her_doing(x, i, b) || her_backward(x, i, b)) b = i + 1;
     /* ("before he left smiles": he left, and there's no left smile) */
     if (i > 0 && !strcmp(x->tok[i].w, "left") && !x->tok[i - 1].punct) {
         const Pron *p = pronoun(x->tok[i - 1].w);
@@ -2397,6 +2410,8 @@ static void scan_cues(Ctx *x, int t0, int t1, Cues *cu)
             for (int j = i + 1; j < t1 && j <= i + 2; j++)
                 if (!x->tok[j].punct && ends_with(x->tok[j].w, "ing")) cu->loop = true;
         }
+        static const char *const BEGINS[] = { "start", "begin", "commence", "resume", NULL };
+        if (i + 1 < t1 && lem_in(&t->lem, BEGINS) && (ends_with(x->tok[i + 1].w, "ing") || !strcmp(x->tok[i + 1].w, "to"))) cu->begins = true;
         for (int c = 0; LEX_CUES[c].w; c++) {
             const LexWord *q = &LEX_CUES[c];
             if (q->a == CUE_NEAR ? strcmp(t->w, q->w) != 0 : !lem_has(&t->lem, q->w)) continue;
@@ -2482,6 +2497,8 @@ static void apply_cues(EmoteCmd *c, const Cues *cu)
     if (cu->count) c->count = cu->count;
     if (cu->stop) c->mode = EM_STOP;
     else if (cu->loop && repeatable(c->action) && c->mode == EM_ONCE) c->mode = EM_LOOP;
+    else if (cu->begins && !cu->count && c->mode == EM_ONCE && (c->action == EA_STROKE || c->action == EA_TAP_FOOT || c->action == EA_SWAY || c->action == EA_CIRCLE))
+        c->mode = EM_LOOP;
     else if (cu->once && c->mode == EM_HOLD && shortenable(c->action)) c->mode = EM_ONCE;
     else if (cu->hold && c->mode == EM_ONCE && (c->action == EA_EXPRESS || c->action == EA_LOOK)) c->mode = EM_HOLD;
     if (c->intensity < 0.2f) c->intensity = 0.2f;
@@ -7234,6 +7251,17 @@ static void posture_props(EmoteScript *out, const EmoteCast *cast, const char *t
             bool lie = !pulled && (cast->props[c->obj.id].flags & EMOTE_PROP_LIE);
             int who = c->target.id;
             EmoteRef on = c->obj;
+            /* the push itself, and then where it puts them */
+            c->rel = EREL_DOWN;
+            if (c->clause >= 0 && c->clause < out->clauseCount &&
+                clause_has(text, &out->clauses[c->clause], (const char *const[]){ "pull", "pulls", "pulled", "pulling", "drag", "drags", "dragged", "dragging", "draw",
+                                                                                   "draws", "drew", "drawing", "tug", "tugs", "tugged", "tugging", NULL }))
+                c->action = EA_PULL;
+            if (out->count < EMOTE_MAX_CMDS) {
+                memmove(&out->cmds[i + 1], &out->cmds[i], sizeof out->cmds[0] * (size_t)(out->count - i));
+                out->count++;
+                c = &out->cmds[++i];
+            }
             *c = (EmoteCmd){ .actor = who, .action = lie ? EA_LIE : EA_SIT, .mode = EM_HOLD, .group = c->group, .clause = c->clause,
                              .intensity = 1.0f, .speed = 1.0f };
             c->target = on;
