@@ -45,7 +45,7 @@ After those fixes, confident wrong readings (1) are most of what's left, each it
 ./build/stage_test tests/scenes/*.txt --score
 ```
 
-Currently 881 of 887 checks hold (99%), and 340 of 346 messages have all their checks holding (98%). (The first ten scenes began at 92 of 138 checks and 25 of 59 messages.) The ctest `stage_scenes` fails below a floor of 85%.
+Currently 897 of 902 checks hold (99%), and 347 of 352 messages have all their checks holding (99%). (The first ten scenes began at 92 of 138 checks and 25 of 59 messages.) The ctest `stage_scenes` fails below a floor of 85%.
 
 Distances are allowed 1 cm of rounding. After the checks, `stage_test` counts three things nobody has to write a check for: messages in which bodies went into each other, heads that jerked, and **jumps** (a hip, chest, head or limb that is somewhere else in the next frame; the scenes have 4).
 
@@ -64,7 +64,7 @@ The ctest `stage_chats` scores the shared chats against a floor; `stage_chats_lo
 ./build/emote_test
 ```
 
-Runs the cases, the trees, the snapshots and the mod cases (all must pass: currently 966), then scores the key clauses: **98%** (130 of 132; the 44 in the repository all hold). That score has a floor in the file (85%) below which the test fails, so it can rise but not silently fall. A wrong reading counts against it as much as a missed one: for a game, a character doing the wrong thing is worse than one standing still.
+Runs the cases, the trees, the snapshots and the mod cases (all must pass: currently 1,129), then scores the key clauses: **98%** (130 of 132; the 44 in the repository all hold). That score has a floor in the file (85%) below which the test fails, so it can rise but not silently fall. A wrong reading counts against it as much as a missed one: for a game, a character doing the wrong thing is worse than one standing still.
 
 ## Coverage of real model output
 
@@ -85,11 +85,14 @@ A sentence that was wrong gets fixed, so the sets above drift toward 100% whatev
 | 180 sentences, in three batches of 60 | 134 (74%) | 143 (79%) |
 | 101 sentences | 69 (68%) | 75 (74%) |
 | 100 sentences | 62 (62%) | 69 (69%) |
-| 100 sentences, the latest | 65 (65%) | **80 (80%)** |
+| 100 sentences | 65 (65%) | **80 (80%)** |
+| 100 sentences of narration, not written for this but drawn at random from simulated play | 82 (82%) | **84 (84%)** |
 
 (The batches differ in how hard they are, so compare across a row, not down a column.)
 
-Two cautions. The same hand wrote the sentences and the fixes, so they are plainer and more alike than what a model writes. And once a batch has been looked at it's worked through like everything else, so the next measurement needs new sentences.
+The last row is the closest to what a model writes, and it moved least: the 139 phrases that round added fixed two sentences in a hundred of it, which is how rare each remaining phrase is. Sentences with nothing to act out count as right when nothing is acted out. Explicit ones were left out of the draw. No one had graded these 100, but the whole pool they came from had been used to spot readings that changed, so call them nearly unseen.
+
+Two cautions. The same hand wrote the other sentences and the fixes, so they are plainer and more alike than what a model writes. And once a batch has been looked at it's worked through like everything else, so the next measurement needs new sentences.
 
 When comparing two versions of the parser, give each its own copy of the repository to run in: `emote_test` reads `data/emote/base.emote` from the folder it's run in, and an old program with today's vocabulary scores better than the old version did.
 
@@ -129,9 +132,9 @@ Parses every text in the test files 30 times, timing each parse (the cast is bui
 
 | | |
 |---|---|
-| Vocabulary load + pattern compile | 13 ms, once |
-| Per message: mean / median / p99 / max | 0.43 / 0.34 / 1.6 / 4.8 ms |
-| Throughput | ~2,300 messages per second on one thread |
+| Vocabulary load + pattern compile | 22 ms, once |
+| Per message: mean / median / p99 / max | 0.73 / 0.61 / 2.5 / 6.7 ms |
+| Throughput | ~1,350 messages per second on one thread |
 
 ## Robustness
 
@@ -148,6 +151,6 @@ A mutation fuzzer that runs anywhere: it takes every test text and feeds the par
 ./build/emote_test --phrases          # which phrases the test texts use; --list prints the rest
 ```
 
-A phrase can be dead: an earlier one, or a word the parser reads another way, takes everything it was written for, and nothing notices. So the first command makes up a sentence for every phrase in the vocabulary and checks that it's read as that phrase: **1,453 of 1,457** are. The ones it can't make up a sentence for have one in `tests/phrase_cases.txt`, where the four that nothing reaches are listed too; a new unreachable phrase fails the test. That says a phrase works at all, not that it's right in every sentence. The test texts themselves use 44% of the phrases (642).
+A phrase can be dead: an earlier one, or a word the parser reads another way, takes everything it was written for, and nothing notices. So the first command makes up a sentence for every phrase in the vocabulary and checks that it's read as that phrase: **1,592 of 1,596** are. The ones it can't make up a sentence for have one in `tests/phrase_cases.txt`, where the four that nothing reaches are listed too; a new unreachable phrase fails the test. That says a phrase works at all, not that it's right in every sentence. The test texts themselves use 46% of the phrases (730).
 
 A phrase that is reached can still be reached with words nobody tested: its verbs and prepositions are a cross product. `tools/lint_pairs.py --logs DIR` lists, phrase by phrase, the verb + preposition pairs real conversations use that no test text does. On the recorded conversations of a game built on it (December 2026) it found 478 pairs in use, 364 untested; reviewing them turned up a dozen wrong readings (a hand slid into someone's hair read as stroking their groin, "forcing him to follow" as a push to the floor, "her voice drops near his ear" as sitting down beside him), now fixed and tested.

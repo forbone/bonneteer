@@ -458,4 +458,4 @@ Nothing: every line reads the way it did when it was graded.
 - Add a line to either file with your verdict and the commands it was read as (run `build/emote_test --text "*...*" --speaker Mira`). Keep sentences you write *before* changing the parser: lines written to pass don't measure anything.
 - After a parser change, `python tools/coverage.py --changed` lists the lines that read differently. Regrade them (verdict, note, commands) and rebuild this page with `--write`.
 
-_Built 2026-12-24 by tools/coverage.py._
+_Built 2026-12-25 by tools/coverage.py._

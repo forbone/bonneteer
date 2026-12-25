@@ -55,13 +55,13 @@
 </g>
 <text x="680.0" y="170.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">56%</text>
 <text x="716.0" y="170.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 80</text>
-<text x="183.0" y="200.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Stage scenes (346)</text>
+<text x="183.0" y="200.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Stage scenes (352)</text>
 <clipPath id="c3"><rect x="195" y="186" width="473" height="20" rx="4"/></clipPath>
 <g clip-path="url(#c3)">
-<rect x="195.0" y="186" width="462.8" height="20" fill="#1757ac"><title>Stage scenes (346): 340 fully right of 346</title></rect>
-<text x="426.4" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">340</text>
-<rect x="659.8" y="186" width="8.2" height="20" fill="#ec4647"><title>Stage scenes (346): 6 something visibly wrong of 346</title></rect>
+<rect x="195.0" y="186" width="464.3" height="20" fill="#1757ac"><title>Stage scenes (352): 347 fully right of 352</title></rect>
+<text x="427.1" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600">347</text>
+<rect x="661.3" y="186" width="6.7" height="20" fill="#ec4647"><title>Stage scenes (352): 5 something visibly wrong of 352</title></rect>
 </g>
-<text x="680.0" y="200.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">98%</text>
-<text x="716.0" y="200.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 346</text>
+<text x="680.0" y="200.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">99%</text>
+<text x="716.0" y="200.5" font-size="11" fill="#666666" text-anchor="start" font-weight="400">of 352</text>
 </svg>

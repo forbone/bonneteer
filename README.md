@@ -22,11 +22,11 @@ bonneteer reads that with a rule-based grammar, no model involved, and gives you
 
 Who does what, aimed at whom or what (down to "his left shoulder" or "the edge of the table"), with which hand, how hard, how fast, and whether it plays once, holds or loops. Then a stage plays them on skinned characters: walking over (round the furniture, one real step at a time), sitting, leaning, climbing up on things, leaving by the door, reaching with IK, looking, faces, picking things up, carrying them and handing them over. The commands carry no coordinates, so a model can't put anyone inside a wall.
 
-- **Fast and free.** About 0.4 ms per message on one CPU thread. No API calls, no GPU, no network.
+- **Fast and free.** About 0.7 ms per message on one CPU thread. No API calls, no GPU, no network.
 - **Reads a conversation, not single lines.** "Her", "him", "the elf" and "keeps going" resolve against what earlier messages said. "William is hugged by Mira" is Mira hugging William.
 - **Knows what isn't happening.** "She wants to hug him", "if you touch that chest", "doesn't smile", "tells him to sit": none of these are acted out.
 - **Reads clauses inside clauses, as deep as they go.** In "The woman who hugged William before he left smiles", he leaves and she smiles ([how](#sentences-are-trees)).
-- **Moddable.** The vocabulary is over 1,400 readable patterns in a text file (`"place|put|rest|lay @E on|upon|onto @T"`). Mods add phrases, keyframed animations and combinations without touching C.
+- **Moddable.** The vocabulary is about 1,600 readable patterns in a text file (`"place|put|rest|lay @E on|upon|onto @T"`). Mods add phrases, keyframed animations and combinations without touching C.
 - **Use the parser anywhere.** It's plain C11 with no dependencies: a static library, JSON output, a CLI, or WebAssembly. Your engine plays the commands, or you use the stage.
 
 Batteries included kinda stuff:
@@ -52,14 +52,14 @@ So **contributions are very welcome**, from one phrase to a new behaviour on the
 
 **Short version: single sentences mostly read right; a whole message comes out fully right a bit more than half the time.** The numbers that matter are measured on the stage, by what happens to the bodies, a whole message at a time. [docs/EVALUATION.md](docs/EVALUATION.md) has the method and how to reproduce every number.
 
-![Stacked bars of messages played on the stage. Real play, narrator messages: 22 fully right, 6 small misses, 22 wrong of 50. Player messages: 23 right, 3 small misses, 4 wrong of 30. All real play: 45 right, 9 small misses, 26 wrong of 80 (56%). Stage scenes: 340 fully right, 6 with something wrong, of 346 (98%)](docs/img/stage-results.svg)
+![Stacked bars of messages played on the stage. Real play, narrator messages: 22 fully right, 6 small misses, 22 wrong of 50. Player messages: 23 right, 3 small misses, 4 wrong of 30. All real play: 45 right, 9 small misses, 26 wrong of 80 (56%). Stage scenes: 347 fully right, 5 with something wrong, of 352 (99%)](docs/img/stage-results.svg)
 
 | What you see | |
 |---|---|
 | Real play: 80 messages drawn at random from a game built on bonneteer, replayed on the stage and graded by hand | **56%** fully right, 11% small misses, **33% something visibly wrong** |
 | ...narrator messages (long, several people, told to "you") | 22 of 50 fully right |
 | ...player messages (short, first person) | 23 of 30 fully right |
-| Stage scenes ([tests/scenes](tests/scenes/)): 346 messages with 887 checks of posture, distance and reading | 98% of messages fully right; 99% of checks |
+| Stage scenes ([tests/scenes](tests/scenes/)): 352 messages with 902 checks of posture, distance and reading | 99% of messages fully right; 99% of checks |
 | Whole chats: 13 real conversations replayed from the first message to the last, 313 messages with 1,155 checks (private) | 95% of messages fully right; 98% of checks |
 
 The scenes and the whole chats score far higher than real play because what failed in them was then fixed: they show the fixes hold, not how often a new message plays right. Real play is the honest number. It was graded on 2026-12-24, on conversations that had never been worked through as whole chats. The grading before it (2026-12-09) had 45% of 40 messages fully right, but on different messages, and luck of the draw is worth several points either way: of the two halves of the new draw, one came out at 48% and the other at 65%, and the version before read nearly all of that second half the same.
@@ -92,22 +92,23 @@ These measure the grammar alone: one sentence, or one clause, with nobody alread
 
 | | |
 |---|---|
-| **Unseen sentences**, read once before anything was fixed for them ([how](docs/EVALUATION.md#sentences-it-hasnt-seen)) | **80%** right (80 of 100; the version before this round, on the same sentences: 65) |
+| **Unseen sentences**, read once before anything was fixed for them ([how](docs/EVALUATION.md#sentences-it-hasnt-seen)) | **80%** right (80 of 100; the version before that round, on the same sentences: 65) |
+| **Unseen narration**: 100 sentences drawn at random from simulated play, longer and with more people in them | **84%** right (the version before this round: 82) |
 | Grammar probes, one per feature a roleplay reply uses, hand-graded, worked through ([COVERAGE](docs/COVERAGE.md)) | 97% correct, the rest partial (68) |
 | Everyday body-language sentences, one at a time, hand-graded, worked through | 99% correct, the rest partial (278) |
 | Action clauses in 48 recorded replies (deepseek-v4-flash) that matched a phrase | 94% (160 of 171): matched, not necessarily right |
 | Hand-picked key clauses (who does what to whom) that hold, 53 scenes (20 in the repository) | 98% (130 of 132) |
 
-The graded sentences are re-read every time the charts are rebuilt, and any that read differently since they were graded are flagged ([docs/EVALUATION.md](docs/EVALUATION.md)). Still missing even sentence by sentence: "they" with three people present when it isn't said which of them, "unless", most metaphor, reaching up on tiptoe, and one eye shut without a wink.
+The graded sentences are re-read every time the charts are rebuilt, and any that read differently since they were graded are flagged ([docs/EVALUATION.md](docs/EVALUATION.md)). Still missing even sentence by sentence: "they" with three people present when it isn't said which of them, "unless", most metaphor, reaching up on tiptoe, and stacking or hooking things ("hooks the stool with a boot").
 
 ### Engineering
 
 | | |
 |---|---|
-| Regression cases | 966, all passing |
-| Time per message (mean / median / p99, one thread, Release build) | 0.43 / 0.34 / 1.6 ms |
+| Regression cases | 1,129, all passing |
+| Time per message (mean / median / p99, one thread, Release build) | 0.73 / 0.61 / 2.5 ms |
 | Mutated inputs fuzzed without a crash (portable fuzzer, no sanitizers; CI adds ASan + UBSan) | 200,000 |
-| Vocabulary phrases some sentence reaches (one is made up for each phrase and read back) | 1,453 of 1,457 |
+| Vocabulary phrases some sentence reaches (one is made up for each phrase and read back) | 1,592 of 1,596 |
 
 The tools for a held-out comparison across models, and against an LLM doing the same translation job, are ready ([tools/eval_models.py](tools/eval_models.py), [tools/llm_baseline.py](tools/llm_baseline.py)); their results will go here.
 
