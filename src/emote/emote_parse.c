@@ -1605,6 +1605,15 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             }
         }
         if (is_func(u->w) || is_det(u->w) || pronoun(u->w)) break;
+        /* "her whisper follows you", "his murmur carries": whose it is, then what it does */
+        static const char *const SAID[] = { "whisper", "murmur", "mutter", "drawl", "purr", "hum", NULL };
+        /* (and "its arch carved with vines": what a thing has, not what it does) */
+        if (c->ownerPg && k == j && k + 1 < b && !x->tok[k + 1].punct &&
+            (in_list(u->w, SAID) || (c->ownerPg == PG_IT && is_verbish(u) && is_verbish(&x->tok[k + 1]) && !noun_info(x, k, &(Chunk){ 0 })))) {
+            c->nk = NK_OTHER;
+            c->head = k;
+            return k + 1;
+        }
         Chunk tmp;
         chunk_clear(&tmp);
         /* "a slow, wicked smile": how it is, though "slow", "quiet", "light" and "calm" are nouns too */
@@ -1613,7 +1622,7 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             !is_det(x->tok[k + 2].w) && !pronoun(x->tok[k + 2].w) && !x->tok[k + 2].entEnd && !x->tok[k + 3].punct && !x->tok[k + 3].entEnd) {
             Chunk t2;
             chunk_clear(&t2);
-            if (noun_info(x, k + 3, &t2)) {
+            if (noun_info(x, k + 3, &t2) || (k + 4 < b && !strcmp(x->tok[k + 4].w, "of"))) {
                 if (firstMod < 0) firstMod = k;
                 lastMod = k;
                 mods++;
@@ -1703,7 +1712,7 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             int h = k;
             /* compound nouns: "her sword hilt" */
             while (h + 1 < b && !x->tok[h + 1].punct && !x->tok[h + 1].poss && !x->tok[h + 1].entEnd &&
-                   !is_func(x->tok[h + 1].w) && !is_verbish(&x->tok[h + 1])) {
+                   !is_func(x->tok[h + 1].w) && !pronoun(x->tok[h + 1].w) && !is_verbish(&x->tok[h + 1])) {
                 Chunk t2;
                 chunk_clear(&t2);
                 if (!noun_info(x, h + 1, &t2) || !(t2.nk == NK_PART || t2.nk == NK_OTHER || t2.nk == NK_SURFACE)) break;
@@ -1774,7 +1783,8 @@ static int np_simple(Ctx *x, int i, int b, Chunk *c, bool implicitDet)
             !is_func(x->tok[k + 1].w)) {
             Chunk t2;
             chunk_clear(&t2);
-            adjBeforeNoun = noun_info(x, k + 1, &t2) || x->tok[k + 1].entEnd;
+            adjBeforeNoun = noun_info(x, k + 1, &t2) || x->tok[k + 1].entEnd ||
+                            (k + 2 < b && !strcmp(x->tok[k + 2].w, "of") && !c->ownerPg && !is_det(x->tok[k + 1].w));   /* "the slow, steady sweep of" */
             /* "softened" before a noun is a verb ("her voice softened words"), except before a body
              * part: "his tousled red hair", "her furrowed brow" */
             if (adjBeforeNoun && ends_with(u->w, "ed")) adjBeforeNoun = t2.nk == NK_PART;
@@ -1872,6 +1882,12 @@ static bool her_doing(const Ctx *x, int i, int b)
     if (!lem_in(&x->tok[i - 1].lem, MAKES)) return false;
     if (v->punct || v->entEnd || !is_verbish(v) || is_func(v->w) || in_list(v->w, THINGS) || ends_with(v->w, "s") || ends_with(v->w, "ed"))
         return false;
+    /* ("lets her long coat fall", "lets her free hand drop": what it's like, not what she does) */
+    static const char *const LIKE[] = { "long", "warm", "cool", "dry", "wet", "free", "open", "loose", "clean", "slim", "smooth", "dirty",
+                                        "bare", "empty", NULL };
+    if (in_list(v->w, LIKE) && i + 2 < b && !x->tok[i + 2].punct)
+        for (int p = 0; LEX_PARTS[p].w; p++)
+            if (lem_has(&x->tok[i + 2].lem, LEX_PARTS[p].w)) return false;
     for (int p = 0; LEX_PARTS[p].w; p++)
         if (!strcmp(LEX_PARTS[p].w, v->w)) return false;
     return true;
@@ -1879,6 +1895,8 @@ static bool her_doing(const Ctx *x, int i, int b)
 
 static int np_at(Ctx *x, int i, int b, Chunk *c)
 {
+    static const char *const HINTS[] = { "ghost", "hint", "trace", "flicker", "flash", "shadow", "suggestion", "beginning", "start",
+                                         "touch", "glimmer", "twitch", "echo", NULL };
     if (her_doing(x, i, b) || her_backward(x, i, b)) b = i + 1;
     /* ("before he left smiles": he left, and there's no left smile) */
     if (i > 0 && !strcmp(x->tok[i].w, "left") && !x->tok[i - 1].punct) {
@@ -1936,6 +1954,10 @@ static int np_at(Ctx *x, int i, int b, Chunk *c)
                 end = e2;
             } else if (c->nk == NK_PROP && n2.nk == NK_OTHER) {
                 end = e2;                                 /* "a mug of ale" */
+            } else if (c->nk == NK_OTHER && n2.nk == NK_ACTNOUN && lem_in(&x->tok[c->head].lem, HINTS)) {
+                n2.t0 = t0;                               /* "the ghost of a smile": a smile, only just */
+                *c = n2;
+                end = e2;
             } else if (c->nk == NK_PART && c->owner < 0 && c->ownerPerson < 0 && !c->ownerPg &&
                        (n2.nk == NK_PROP || n2.nk == NK_SURFACE || n2.nk == NK_OTHER)) {
                 /* "the wooden frame of the bed", "the spines of the books": a part of a thing */
@@ -3178,7 +3200,7 @@ static bool concrete(const Tok *t)
         "interest", "joke", "joy", "judgment", "kind", "lead", "lie", "life", "line", "lot", "luck", "manner", "matter", "memory", "mind", "minute",
         "moment", "mood", "name", "need", "nerve", "night", "noise", "note", "offer", "opportunity", "order", "pace", "pain", "part", "patience",
         "peace", "place", "plan", "pleasure", "point", "power", "pressure", "pride", "problem", "promise", "question", "rage", "reason", "respect",
-        "rest", "rhythm", "risk", "role", "room", "scene", "scent", "second", "secret", "sense", "shadow", "shame", "sign", "silence", "sleep",
+        "rest", "rhythm", "risk", "role", "room", "scene", "shade", "scent", "whiff", "smell", "creak", "rustle", "scrape", "scuff", "clink", "echo", "murmur", "gist", "drift", "thread", "second", "secret", "sense", "shadow", "shame", "sign", "silence", "sleep",
         "sound", "space", "speed", "spell", "stance", "state", "story", "strength", "stress", "subject", "suspicion", "sympathy", "temper", "tension",
         "thought", "threat", "time", "tone", "topic", "touch", "trust", "truth", "turn", "view", "voice", "warmth", "way", "weight", "will", "word",
         "words", "work", "world", "worry", "distance", "gap", "composure", "resolve", "grip", "hold", "smile", "laugh", "gaze", "gesture", "fashion",
@@ -3402,6 +3424,11 @@ static void leaf(Search *s, int score)
     if (x->thingSubj && !(lp->flags & LX_NOTHING) && lp->action != EA_EXPRESS && lp->action != EA_SIGH &&
         lp->action != EA_LAUGH && lp->action != EA_TREMBLE)
         return;
+    /* "his smile gone", not "his smile gone sharp": that's what it's turned to */
+    if (s->cur.last >= 0 && lp->action == EA_EXPRESS && s->x->ch[s->cur.last].kind == 'w' && !strcmp(x->tok[x->ch[s->cur.last].head].w, "gone")) {
+        int n = x->ch[s->cur.last].t1;
+        if (n < x->ntok && !x->tok[n].punct && !is_func(x->tok[n].w) && strcmp(x->tok[n].w, "now") && !ends_with(x->tok[n].w, "ly")) return;
+    }
     if ((lp->flags & LX_OWN) && !(lp->flags & LX_OTHER)) {
         /* "hands on her hips" said of someone else's hips is a touch, not an arm pose */
         for (int e = 0; e < s->pp->n; e++) {
@@ -3454,6 +3481,13 @@ static void leaf(Search *s, int score)
     }
 }
 
+/* what's done from where they are: "waves from the bench" isn't at the bench */
+static bool from_where(EmoteAction a)
+{
+    return body_moves(a) || a == EA_WAVE || a == EA_NOD || a == EA_SHAKE_HEAD || a == EA_BOW || a == EA_POINT || a == EA_BECKON ||
+           a == EA_EXPRESS || a == EA_LAUGH || a == EA_LOOK || a == EA_GLANCE || a == EA_SALUTE || a == EA_SHRUG;
+}
+
 static void search(Search *s, int ei, int ci, int score)
 {
     const PPat *p = s->pp;
@@ -3476,10 +3510,26 @@ static void search(Search *s, int ei, int ci, int score)
         const Chunk *c = &s->x->ch[k];
         /* "hops up from the bench" isn't sitting on it: a phrase that says nothing of a "from" can't
          * take what comes after one (a hand can: "wipes the dust from the table") */
-        if (el->kind == 's' && el->slot != 'E' && started && k > ci && s->x->ch[k - 1].kind == 'w' && body_moves(LEX_PATTERNS[s->pat].action)) {
+        /* (nor is a wave, a nod or a look from the bench one at the bench) */
+        if (el->kind == 's' && el->slot != 'E' && started && k > ci && s->x->ch[k - 1].kind == 'w' && from_where(LEX_PATTERNS[s->pat].action)) {
             static const char *const FROM[] = { "from", "out_of", "away_from", NULL };
             if (in_list(s->x->tok[s->x->ch[k - 1].head].w, FROM)) break;
         }
+        /* "catches the faint rustle of her coat": the sound, not the coat */
+        if (el->kind == 's' && started && k - 2 >= ci && s->x->ch[k - 1].kind == 'w' && !strcmp(s->x->tok[s->x->ch[k - 1].head].w, "of") &&
+            s->x->ch[k - 2].kind == 'n' && s->x->ch[k - 2].nk == NK_OTHER) {
+            static const char *const HEARD[] = { "sound", "noise", "creak", "rustle", "scrape", "scuff", "clink", "echo", "murmur", "scent", "smell",
+                                                 "whiff", "hum", "jingle", "clatter", "crackle", "thud", "sight", "tread", "patter", "whisper", NULL };
+            if (lem_in(&s->x->tok[s->x->ch[k - 2].head].lem, HEARD)) break;
+        }
+        /* "walks past William to the bench" isn't walking him there */
+        if (el->kind == 's' && el->slot == 'A' && started && k > ci && s->x->ch[k - 1].kind == 'w' &&
+            !strcmp(s->x->tok[s->x->ch[k - 1].head].w, "past"))
+            break;
+        /* "drawn by the warmth", "sharpened by the cold": what did it, not what's drawn or sharpened */
+        if (el->kind == 's' && el->slot == 'N' && started && k > ci && s->x->ch[k - 1].kind == 'w' &&
+            !strcmp(s->x->tok[s->x->ch[k - 1].head].w, "by"))
+            break;
         if (el_match(s, el, c)) {
             int f = s->cur.first, l = s->cur.last;
             s->cur.bind[ei] = k;
@@ -3492,7 +3542,10 @@ static void search(Search *s, int ei, int ci, int score)
         }
         if (started) {
             /* skipping a person or a thing usually means the pattern is about something else */
-            if (c->kind == 'n' && (c->nk == NK_ACTOR || c->nk == NK_PROP || c->nk == NK_IT)) break;
+            /* ("walks him back the two steps it takes to hit the bench": how far) */
+            if (c->kind == 'n' && (c->nk == NK_ACTOR || c->nk == NK_PROP || c->nk == NK_IT) &&
+                !(c->nk == NK_IT && word_at(s->x, k + 1, s->cl->c1, "takes")))
+                break;
             /* ... or a body part it comes with: "sprawls back with one arm over the table" is the arm
              * over it (but "slides from her shoulder to his head" goes on past the shoulder) */
             if (c->kind == 'n' && c->nk == NK_PART && c->noun && c->t0 > 0 && !strcmp(s->x->tok[c->t0 - 1].w, "with")) break;
@@ -3501,7 +3554,9 @@ static void search(Search *s, int ei, int ci, int score)
             if (c->kind == 'w' && c->t0 > 0 && (!strcmp(s->x->tok[c->t0 - 1].w, "to") || ends_with(s->x->tok[c->t0 - 1].w, "_to")) &&
                 is_verbish(&s->x->tok[c->head])) {
                 bool obj = false;
-                for (int e = 0; e < ei && !obj; e++) obj = s->cur.bind[e] >= 0 && s->x->ch[s->cur.bind[e]].kind == 'n';
+                /* (going somewhere to do it is two things: "crosses the room to sit on the bench") */
+                for (int e = 0; e < ei && !obj && !body_moves(LEX_PATTERNS[s->pat].action); e++)
+                    obj = s->cur.bind[e] >= 0 && s->x->ch[s->cur.bind[e]].kind == 'n';
                 if (!obj) break;
             }
             pen += c->kind == 'n' ? 2 : 1;
@@ -3585,12 +3640,21 @@ static bool infinitive(const Ctx *x, const Clause *cl, const Match *m)
     if (c->kind != 'w' || c->t0 <= x->ch[cl->c0].t0) return false;
     const char *w = x->tok[c->t0 - 1].w;
     /* "walks over_to pick it up" (not "guides it to rest on her waist": the object does that) */
-    if (!strcmp(w, "to") || ends_with(w, "_to")) {
+    if ((!strcmp(w, "to") || ends_with(w, "_to")) && !(m->first - 2 >= cl->c0 && word_at(x, m->first - 2, cl->c1, "takes"))) {
         int k = m->first - 2;   /* before the "to" */
         if (k >= cl->c0) {
             const Chunk *o = &x->ch[k];
             /* ("stands on her toes to kiss him": her own toes, so it's still her) */
             bool own = o->nk == NK_PART && o->actor >= 0 && cl->nsubj > 0 && o->actor == cl->subj[0];
+            /* ("steps past William to perch on the bench", "leans on him to reach the shelf": he's only
+             * who they go by, not who's got to do it, as in "beckons to William to sit") */
+            static const char *const BY[] = { "past", "by", "around", "behind", "beside", "after", "before", "over", "across", "beyond",
+                                              "between", "on", "against", "from", "away_from", "next_to", "in_front_of", "with", "without", NULL };
+            if (k - 1 >= cl->c0 && x->ch[k - 1].kind == 'w' && in_list(x->tok[x->ch[k - 1].head].w, BY)) return true;
+            /* ("turns to William to hug him": it's done to him, so it isn't his to do) */
+            if (o->nk == NK_ACTOR && o->actor >= 0)
+                for (int j = m->first + 1; j <= m->last; j++)
+                    if (x->ch[j].kind == 'n' && (x->ch[j].nk == NK_ACTOR || x->ch[j].nk == NK_PART) && x->ch[j].actor == o->actor) return true;
             if (o->kind == 'n' && (o->nk == NK_ACTOR || o->nk == NK_IT || (o->nk == NK_PART && !own)) && o->t1 == c->t0 - 1) return false;
         }
         return true;
@@ -3697,12 +3761,22 @@ static bool predicate(const Ctx *x, const Clause *cl, const Match *m, int mv, in
 }
 
 /* where what's done by whoever a look watches starts ("watches you | sit"), or -1 */
+/* can "her", "my" be the one doing it */
+static bool pron_fits_own(const Ctx *x, int a, int pg)
+{
+    return pg == PG_I ? a == x->me : pg == PG_YOU ? a == x->you : gender_is(x, a, pg);
+}
+
 static int watched_from(const Ctx *x, const Clause *cl, const Match *m)
 {
     if (m->pat < 0) return -1;
     EmoteAction a = LEX_PATTERNS[m->pat].action;
     int j = m->last + 1;
     const Chunk *o = &x->ch[m->last];
+    /* ("turns his head just enough to brush her sleeve": his own head, and his own brushing) */
+    if (o->kind == 'n' && o->nk == NK_PART && o->part == EP_HEAD &&
+        (o->actor >= 0 ? cl->nsubj > 0 && o->actor == cl->subj[0] : o->ownerPg && cl->nsubj > 0 && pron_fits_own(x, cl->subj[0], o->ownerPg)))
+        return -1;
     if ((a == EA_LOOK || a == EA_GLANCE) && j < cl->c1 && o->kind == 'n' && (o->nk == NK_ACTOR || o->nk == NK_PART) &&
         x->ch[j].kind == 'w' && is_verbish(&x->tok[x->ch[j].head]) && !is_func(x->tok[x->ch[j].head].w) &&
         !ends_with(x->tok[x->ch[j].head].w, "ly") && !ends_with(x->tok[x->ch[j].head].w, "ed"))   /* "looks at her, startled" */
@@ -3759,6 +3833,12 @@ static int find_matches(Ctx *x, const Clause *cl, int subj, bool canInherit, Mat
         static const char *const RESTS[] = { "rest", "settle", "lie", "linger", NULL };
         if (thing && !strcmp(x->tok[d->head].w, "it") && k + 2 < cl->c1 && x->ch[k + 2].kind == 'w' && lem_in(&x->tok[x->ch[k + 2].head].lem, RESTS) &&
             x->ch[cl->c1 - 1].kind == 'n' && x->ch[cl->c1 - 1].nk == NK_PART)
+            thing = false;
+        /* ("lets her cloak fall from her shoulders": that's taking it off) */
+        static const char *const OVER[] = { "cloak", "cape", "coat", "jacket", "shawl", "mantle", NULL };
+        static const char *const FALLS[] = { "fall", "drop", "slip", "slide", "pool", NULL };
+        if (thing && k + 2 < cl->c1 && in_list(x->tok[d->head].w, OVER) && x->ch[k + 2].kind == 'w' && lem_in(&x->tok[x->ch[k + 2].head].lem, FALLS) &&
+            !word_at(x, k + 3, cl->c1, "open"))
             thing = false;
         if (!thing) continue;
         for (int j = k; j < cl->c1; j++) used[j] = true;
