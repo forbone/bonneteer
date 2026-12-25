@@ -100,6 +100,8 @@ William glances up from examining the skull on the floor. "Take care out there."
 @expect
 [1] Mira study_thing hold
 [1] Mira express smirk once
+[2] Mira throw t=William i=0.65 once
+[2] Mira look t=William hold +
 @end
 
 @case harvest-1795205349-8

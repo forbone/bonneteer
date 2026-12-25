@@ -1,0 +1,41 @@
+# Helping hands: stepping into open arms is a hug, between the two of them; helped down off a crate;
+# a thing picked up and tossed onto the table; feet swinging from a seat, still seated; an arm
+# slung over a shoulder; out through the open doorway.
+# In the room: the demo room
+# The adventurer (the player, "You"), (they/them)
+# People:
+#   William (male, he/him), guard
+#   Mira (female, she/her), elf
+
+WILLIAM:
+*He holds out his arms, and she steps into them.*
+? + Mira hug t=William
+? - William offer_hand t=You
+? Mira near William 0.6
+? You not near Mira 0.8
+
+MIRA:
+*She hops up onto the crate and sits there, kicking her feet lazily.*
+? Mira sitting (crate)
+? + Mira kick_feet
+
+WILLIAM:
+*He helps her down from the crate.*
+? + William hold t=Mira.hand
+? Mira standing
+? Mira near William 1.0
+
+MIRA:
+*She picks up the bottle and tosses it onto the table.*
+? + Mira hold t=bottle
+? Mira standing
+
+WILLIAM:
+*He slings her arm over his shoulders and holds her up.*
+? Mira near William 0.6
+? William standing
+? Mira standing
+
+MIRA:
+*She pats his shoulder, walks through the open doorway and into the dark.*
+? + Mira move t=door rel=past

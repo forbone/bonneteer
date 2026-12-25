@@ -4875,6 +4875,9 @@ static bool said_apart(const Ctx *x, const Clause *cl, int k)
     bool comma = before >= 0 && x->tok[before].punct == ',';
     /* ("startled and pale", "clearly amused") */
     if (!comma && before >= 1 && k > cl->c0 && x->tok[before - 1].punct == ',' && ends_with(x->tok[before].w, "ly")) comma = true;
+    /* ("on the stool, | wide-eyed and tense", either of the two) */
+    if (comma && !last && !strcmp(x->tok[after].w, "and") && (after + 2 >= x->ntok || x->tok[after + 2].punct)) last = true;
+    if (!comma && before >= 2 && !strcmp(x->tok[before].w, "and") && x->tok[before - 2].punct == ',') comma = true;
     return last && (comma || (first && after < x->ntok && x->tok[after].punct == ','));
 }
 
@@ -4918,7 +4921,10 @@ static void manner_face(Ctx *x, const Clause *cl, const int *subj, int ns, bool 
         for (int s = 0; s < ns; s++) {
             /* a face already said ("smiles warmly", "glares coldly") */
             bool face = false;
-            for (int i = x->clauseCmd0; i < x->out->count && !face; i++) {
+            /* (or by the word before: "wide-eyed | and tense") */
+            int from = x->clauseCmd0;
+            if (apart && c->t0 > 0 && !strcmp(x->tok[c->t0 - 1].w, "and") && x->out->count >= 2 && from > x->out->count - 2) from = x->out->count - 2;
+            for (int i = from; i < x->out->count && !face; i++) {
                 const EmoteCmd *e = &x->out->cmds[i];
                 face = e->actor == subj[s] && (e->action == EA_EXPRESS || e->action == EA_BEHAVIOUR ||
                                                e->action == EA_LAUGH || e->action == EA_SIGH);
@@ -5367,6 +5373,10 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                 const Chunk *d = &x->ch[k + 2];
                 whose = in_list(chunk_word(x, k), PRESS) && word_at(x, k + 1, cl->c1, "to") && d->nk == NK_PART &&
                         (d->part == EP_CHEST || d->part == EP_MOUTH || d->part == EP_NECK || d->part == EP_STOMACH || d->part == EP_FOREHEAD || d->part == EP_HEAD);
+                /* "William relaxes, one hand dropping to his belt": down where his own hangs */
+                static const char *const DROPS[] = { "dropping", "falling", "going", "flying", "straying", NULL };
+                whose |= in_list(chunk_word(x, k), DROPS) && word_at(x, k + 1, cl->c1, "to") && d->nk == NK_PART &&
+                         (d->weapon || d->part == EP_HIP || d->part == EP_WAIST);
             }
         }
         for (int k = hk + 1; k < cl->c1 && !pg && !whose; k++) {
@@ -8450,6 +8460,49 @@ static void there_postures(Ctx *x)
     }
 }
 
+/* "he holds out his arms, and she steps into them", "falls into his arms": that's a hug, and it's
+ * her the arms were held out to */
+static void into_arms(Ctx *x)
+{
+    static const char *const INTO[] = { "into", NULL };
+    EmoteScript *o = x->out;
+    for (int i = 0; i < o->count; i++) {
+        EmoteCmd *c = &o->cmds[i];
+        if ((c->action != EA_MOVE && c->action != EA_LEAN && c->action != EA_APPROACH) || c->target.kind != ER_ACTOR ||
+            c->target.id == c->actor || c->target.part != EP_ARM || c->clause < 0 || c->clause >= o->clauseCount ||
+            !clause_says(x, &o->clauses[c->clause], INTO))
+            continue;
+        int who = c->target.id;
+        c->action = EA_HUG;
+        c->mode = EM_ONCE;
+        c->rel = EREL_NONE;
+        c->near = 0;
+        c->target.part = EP_NONE;
+        c->target.side = ES_ANY;
+        for (int j = i - 1; j >= 0 && o->cmds[j].group + 1 >= c->group; j--) {
+            EmoteCmd *p = &o->cmds[j];
+            if (p->actor != who || p->action != EA_OFFER_HAND || p->eff != EP_ARM) continue;
+            for (int k = j; k < i; k++)
+                if (o->cmds[k].actor == who && o->cmds[k].clause == p->clause && o->cmds[k].target.kind == ER_ACTOR)
+                    o->cmds[k].target.id = c->actor;
+            break;
+        }
+    }
+}
+
+/* "shuts one eye": the other one stays open */
+static void one_eye(Ctx *x)
+{
+    static const char *const EYE[] = { "eye", NULL };
+    EmoteScript *o = x->out;
+    for (int i = 0; i < o->count; i++) {
+        EmoteCmd *c = &o->cmds[i];
+        if (c->action == EA_EXPRESS && c->expr == EE_CLOSED && c->clause >= 0 && c->clause < o->clauseCount &&
+            clause_says(x, &o->clauses[c->clause], EYE))
+            c->expr = EE_WINK;
+    }
+}
+
 /* "took one step nearer", "takes a cautious step toward you": one step, not the whole way (n=1) */
 static void single_steps(Ctx *x)
 {
@@ -9398,6 +9451,8 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
     gaze_returns(x);
     approach_targets(x);
     single_steps(x);
+    into_arms(x);
+    one_eye(x);
     there_postures(x);
     if (cx) {
         /* who this message was about, then who the ones before were */
