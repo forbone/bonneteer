@@ -12,7 +12,7 @@
  *                                       out as tests/stage_test.c sets it (viewer_room)
  *     --play TEXT --as NAME             plays a line at the start (repeat for several, in order)
  *     --record SECONDS --fps N          saves every frame as frame_0001.png... in the current
- *                                       folder, at a fixed N per second, then quits (for GIFs)
+ *                                       folder, at a fixed N per second, then quits (for GIFs; no window)
  *     --mute                           no voices (pictures and recordings have none anyway)
  *     --chat CHAT.jsonl                 plays a SillyTavern chat through, message by message, as
  *                                       the plug-in does (--setup names the persona and the card's
@@ -2060,8 +2060,8 @@ int main(int argc, char **argv)
 #ifdef __EMSCRIPTEN__
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);   /* the page sizes it: viewer_resize() */
 #else
-    /* --screenshot: the picture is all it's for, so no window is shown */
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | (shot ? FLAG_WINDOW_HIDDEN : 0));
+    /* --screenshot, --record: the pictures are all they're for, so no window is shown */
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | (shot || record > 0 ? FLAG_WINDOW_HIDDEN : 0));
 #endif
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(1280, 720, "bonneteer");
