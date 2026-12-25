@@ -3172,7 +3172,7 @@ static bool with_part(const Ctx *x, const Chunk *c)
 static bool concrete(const Tok *t)
 {
     static const char *const NOT[] = { "advantage", "advice", "air", "answer", "approach", "attempt", "attention", "balance", "blame", "bond", "breath",
-        "care", "chance", "charm", "choice", "claim", "comfort", "command", "control", "cost", "courage", "curiosity", "danger", "day", "deal",
+        "care", "chance", "charm", "choice", "claim", "comfort", "command", "control", "cost", "courage", "curiosity", "danger", "day", "deal", "delight",
         "death", "defeat", "defense", "demand", "desire", "doubt", "dream", "edge", "effort", "emotion", "energy", "excuse", "faith", "fate", "fear",
         "feeling", "fight", "focus", "game", "ground", "grudge", "guard", "guilt", "habit", "heat", "help", "hint", "hope", "hour", "hunger", "idea",
         "interest", "joke", "joy", "judgment", "kind", "lead", "lie", "life", "line", "lot", "luck", "manner", "matter", "memory", "mind", "minute",
@@ -3402,7 +3402,7 @@ static void leaf(Search *s, int score)
     if (x->thingSubj && !(lp->flags & LX_NOTHING) && lp->action != EA_EXPRESS && lp->action != EA_SIGH &&
         lp->action != EA_LAUGH && lp->action != EA_TREMBLE)
         return;
-    if (lp->flags & LX_OWN) {
+    if ((lp->flags & LX_OWN) && !(lp->flags & LX_OTHER)) {
         /* "hands on her hips" said of someone else's hips is a touch, not an arm pose */
         for (int e = 0; e < s->pp->n; e++) {
             int k = s->cur.bind[e];
@@ -3419,12 +3419,14 @@ static void leaf(Search *s, int score)
     }
     if (lp->flags & LX_OTHER) {
         /* "lifts your arm" moves someone else's; "lifts her arm" said of her own isn't this */
-        bool other = false;
+        /* (with own: the first part named is someone else's, "loops your arm over her shoulders") */
+        bool other = false, both = (lp->flags & LX_OWN) != 0;
         for (int e = 0; e < s->pp->n && !other; e++) {
             int k = s->cur.bind[e];
             if (k < 0) continue;
             const Chunk *c = &x->ch[k];
             other = c->noun && c->nk == NK_PART && c->actor >= 0 && c->actor != s->subj;
+            if (both && c->noun && c->nk == NK_PART) break;
         }
         if (!other) return;
     }
@@ -4801,9 +4803,13 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         c.target = x->touchTarget[actor];
     /* "pulls a flask from her belt and offers it": to someone, not to the flask or the belt */
     if ((lp->flags & LX_CONTEXT) && c.action == EA_GIVE && (c.target.kind != ER_ACTOR || c.target.id == actor)) c.target = (EmoteRef){ .id = -1 };
+    /* "pushes off the crate and closes the distance", "... between us": to someone, not the crate or
+     * themselves (approach_targets finds who) */
+    bool closing = c.action == EA_APPROACH && (lp->flags & LX_CONTEXT);
+    if (closing && (c.target.kind != ER_ACTOR || c.target.id == actor)) c.target = (EmoteRef){ .id = -1 };
     /* "my hand slides lower", "the other drifts up": a hand moving on with nothing named is on
      * whatever it last touched, or (the start of a message) whoever they're with */
-    if (c.target.kind == ER_NONE && (lp->flags & LX_CONTEXT) && actor >= 0 && actor < EMOTE_MAX_ACTORS) {
+    if (c.target.kind == ER_NONE && !closing && (lp->flags & LX_CONTEXT) && actor >= 0 && actor < EMOTE_MAX_ACTORS) {
         if (touch_like(c.action) || c.action == EA_KISS) c.target = x->touchTarget[actor];
         /* a kiss isn't on your own mouth: "his lips pressing softly" after he kisses you */
         if (c.action == EA_KISS && c.target.kind == ER_ACTOR && c.target.id == actor) c.target.kind = ER_NONE;
@@ -4892,6 +4898,17 @@ static bool said_apart(const Ctx *x, const Clause *cl, int k)
     /* ("on the stool, | wide-eyed and tense", either of the two) */
     if (comma && !last && !strcmp(x->tok[after].w, "and") && (after + 2 >= x->ntok || x->tok[after + 2].punct)) last = true;
     if (!comma && before >= 2 && !strcmp(x->tok[before].w, "and") && x->tok[before - 2].punct == ',') comma = true;
+    /* "looks up confused", "nods embarrassed": how they are as they do it, with no comma (not "makes
+     * him angry", "is tired", "doesn't look surprised") */
+    static const char *const SEEMING[] = { "be", "is", "are", "was", "were", "am", "look", "seem", "feel", "get", "become", "grow", "sound",
+                                           "appear", "act", "stay", "remain", "keep", "go", "turn", "make", "not", "never", "no", "less",
+                                           "as", "than", "like", "how", "if", "too", "so", "a", "an", "the", "and", "or", "but", "mock",
+                                           "in", "of", "with", "from", "for", "by", "to", "at", NULL };
+    if (last && !comma && !first && k > cl->c0 + 1 && x->ch[k - 1].kind == 'w' && x->tok[before].punct == 0 &&
+        !lem_in(&x->tok[x->ch[k - 1].head].lem, SEEMING) && !in_list(x->tok[before].w, SEEMING)) {
+        comma = true;
+        for (int t = x->ch[cl->c0].t0; t < c->t0 && comma; t++) comma = !x->tok[t].neg && strcmp(x->tok[t].w, "not") && strcmp(x->tok[t].w, "never");
+    }
     return last && (comma || (first && after < x->ntok && x->tok[after].punct == ','));
 }
 
@@ -6056,7 +6073,9 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
                 const Chunk *d = &x->ch[j];
                 if (d->kind != 'n') continue;
                 if (d->nk != NK_ACTOR) break;
-                who = d->actor >= 0 ? d->actor : d->pg ? resolve_pron(x, d->pg, PC_OBJ, -1, false) : -1;
+                /* (whoever the last sentence was about: "Mira nods. A shiver runs through her") */
+                who = d->pg && s0 >= 0 && pron_fits(x, s0, d->pg) ? s0
+                    : d->actor >= 0 ? d->actor : d->pg ? resolve_pron(x, d->pg, PC_OBJ, -1, false) : -1;
             }
             if (who >= 0) {
                 int before = x->out->count;
@@ -8547,7 +8566,7 @@ static void single_steps(Ctx *x)
 
 static void approach_targets(Ctx *x)
 {
-    static const char *const CLOSER[] = { "closer", "nearer", "close", "in", NULL };
+    static const char *const CLOSER[] = { "closer", "nearer", "close", "closes", "closing", "closed", "in", "over", NULL };
     EmoteScript *o = x->out;
     for (int i = 0; i < o->count; i++) {
         EmoteCmd *c = &o->cmds[i];
@@ -8590,6 +8609,13 @@ static void approach_targets(Ctx *x)
             /* ("slides off the table and takes a step nearer": the table is where they come from) */
             if (d->action == EA_STAND && d->target.kind != ER_ACTOR) continue;
             if (d->target.kind != ER_ACTOR) thing = true;
+            /* ("waves at William and comes over": to him, not the one it's told to) */
+            else if (d->target.id != c->actor && c->clause >= 0 && d->clause >= 0 && c->clause < o->clauseCount && d->clause < o->clauseCount) {
+                const EmoteClause *from = &o->clauses[d->clause], *to = &o->clauses[c->clause];
+                bool one = from->start <= to->start;
+                for (int k = from->start; k < to->start && one; k++) one = !strchr(".!?;\"", x->text[k]);
+                if (one) who = d->target.id;
+            }
             break;
         }
         if (thing) continue;

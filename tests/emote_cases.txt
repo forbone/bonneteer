@@ -8442,3 +8442,207 @@ I can't not take a quick glance at William.
 @expect
 [1] William hug t=Mira once
 @end
+
+@case feeling-as-she-looks-up
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira looks up confused.*
+@expect
+[1] Mira look t=dir:up hold
+[1] Mira express frown i=0.6 once
+@end
+
+@case feeling-as-he-steps-back
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William steps back alarmed.*
+@expect
+[1] William retreat once
+[1] William express scared i=0.8 once
+@end
+
+@case feeling-as-he-nods
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William nods embarrassed.*
+@expect
+[1] William nod t=You once
+[1] William look t=You hold +
+[1] William express blush i=0.8 once
+@end
+
+@case walks-over-from-looking
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira looks at William and steps closer.*
+@expect
+[1] Mira look t=William hold
+[1] Mira approach t=William once
+@end
+
+@case walks-over-from-waving
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira waves at William and comes over.*
+@expect
+[1] Mira wave t=William once
+[1] Mira look t=William hold +
+[1] Mira approach t=William once
+@end
+
+@case saunters-over
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira saunters over.*
+@expect
+[1] Mira approach t=You spd=0.7 once
+[1] Mira strut loop +
+@end
+
+@case closes-distance-off-crate
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William pushes off the crate and closes the distance.*
+@expect
+[1] William stand t=crate hold
+[1] William approach t=You once
+@end
+
+@case closes-distance-to-crate
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William closes the distance to the crate.*
+@expect
+[1] William move t=crate hold
+@end
+
+@case closes-space-between-us
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*I push off the wall and close the space between us.*
+@expect
+[1] Mira stand t=wall hold
+[1] Mira approach t=You near=0.55 once
+@end
+
+@case shudder-runs-through-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira looks at William. A shudder runs through him.*
+@expect
+[1] Mira look t=William hold
+[2] William tremble loop
+@end
+
+@case shudder-runs-through-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira nods. A shudder runs through her.*
+@expect
+[1] Mira nod t=You once
+[1] Mira look t=You hold +
+[2] Mira tremble loop
+@end
+
+@case sound-in-her-throat
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira makes a small, amused sound in her throat.*
+@expect
+@end
+
+@case finger-across-throat
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William draws a finger across his throat.*
+@expect
+[1] William stroke eff=finger t=William.neck n=1 once
+@end
+
+@case lands-hard-on-bench
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira lands hard on the bench.*
+@expect
+[1] Mira sit t=bench i=1.4 hold
+@end
+
+@case leaps-onto-crate
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira leaps up and lands lightly on the crate.*
+@expect
+[1] Mira stand t=crate rel=on i=0.6 hold
+@end
+
+@case hands-fly-up-to-grip
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira's hands fly up to grip William's sleeves.*
+@expect
+[1] Mira hold eff=hand.both t=William.arm.both hold
+[1] Mira look t=William hold +
+@end
+
+@case legs-barely-hold-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira slumps against the crate, her legs barely holding her up.*
+@expect
+[1] Mira lean t=crate rel=against hold
+@end
+
+@case chin-hooked-over-shoulder
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira hooks her chin over William's shoulder.*
+@expect
+[1] Mira place eff=head t=William.shoulder hold
+@end
+
+@case arm-hooked-over-shoulder
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira hooks one arm over William's shoulder.*
+@expect
+[1] Mira place eff=arm t=William.shoulder hold
+[1] Mira look t=William hold +
+@end
+
+@case someone-elses-arm-over
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William loops Mira's arm over his shoulders.*
+@expect
+[1] William place eff=arm t=Mira.waist hold
+[2] Mira place eff=arm t=William.shoulder hold
+@end
+
+@case begins-a-slow-turn
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira begins a slow, deliberate turn.*
+@expect
+[1] Mira turn t=dir:around spd=0.6 once
+@end
