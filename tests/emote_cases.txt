@@ -8424,3 +8424,21 @@ I can't not take a quick glance at William.
 [1] Mira express blush i=0.8 once
 [1] Mira tremble loop
 @end
+
+@case arm-around-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William puts an arm around Mira.*
+@expect
+[1] William place eff=arm t=Mira.shoulder hold
+@end
+
+@case arms-around-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William throws his arms around Mira.*
+@expect
+[1] William hug t=Mira once
+@end

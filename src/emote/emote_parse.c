@@ -4659,6 +4659,20 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         }
     }
     x->refOwnEff = false;
+    /* "puts an arm around her" is one arm, round the shoulders, where they are; "puts his arms
+     * around her" is a hug */
+    if (c.action == EA_HUG && !recip && c.target.kind == ER_ACTOR && c.target.id != actor && c.target.part == EP_NONE)
+        for (int e = 0; e < pp->n; e++) {
+            const Chunk *ch = m->bind[e] >= 0 ? &x->ch[m->bind[e]] : NULL;
+            if (!ch || ch->kind != 'n' || ch->nk != NK_PART || ch->part != EP_ARM || ch->plural || ch->both ||
+                strcmp(x->tok[ch->head].w, "arm")) continue;
+            c.action = EA_PLACE;
+            c.mode = EM_HOLD;
+            c.eff = EP_ARM;
+            c.effSide = ch->side ? ch->side : ES_ANY;
+            c.target.part = EP_SHOULDER;
+            break;
+        }
     /* "pushes her shoulder back": a push, not a shoulder held up (as a head tipped back is) */
     if (c.action == EA_HOLD && c.rel == EREL_UP && c.target.kind == ER_ACTOR &&
         (c.target.part == EP_SHOULDER || c.target.part == EP_CHEST || c.target.part == EP_STOMACH || c.target.part == EP_BACK)) {

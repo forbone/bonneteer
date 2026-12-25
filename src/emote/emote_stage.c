@@ -3442,6 +3442,8 @@ static void start_cmd(EmoteStage *s, const EmoteCmd *cmd)
         else if (x->prop >= 0) { tp = prop_center(&s->props[x->prop]); ht = true; }
         x->side = pick_hand(s, ai, cmd, tp, ht && (act == EA_POINT || act == EA_OFFER_HAND), 1);
         if (x->side == 2) x->side = 1;
+        /* "raises both hands": palms out by the shoulders, unless one of them is holding something */
+        if (act == EA_RAISE_HAND && cmd->effSide == ES_BOTH && a->held[0] < 0 && a->held[1] < 0) x->side = 2;
         x->chans = arm_chan(x->side);
         if (act == EA_THINK || act == EA_FACEPALM) x->chans |= CH_HEAD;
         /* "props his head on one hand", having lain back in the seat: up and over a little, onto it */
@@ -6780,6 +6782,14 @@ static void apply_limbs(EmoteStage *s, StageActor *a, StageAct *x, Pose *p)
     }
     case EA_RAISE_HAND: {
         float e = x->dur > 0 ? rig_env(t, 0.0f, 0.3f, x->dur * sp - 0.4f, x->dur * sp) : 1.0f;
+        if (x->side == 2) {
+            for (int h = 0; h < 2; h++) {
+                float g = rig_sg(h);
+                Vector3 at = vadd(rig_jpos(a->world, RIG_UPPER[h]), v3(g * 0.14f * sc, reach * (0.2f + 0.14f * fminf(I, 1.5f)), 0.2f * sc));
+                set_goal(&a->hand[h], at, v3(g * 0.7f, -1, -0.1f), v3(0, 0, 1), v3(g * 0.12f, 1, 0), w * e);
+            }
+            break;
+        }
         Vector3 g = vadd(S, v3(sg * 0.1f * sc, reach * 0.88f, 0.08f * sc));
         set_goal(&a->hand[side], g, v3(sg * 1, -0.3f, 0), v3(0, 0, 1), v3(0, 1, 0), w * e);
         break;
