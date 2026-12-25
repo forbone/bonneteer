@@ -154,6 +154,7 @@ typedef struct StageLimbGoal {
     Vector3 pole;        /* model space: which way the elbow / knee points */
     float w;
     bool fist;
+    bool ownHead;        /* a hand on one's own head: the forearm may lie against it */
 } StageLimbGoal;
 
 /* a foot on the floor, or stepping (emote_stage_feet.c) */
