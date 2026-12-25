@@ -1021,8 +1021,11 @@ static int run_log(const char *path, bool check, bool score)
                 float mg = 9.0f;
                 for (int j = 0; j < st->actorCount; j++)
                     if (j != ti) mg = fminf(mg, Vector3Distance(emote_stage_part_point(st, ti, EP_MOUTH, 1), emote_stage_part_point(st, j, EP_GROIN, 1)));
-                printf("      t=%5.2f root (%5.2f %5.2f) goal %d (%5.2f %5.2f) st %4.2f head (%5.2f %5.2f %5.2f) lean %5.1f mouth-groin %.2f\n", t, a->ch->position.x, a->ch->position.z, a->hasGoal, a->goal.x, a->goal.z, a->stuckT, hd.x, hd.y, hd.z,
-                       atan2f(sqrtf((hd.x - pv.x) * (hd.x - pv.x) + (hd.z - pv.z) * (hd.z - pv.z)), hd.y - pv.y) * 57.3f, mg);
+                printf("      t=%5.2f root (%5.2f %5.2f) goal %d (%5.2f %5.2f) st %4.2f head (%5.2f %5.2f %5.2f) lean %5.1f mouth-groin %.2f feet%s (%5.2f %5.2f)%s (%5.2f %5.2f) gait %.2f hands (%5.2f %5.2f %5.2f) (%5.2f %5.2f %5.2f)\n", t, a->ch->position.x, a->ch->position.z, a->hasGoal, a->goal.x, a->goal.z, a->stuckT, hd.x, hd.y, hd.z,
+                       atan2f(sqrtf((hd.x - pv.x) * (hd.x - pv.x) + (hd.z - pv.z) * (hd.z - pv.z)), hd.y - pv.y) * 57.3f, mg,
+                       a->feet[0].up ? " up" : "", a->feet[0].at.x, a->feet[0].at.z,
+                       a->feet[1].up ? " up" : "", a->feet[1].at.x, a->feet[1].at.z, a->gait,
+                       joint(a, LIMB[1]).x, joint(a, LIMB[1]).y, joint(a, LIMB[1]).z, joint(a, LIMB[2]).x, joint(a, LIMB[2]).y, joint(a, LIMB[2]).z);
             }
             if (t > 1.0f && !emote_stage_busy(st)) {
                 /* (BONNETEER_LINGER=S: then S seconds more, as a viewer reading the message would) */

@@ -64,12 +64,17 @@ void stage_feet_reset(StageActor *a)
     a->feetSet = true;
 }
 
-/* a foot doesn't come down across the other one, or on it */
+/* a foot doesn't come down across the other one, or on it (one a stride ahead of it, or behind,
+ * isn't: setting off in a turn, that would put it back where the body came from) */
 static Vector3 keep_apart(const StageActor *a, int i, Vector3 to, float yaw)
 {
-    float least = 0.12f * a->ch->measure.s, sg = rig_sg(i);
-    float gap = Vector3DotProduct(Vector3Subtract(to, a->feet[1 - i].at), left_of(yaw)) * sg;
-    return gap >= least ? to : Vector3Add(to, Vector3Scale(left_of(yaw), sg * (least - gap)));
+    const float sc = a->ch->measure.s;
+    float least = 0.12f * sc, sg = rig_sg(i);
+    Vector3 d = Vector3Subtract(to, a->feet[1 - i].at);
+    float gap = Vector3DotProduct(d, left_of(yaw)) * sg;
+    if (gap >= least) return to;
+    float near = 1.0f - rig_clamp((flat_len(d) - 0.2f * sc) / (0.2f * sc), 0.0f, 1.0f);
+    return Vector3Add(to, Vector3Scale(left_of(yaw), sg * (least - gap) * near));
 }
 
 static void lift(StageFoot *f, float dur)
@@ -144,7 +149,16 @@ void stage_feet_step(StageActor *a, float dt)
     a->gaitW += rig_clamp(full - a->gaitW, -4.0f * dt, 4.0f * dt);
 
     if (walking) {
-        a->gait += dt / period;
+        /* a foot left further behind than a stride leaves one (setting off slowly, or turning into
+         * it) is picked up sooner, or the hips sink after it and pop back up when it lifts */
+        float hurry = 0.0f;
+        for (int i = 0; i < 2; i++) {
+            if (a->feet[i].up || foot_phase(a, i) >= down) continue;
+            float behind = Vector3DotProduct(Vector3Subtract(foot_home(a, i, c->position, c->yaw), a->feet[i].at), dir);
+            float most = 0.55f * down * period * speed + 0.04f * sc;
+            hurry = fmaxf(hurry, rig_clamp((behind - most) / (0.08f * sc), 0.0f, 1.5f));
+        }
+        a->gait += dt / period * (1.0f + hurry);
         a->gait -= floorf(a->gait);
         /* (no further than they're going) */
         float left = 9.0f;
