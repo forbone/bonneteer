@@ -40,7 +40,7 @@ const LexWord LEX_PARTS[] = {
     { "crossbow", EP_HIP, 2 }, { "skirt", EP_HIP, 2 }, { "hem", EP_HIP, 2 },
     { "leg", EP_LEG, 1 }, { "thigh", EP_LEG, 0 }, { "lap", EP_LAP, 0 }, { "knee", EP_KNEE, 3 }, { "shin", EP_LEG, 0 },
     { "calf", EP_LEG, 0 }, { "ankle", EP_FOOT, 0 }, { "foot", EP_FOOT, 1 }, { "boot", EP_FOOT, 1 }, { "toe", EP_FOOT, 1 },
-    { "heel", EP_FOOT, 3 }, { "haunch", EP_LEG, 2 }, { "body", EP_BODY, 0 }, { "torso", EP_CHEST, 0 }, { "frame", EP_BODY, 0 },
+    { "heel", EP_FOOT, 3 }, { "boot-heel", EP_FOOT, 3 }, { "boot-toe", EP_FOOT, 3 }, { "haunch", EP_LEG, 2 }, { "body", EP_BODY, 0 }, { "torso", EP_CHEST, 0 }, { "frame", EP_BODY, 0 },
     { "weight", EP_BODY, 2 }, { "hands_and_knees", EP_HAND, 2 }, { "skin", EP_BODY, 0 }, { "clothes", EP_BODY, 0 },
     { "clothing", EP_BODY, 0 }, { "garb", EP_BODY, 0 }, { "earlobe", EP_EAR, 0 }, { "navel", EP_STOMACH, 0 },
     { "nipple", EP_CHEST, 0 }, { "ass", EP_REAR, 0 }, { "rear", EP_REAR, 0 }, { "backside", EP_REAR, 0 }, { "buttock", EP_REAR, 0 },

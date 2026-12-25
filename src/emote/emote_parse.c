@@ -930,7 +930,9 @@ static void one_word(Ctx *x, int i, int n, const char *to)
 {
     if (n > x->ntok - i) n = x->ntok - i;
     if (n < 1) return;
-    snprintf(x->tok[i].w, WLEN, "%s", to);
+    size_t len = strlen(to) < WLEN ? strlen(to) : WLEN - 1;
+    memmove(x->tok[i].w, to, len);   /* (it can be one of the words itself) */
+    x->tok[i].w[len] = 0;
     x->tok[i].end = x->tok[i + n - 1].end;
     memmove(&x->tok[i + 1], &x->tok[i + n], (size_t)(x->ntok - i - n) * sizeof x->tok[0]);
     x->ntok -= n - 1;
@@ -2785,6 +2787,13 @@ static bool thing_does(const Ctx *x, const Clause *cl)
                                         "wax", "embers", "sparks", "shadows", "leaves", "thunder", "flames", NULL };
     int k = cl->c0;
     if (k >= cl->c1 || x->ch[k].kind == 'p') return false;
+    /* "the torchlight shivers", read as one thing: a shiver, but the light's */
+    if (x->ch[k].kind == 'n' && x->ch[k].nk == NK_ACTNOUN && x->ch[k].t1 - x->ch[k].t0 >= 2 && ends_with(chunk_word(x, k), "s")) {
+        static const char *const LIT[] = { "flame", "candle", "lantern", "torch", "fire", "door", "floor", "wall", "ground", "bench", "table", "air", "bed",
+                                           "surface", "shadow", "crate", "glass", "lamp", "rope", "chain", "ceiling", NULL };
+        const char *w = x->tok[x->ch[k].head - 1].w;
+        if (in_list(w, MASS) || in_list(w, LIT)) return true;
+    }
     /* "the shadows, which bow and rise": the shadows, unless it's what someone did ("which makes him laugh") */
     if (k > 0 && cl->about >= 0 && x->ch[k].kind == 'w' && (word_at(x, k - 1, k, "which") || word_at(x, k - 1, k, "that"))) {
         static const char *const DOES[] = { "make", "let", "get", "earn", "draw", "bring", "cause", "send", "leave", "seem", NULL };
@@ -3501,6 +3510,10 @@ static void leaf(Search *s, int score)
     /* "the orange tunic shifting at her hips", "teal cape shifting behind him": clothes and hair
      * moving aren't their wearer doing anything */
     if (s->garment && !(lp->flags & LX_NOTHING)) return;
+    /* "stands, steady despite the ache in her knees": how she stands, nothing she steadies */
+    if (!strcmp(chunk_word(x, s->cur.first), "steady") && s->cur.first + 1 < s->cl->c1 && x->ch[s->cur.first + 1].kind != 'n' && s->cur.last > s->cur.first &&
+        !(lp->flags & LX_NOTHING))
+        return;
     /* "her voice drops near your ear", "her smugness returning in full force": the thing does
      * it, not its owner, so only a phrase about the thing itself ("her breath hitches") */
     /* (what it says about their face is still theirs: "her voice is warm" is a smile) */
@@ -3594,7 +3607,7 @@ static void leaf(Search *s, int score)
 static bool from_where(EmoteAction a)
 {
     return body_moves(a) || a == EA_WAVE || a == EA_NOD || a == EA_SHAKE_HEAD || a == EA_BOW || a == EA_POINT || a == EA_BECKON ||
-           a == EA_EXPRESS || a == EA_LAUGH || a == EA_LOOK || a == EA_GLANCE || a == EA_SALUTE || a == EA_SHRUG;
+           a == EA_EXPRESS || a == EA_LAUGH || a == EA_LOOK || a == EA_GLANCE || a == EA_SALUTE || a == EA_SHRUG || a == EA_TILT_HEAD;
 }
 
 static void search(Search *s, int ei, int ci, int score)
@@ -5043,6 +5056,23 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
             if (x->subj[i] == a) a = -1;
         if (a >= 0) c.target = (EmoteRef){ .kind = ER_ACTOR, .id = a };
     }
+    /* "her hand comes to his back, thumb pressing a circle through the vest": the vest of whoever the hand's on */
+    if (touch_like(c.action) && c.target.kind == ER_ACTOR && c.target.id == actor && m->first >= 0 && x->ch[m->first].kind == 'n' &&
+        x->ch[m->first].nk == NK_PART && m->first > 0 && x->ch[m->first - 1].kind == 'p' && x->tok[x->ch[m->first - 1].t0].punct == ',')
+        for (int e = 0; e < pp->n; e++) {
+            const Chunk *on = m->bind[e] > m->first ? &x->ch[m->bind[e]] : NULL;
+            if (!on || on->kind != 'n' || on->nk != NK_PART || on->owner >= 0 || on->ownerPerson >= 0 || on->ownerPg || strcmp(x->tok[on->t0].w, "the")) continue;
+            for (int i = x->out->count - 1; i >= 0; i--) {
+                const EmoteCmd *q = &x->out->cmds[i];
+                if (q->actor != actor || !touch_like(q->action)) continue;
+                bool same = q->clause >= 0 && q->clause < x->out->clauseCount;
+                for (int j = x->ch[m->first].t0 - 1; same && j >= 0 && x->tok[j].start >= x->out->clauses[q->clause].start; j--)
+                    same = !(x->tok[j].punct && strchr(".!?", x->tok[j].punct));
+                if (same && q->target.kind == ER_ACTOR && q->target.id != actor) c.target.id = q->target.id;
+                break;
+            }
+            break;
+        }
     /* "gives her a kiss on the lips", whoever's: not one's own */
     if (c.action == EA_KISS && c.target.kind == ER_ACTOR && c.target.id == actor)
         for (int e = 0; e < pp->n; e++) {
