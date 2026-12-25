@@ -9482,3 +9482,124 @@ I can't not take a quick glance at William.
 @expect
 [1] Mira retreat t=William i=0.5 once
 @end
+
+@case settles-back-onto-the-stool
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Behind her, William settles back onto the stool and leans forward, elbows on his knees.*
+@expect
+[1] William sit t=stool hold
+[1] William lean t=dir:forward once
+[1] William slump hold
+@end
+
+@case gates-grind-as-they-sink
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira lifts a hand, and the iron gates grind as they sink back into the stone.*
+@expect
+[1] Mira raise_hand eff=hand once
+@end
+
+@case one-by-one-the-bars-sink
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*There's a low grinding of stone, and one by one the iron bars sink back into the floor.*
+@expect
+@end
+
+@case as-he-speaks-the-bars-sink
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*As William speaks, the iron bars grind and shudder, then begin to sink back into the floor.*
+@expect
+@end
+
+@case as-he-speaks-then-he-sits
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*As William speaks, the torches flicker, then he sits on the bench.*
+@expect
+[1] William sit t=bench hold
+@end
+
+@case talk-as-they-sit
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William and Mira talk as they sit on the bench.*
+@expect
+[1] William sit t=bench hold
+[1] Mira sit t=bench hold
+@end
+
+@case slow-as-a-man-smoothing-silk
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William lifts both hands, slow as a man smoothing silk over a flame.*
+@expect
+[1] William raise_hand eff=hand.both spd=0.6 once
+@end
+
+@case guard-post-falls-silent
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William's footsteps fade, and the guard post falls silent again.*
+@expect
+@end
+
+@case stops-close-enough-to-touch
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira stops close enough to touch him.*
+@expect
+[1] Mira approach t=William near=0.4 once
+[1] Mira touch t=William once
+[1] Mira look t=William hold +
+@end
+
+@case a-shiver-runs-through-him
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*William's fingers tighten around yours, and a shiver runs through him.*
+@expect
+[1] William place eff=finger t=You.hand hold
+[1] William look t=You hold +
+[1] William tremble loop
+@end
+
+@case steps-onto-the-rug-beside-you
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira steps onto the rug beside you.*
+@expect
+[1] Mira move t=You rel=next_to hold
+[1] Mira look t=You hold +
+@end
+
+@case feels-her-warmth
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*You feel her warmth at your back, not quite touching.*
+@expect
+@end
+
+@case breath-shudders-out
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira's breath shudders out.*
+@expect
+[1] Mira sigh i=0.7 once
+@end

@@ -1105,6 +1105,10 @@ static bool simile_at(const Ctx *x, int i)
     bool like = !strcmp(t->w, "like") && !(i > 0 && in_list(t[-1].w, SEEMS)), of = !strcmp(t->w, "of") && i > 0 && in_list(t[-1].w, AIR), as = !strcmp(t->w, "as");
     if ((!like && !of && !as) || t->punct || i + 2 >= x->ntok || t[1].punct || !in_list(t[1].w, ONE)) return false;
     bool one = strcmp(t[1].w, "a") && strcmp(t[1].w, "an");
+    /* ("slow as a man smoothing silk", "quiet as a cat stalking a bird") */
+    static const char *const SLOW[] = { "slow", "careful", "gentle", "quiet", "soft", "calm", "still", "patient", "easy", "light", "steady", "proud",
+                                        "smug", "sure", "certain", "deliberate", "precise", "quick", "delicate", "tender", "solemn", NULL };
+    if (as && i > 0 && in_list(t[-1].w, SLOW)) as = false;
     for (int k = i + (one ? 2 : 3); k < x->ntok && k < i + 8 && !x->tok[k].punct; k++) {
         const char *w = x->tok[k].w;
         if (as) {
@@ -1139,6 +1143,11 @@ static void reword(Ctx *x)
         memmove(&x->tok[i + 2], &x->tok[i + 4], (size_t)(x->ntok - i - 4) * sizeof x->tok[0]);
         x->ntok -= 2;
     }
+    /* "her breath shudders out of her": let go of in a rush, not a shudder of hers */
+    for (int i = 0; i + 2 < x->ntok; i++)
+        if (!strcmp(x->tok[i].w, "breath") && !strncmp(x->tok[i + 1].w, "shudder", 7) &&
+            (!strcmp(x->tok[i + 2].w, "out") || !strcmp(x->tok[i + 2].w, "from") || !strcmp(x->tok[i + 2].w, "free") || !strcmp(x->tok[i + 2].w, "out_of")))
+            snprintf(x->tok[i + 1].w, WLEN, "rushes");
     /* "faint freckles", "a tremor, faint as thunder": weak, not someone fainting ("they faint" is) */
     for (int i = 0; i < x->ntok; i++) {
         static const char *const WHOF[] = { "i", "you", "we", "they", "to", "will", "would", "might", "may", "could", "can", "not", "almost", "nearly", "must",
@@ -2802,6 +2811,8 @@ static bool thing_does(const Ctx *x, const Clause *cl)
                !lem_in(&x->tok[x->ch[k].head].lem, DOES) && verb_at(x, k, k) != SV_NONE;
     }
     int n0 = k;
+    while (k < cl->c1 && word_at(x, k, cl->c1, "and")) k++;
+    if (k + 3 < cl->c1 && word_at(x, k + 1, cl->c1, "by") && !strcmp(chunk_word(x, k), chunk_word(x, k + 2))) k += 3;   /* "one by one the bars sink" */
     while (k < cl->c1 && x->ch[k].kind == 'w' && (in_list(chunk_word(x, k), LEAD) || (ends_with(chunk_word(x, k), "ly") && k == cl->c0))) k++;
     /* (where, before who: one phrase of it) */
     if (k + 2 < cl->c1 && x->ch[k].kind == 'w' && in_list(chunk_word(x, k), FROM) && x->ch[k + 1].kind == 'n' && x->ch[k + 2].kind == 'n') k += 2;
@@ -2933,7 +2944,8 @@ static void detect_subject(Ctx *x, Clause *cl)
         }
         /* "a sob tears out of her": hers */
         for (int j = k + 2; j < cl->c1; j++)
-            if (x->ch[j].kind == 'n' && x->ch[j].nk == NK_ACTOR && (word_at(x, j - 1, cl->c1, "out_of") || word_at(x, j - 1, cl->c1, "from"))) {
+            if (x->ch[j].kind == 'n' && x->ch[j].nk == NK_ACTOR && (word_at(x, j - 1, cl->c1, "out_of") || word_at(x, j - 1, cl->c1, "from") ||
+                                                                     word_at(x, j - 1, cl->c1, "through"))) {   /* "a shiver runs through him" */
                 cl->how = 'n';
                 cl->sk[cl->nsk++] = j;
                 return;
@@ -5735,6 +5747,8 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         for (int j = 1; j < ci; j++)
             if (cls[j].how == 'x' && cls[j - 1].how != 'x' &&
                 (word_at(x, cls[j].c0 - 1, cls[j].c0, "and") ||
+                 /* ("as he speaks, the bars shudder, then sink into the floor") */
+                 (j == 1 && subordinate(x, &cls[0])) ||
                  /* ("the door, where the bars rattle and rise": the bars; but "..., and he sits" isn't) */
                  ((word_at(x, cls[j].c0, cls[j].c1, "where") || word_at(x, cls[j].c0 - 1, cls[j].c0, "where") || word_at(x, cls[j].c0 - 1, cls[j].c0, "which")) &&
                   cl->c0 > 1 && word_at(x, cl->c0 - 1, cl->c0, "and") && x->ch[cl->c0 - 2].kind != 'p'))) from = j;
@@ -5751,13 +5765,25 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         for (int j = from; j < ci; j++) someone |= cls[j].how == 'a' || cls[j].how == 'p' || cls[j].how == 'n';
         for (int k = cls[ci - 1].c0 + 1; k < cls[ci - 1].c1; k++) verb |= x->ch[k].kind == 'w';   /* not just "The cool," */
         /* ("the candle gutters, bows and rises") */
-        verb |= ci > 1 && cls[ci - 2].how == 'x' && x->ch[cls[ci - 1].c0].kind == 'w' && ends_with(chunk_word(x, cls[ci - 1].c0), "s");
+        verb |= ci > 1 && cls[ci - 2].how == 'x' && x->ch[cls[ci - 1].c0].kind == 'w' &&
+                (ends_with(chunk_word(x, cls[ci - 1].c0), "s") || verb_at(x, cls[ci - 1].c0, cls[ci - 1].c0) != SV_NONE);
         if (!someone && verb) cl->how = 'x';
     }
     /* "the iron bars rattle as they sink back into the floor": they, the bars */
     if (ci > 0 && cls[ci - 1].how == 'x' && cl->nsk == 1 && x->ch[cl->sk[0]].pg == PG_THEY && x->ch[cl->sk[0]].nk == NK_ACTOR) {
         bool people = false;
         for (int j = 0; j < ci; j++) people |= cls[j].how == 'a' || cls[j].how == 'p';
+        /* ("she lifts a hand, and the iron gates grind as they sink into the stone": the gates, she's only one) */
+        if (people && cl->sw >= 0 && (word_at(x, cl->sw, cl->c1, "as") || word_at(x, cl->sw, cl->c1, "before") || word_at(x, cl->sw, cl->c1, "until"))) {
+            bool many = false, several = false;
+            for (int k = cls[ci - 1].c0; k < cls[ci - 1].c1 && x->ch[k].kind != 'p'; k++)
+                if (x->ch[k].kind == 'n') {
+                    many = x->ch[k].nk != NK_ACTOR && x->ch[k].nk != NK_PART && ends_with(chunk_word(x, k), "s");
+                    break;
+                }
+            for (int j = 0; j < ci; j++) several |= cls[j].nsubj > 1;
+            if (many && !several) people = false;
+        }
         if (!people) {
             cl->how = 'x';
             ns = 0;

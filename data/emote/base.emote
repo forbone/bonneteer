@@ -2156,6 +2156,10 @@ phrase stab|slash|run_through @A ?with|in|across|through ?@Q  =>  strike need_ta
 phrase stand|stop|pause|halt|hover|linger|freeze|wait|stay|sit ?only|just|mere|barely|scant inches_from|a_breath_from @P  =>  approach near=0.4 others need_target gaze once
 phrase stand|stop|pause|halt|hover|linger|freeze|wait|stay ?only|just|mere|barely|scant inches_from|a_breath_from @A  =>  approach near=0.4 need_target gaze once
 phrase follow @A to|toward|towards|over_to|into|onto|across @O  =>  move rel=behind near=0.9 need_target gaze hold
+phrase step|walk|pad|cross ?out onto|on #rug|carpet|mat beside|next_to|by @T  =>  move rel=next_to need_target gaze hold
+phrase step ?back|out onto|on #rug|carpet|mat  =>  move dir=forward once
+phrase stop|halt|pause|stand|linger|hover ?just|right close|near enough  =>  approach near=0.4 context gaze once
+phrase feel #warmth|heat|breath|weight|presence|closeness at|on|against|behind|near @P  =>  nothing
 phrase drift|pad|pace|stroll|walk|wander|stalk|hurry|come|go|run|rush|trot|slink|saunter|amble after @A  =>  move rel=behind near=0.9 need_target gaze hold
 phrase follow|trail|tail|shadow|accompany @A ?closely|silently|quietly|slowly|eagerly|out|in|inside|outside|along|down|up|around|over|back  =>  move rel=behind near=0.9 need_target gaze hold
 phrase dance|waltz|sway ?slowly|close|together|around with|against @A ?around|across ?@O  =>  dancing need_target
@@ -2632,6 +2636,8 @@ phrase go|grow|fall still|quiet|silent|motionless  =>  flinch i=0.35 once
 phrase #breath shudder|tremble|rattle|stutter|shake out|in|from  =>  sigh i=0.9 once
 phrase #breath catch|hitch|snag|stall|stop|freeze|halt|stutter|break|seize  =>  breath_catch once
 phrase #breath|breathing quicken|deepen|grow|come|turn|go|speed|rise|pick_up|become|sound|stay|grow ?up|faster|quick|quicker|ragged|heavy|heavier|hard|harder|short|shallow|uneven|unsteady|harsh|rough|labored|laboured|in|out  =>  heavy_breathing loop
+phrase #breath rattle|hiss|whoosh|gust ?back out ?of  =>  sigh i=0.7 once
+phrase #shoulder rise|lift|hitch  =>  nothing
 phrase #chest heave|rise|swell|pump|rise_and_fall|labor|labour|hitch  =>  heavy_breathing loop
 phrase #shoulder|rib|side|flank rise_and_fall|heave  =>  heavy_breathing loop
 phrase #flush|blush rise|creep|climb|spread|bloom|crawl ?up|still ?at|on|in|to|into|along|across|over|under|down ?the|back|column|side ?of ?#cheek|neck|throat|ear|face|collar|chest|skin  =>  express blush hold
@@ -3407,6 +3413,7 @@ phrase make|clear|open|find ?some|enough|a_little ?more #room|space|gap|place ?f
 phrase leave ?some|enough|a_little ?more #room|space|gap|place for|between|beside|next_to ?@T  =>  nothing
 # "shifts forward on the mattress", "scoots forward on the bench": a lean where they sit, not a step
 phrase shift|scoot|slide|ease|inch|edge|settle ?#{SELFW} forward on|upon|atop #bed|mattress|bench|seat|cushion|couch|sofa|chair|stool|cot|pallet|bedroll|blanket|fur|log|crate|chest|ledge|edge|lap|knee  =>  lean dir=forward once
+phrase settle|sink|drop|ease ?#{SELFW} back onto|on|into|upon @O  =>  sit need_target hold
 phrase {MVX} ?#{SELFW} ?{MVDIR} ?over|back|slowly|forward|closer|quickly|briskly behind @T  =>  move rel=behind need_target hold weak
 # "moves around in front of you", "circles round to face him": there, not round and round
 phrase {MV}|come|circle ?slowly|quietly|quickly ?back around|round to_face @T  =>  move rel=front need_target gaze hold

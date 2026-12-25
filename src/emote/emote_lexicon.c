@@ -239,7 +239,7 @@ const char *const LEX_JOINS[][2] = {
     { "again and again", "again_and_again" }, { "three times", "three_times" }, { "have trouble", "have_trouble" }, { "has trouble", "have_trouble" },
     { "had trouble", "have_trouble" }, { "having trouble", "have_trouble" }, { "have difficulty", "have_trouble" },
     { "has difficulty", "have_trouble" }, { "had difficulty", "have_trouble" }, { "upper arm", "upper_arm" },
-    { "shoulder blade", "shoulder_blade" }, { "shoulder blades", "shoulder_blade" }, { "small of her back", "small_of_back" }, { "small of his back", "small_of_back" },
+    { "shoulder blade", "shoulder_blade" }, { "guard post", "guardpost" }, { "guard room", "guardroom" }, { "guard tower", "guardtower" }, { "guard house", "guardhouse" }, { "shoulder blades", "shoulder_blade" }, { "small of her back", "small_of_back" }, { "small of his back", "small_of_back" },
     { "small of their back", "small_of_back" }, { "small of your back", "small_of_back" }, { "small of my back", "small_of_back" }, { "cross legged", "cross-legged" },
     { "eye contact", "eye_contact" }, { "instead of", "instead_of" }, { "as soon as", "as_soon_as" }, { "so much as", "even" }, { "rather than", "rather_than" },
     { "to stand beside", "to_stand_beside" }, { "to stand next to", "to_stand_next_to" }, { "to stand by", "to_stand_by" },
