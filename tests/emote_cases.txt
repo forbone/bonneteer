@@ -9603,3 +9603,51 @@ I can't not take a quick glance at William.
 @expect
 [1] Mira sigh i=0.7 once
 @end
+
+@case watches-his-blush-spread
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira watches William's blush spread.*
+@expect
+[1] Mira look t=William hold
+[1] William express blush hold
+@end
+
+@case sees-his-smile-fade
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira sees William's smile fade.*
+@expect
+[1] William express neutral once
+@end
+
+@case watches-a-flush-creep-up-his-neck
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira watches a flush creep up his neck.*
+@expect
+[1] Mira look t=William hold
+[1] William express blush hold
+@end
+
+@case watches-your-blush-deepen
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira watches your blush deepen.*
+@expect
+[1] Mira look t=You hold
+[1] You express blush hold
+@end
+
+@case feels-a-blush-spread
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Mira feels a blush spread over her cheeks.*
+@expect
+[1] Mira express blush hold
+@end

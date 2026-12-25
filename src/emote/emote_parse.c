@@ -40,7 +40,7 @@
 static bool in_list(const char *w, const char *const *list)
 {
     for (int i = 0; list[i]; i++)
-        if (strcmp(w, list[i]) == 0) return true;
+        if (list[i][0] == w[0] && strcmp(w, list[i]) == 0) return true;   /* (the first letter settles most of them) */
     return false;
 }
 
@@ -101,7 +101,7 @@ static void lemmas(const char *w, Lemmas *l)
 static bool lem_has(const Lemmas *l, const char *base)
 {
     for (int i = 0; i < l->n; i++)
-        if (strcmp(l->w[i], base) == 0) return true;
+        if (l->w[i][0] == base[0] && strcmp(l->w[i], base) == 0) return true;
     return false;
 }
 
@@ -4674,6 +4674,24 @@ static void emit_pattern(Ctx *x, const Clause *cl, const Match *m, int actor, co
         return;
     }
     const PPat *pp = &g_pats[m->pat];
+    /* "watches William's blush spread", "watches a flush creep up his neck": he blushes, and he's
+     * who's watched */
+    if (lp->action == EA_EXPRESS && pp->n && pp->el[0].kind == 'n' && m->bind[0] > cl->c0 && x->ch[m->bind[0]].nk == NK_ACTNOUN) {
+        int whose = -1;
+        for (int e = 0; e < pp->n && whose < 0; e++) {
+            const Chunk *o = m->bind[e] >= 0 ? &x->ch[m->bind[e]] : NULL;
+            if (!o || o->kind != 'n' || (o->nk != NK_ACTNOUN && o->nk != NK_PART)) continue;
+            EmoteRef r = o->nk == NK_PART ? ref_of(x, o, actor) : (EmoteRef){ .kind = ER_ACTOR, .id = o->owner >= 0 ? o->owner : o->actor };
+            if (r.kind == ER_ACTOR) whose = r.id;
+        }
+        if (whose >= 0 && whose != actor) {
+            for (int i = x->clauseCmd0; i < x->out->count; i++) {
+                EmoteCmd *p = &x->out->cmds[i];
+                if (p->actor == actor && (p->action == EA_LOOK || p->action == EA_GLANCE) && p->target.kind == ER_ACTOR) p->target.id = whose;
+            }
+            actor = whose;
+        }
+    }
     EmoteCmd c;
     cmd_init(&c, actor, lp->action, lp->mode);
     c.weak = (lp->flags & LX_WEAK) != 0;

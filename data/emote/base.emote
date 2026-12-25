@@ -2640,7 +2640,7 @@ phrase #breath rattle|hiss|whoosh|gust ?back out ?of  =>  sigh i=0.7 once
 phrase #shoulder rise|lift|hitch  =>  nothing
 phrase #chest heave|rise|swell|pump|rise_and_fall|labor|labour|hitch  =>  heavy_breathing loop
 phrase #shoulder|rib|side|flank rise_and_fall|heave  =>  heavy_breathing loop
-phrase #flush|blush rise|creep|climb|spread|bloom|crawl ?up|still ?at|on|in|to|into|along|across|over|under|down ?the|back|column|side ?of ?#cheek|neck|throat|ear|face|collar|chest|skin  =>  express blush hold
+phrase #flush|blush rise|creep|climb|spread|bloom|crawl|deepen|darken ?up|still ?at|on|in|to|into|along|across|over|under|down ?the|back|column|side ?of ?#cheek|neck|throat|ear|face|collar|chest|skin  =>  express blush hold
 phrase breathe|pant|gasp|huff heavily|hard|harder|raggedly|fast|quickly|harshly|unevenly|shallowly|through  =>  heavy_breathing loop
 phrase pant  =>  heavy_breathing loop
 phrase catch|regain|steady|calm|find|slow #breath|breathing  =>  heavy_breathing i=0.6 loop
