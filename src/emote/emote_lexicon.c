@@ -148,7 +148,7 @@ const LexWord LEX_CUES[] = {
     /* intensity (b = x100) */
     { "slightly", CUE_INT, 50 }, { "just_enough", CUE_INT, 50 }, { "a_fraction", CUE_INT, 45 }, { "a_little", CUE_INT, 55 }, { "a_bit", CUE_INT, 55 }, { "faintly", CUE_INT, 45 },
     { "barely", CUE_INT, 35 }, { "softly", CUE_INT, 65 }, { "gently", CUE_INT, 65 }, { "lightly", CUE_INT, 60 },
-    { "small", CUE_INT, 60 }, { "slight", CUE_INT, 50 }, { "faint", CUE_INT, 45 }, { "thin", CUE_INT, 60 }, { "half", CUE_INT, 55 },
+    { "small", CUE_INT, 60 }, { "slight", CUE_INT, 50 }, { "faint", CUE_INT, 45 }, { "faintish", CUE_INT, 45 }, { "thin", CUE_INT, 60 }, { "half", CUE_INT, 55 },
     { "weak", CUE_INT, 55 }, { "weakly", CUE_INT, 55 }, { "tiny", CUE_INT, 45 }, { "subtle", CUE_INT, 50 }, { "subtly", CUE_INT, 50 },
     { "tightly", CUE_INT, 120 }, { "wry", CUE_INT, 70 }, { "wryly", CUE_INT, 70 }, { "curt", CUE_INT, 70 },
     { "curtly", CUE_INT, 70 }, { "polite", CUE_INT, 75 }, { "politely", CUE_INT, 75 }, { "ghost", CUE_INT, 40 },
@@ -230,7 +230,7 @@ const char *const LEX_JOINS[][2] = {
     { "to and fro", "back_and_forth" }, { "forward and back", "back_and_forth" }, { "backward and forward", "back_and_forth" },
     { "forward and backward", "back_and_forth" }, { "forward and backwards", "back_and_forth" }, { "forwards and backwards", "back_and_forth" },
     { "backwards and forwards", "back_and_forth" }, { "up and down", "up_and_down" },
-    { "rising and falling", "rise_and_fall" }, { "rises and falls", "rise_and_fall" }, { "rose and fell", "rise_and_fall" }, { "from side to side", "side_to_side" },
+    { "rising and falling", "rise_and_fall" }, { "rises and falls", "rise_and_fall" }, { "rise and fall", "rise_and_fall" }, { "rose and fell", "rise_and_fall" }, { "from side to side", "side_to_side" },
     { "side to side", "side_to_side" }, { "left and right", "side_to_side" }, { "each other", "each_other" },
     { "one another", "each_other" }, { "a little", "a_little" }, { "just enough", "just_enough" }, { "a fraction", "a_fraction" }, { "a bit", "a_bit" }, { "for a moment", "for_a_moment" },
     { "for a second", "for_a_moment" }, { "for a heartbeat", "for_a_moment" }, { "for a long moment", "for_a_long_moment" },
