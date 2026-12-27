@@ -35,6 +35,7 @@ enum { WAIT_ARRIVE = 1, WAIT_DEP = 2, WAIT_WALK = 4, WAIT_SETTLE = 8, WAIT_UP = 
 
 #define WALK_SPEED  1.15f
 #define CRAWL_SPEED 0.42f
+#define SHUFFLE_MAX 0.7f   /* how far someone goes on their knees, rather than getting up to walk */
 #define TURN_RATE   4.0f
 
 /* ------------------------------------------------------------------ small things */
@@ -1319,6 +1320,22 @@ static bool arm_round(EmoteStage *s, StageAct *x)
     return true;
 }
 
+/* down on the floor, the way they are now, again: for the end of a walk that gets them up off it.
+ * The act that does it (NULL if there's no room for one), which is to wait for the walk. */
+static StageAct *down_again(EmoteStage *s, const StageActor *a, int now)
+{
+    EmoteAction re = now == SP_CROUCH ? EA_CROUCH : now == SP_SIT_FLOOR ? EA_SIT : now == SP_COWER ? EA_COWER : EA_KNEEL;
+    EmoteCmd c = plain_cmd(a->cast, re, EM_HOLD);
+    c.implied = true;
+    if (now == SP_KNEEL) { c.eff = EP_KNEE; c.effSide = ES_RIGHT; }
+    if (re == EA_SIT) { c.target.kind = ER_SURFACE; c.target.id = EMS_FLOOR; }
+    int serial = s->serial;
+    start_cmd(s, &c);
+    for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && s->serial != serial; i++)
+        if (s->acts[i].live && s->acts[i].serial == s->serial) return &s->acts[i];
+    return NULL;
+}
+
 static void setup_contact(EmoteStage *s, StageAct *x)
 {
     StageActor *a = &s->actors[x->actor];
@@ -1890,18 +1907,7 @@ static void setup_contact(EmoteStage *s, StageAct *x)
         /* (lower than their shoulders, they lean to it) */
         bool floor = !down && !foot && floor_low(now) > 0.0f && a->post.prop < 0 && !a->hasGoal;
         if (floor && rise > 0.0f && hypotf(across, rise) > rig_arm_reach(a->ch) + 0.02f * a->ch->measure.s) set_posture(a, standing(), 0.9f * rise_time(a));
-        else if (floor) {
-            EmoteAction re = now == SP_CROUCH ? EA_CROUCH : now == SP_SIT_FLOOR ? EA_SIT : now == SP_COWER ? EA_COWER : EA_KNEEL;
-            EmoteCmd c = plain_cmd(a->cast, re, EM_HOLD);
-            c.implied = true;
-            if (now == SP_KNEEL) { c.eff = EP_KNEE; c.effSide = ES_RIGHT; }
-            if (re == EA_SIT) { c.target.kind = ER_SURFACE; c.target.id = EMS_FLOOR; }
-            int serial = s->serial;
-            start_cmd(s, &c);
-            for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && s->serial != serial && !again; i++)
-                if (s->acts[i].live && s->acts[i].serial == s->serial) again = &s->acts[i];
-            if (again) down = again;
-        }
+        else if (floor && (again = down_again(s, a, now))) down = again;
         go_to(s, x, spot, yaw_to(spot, face), true);
         if (onWay) {
             keep->wait = (keep->wait & ~WAIT_ARRIVE) | WAIT_WALK;
@@ -2034,15 +2040,19 @@ static void setup_head_contact(EmoteStage *s, StageAct *x)
     }
 
     /* sitting or kneeling down in the same breath ("sits beside you and rests her head on your
-     * shoulder"): that first, and the head goes over from there, no walk of its own */
+     * shoulder"): that first, and the head goes over from there, no walk of its own. Where the
+     * kneeling has no walk (they were near enough for that), it waits for this one. */
+    StageAct *down = NULL;
     for (int i = 0; i < EMOTE_STAGE_MAX_ACTS; i++) {
         StageAct *o = &s->acts[i];
-        if (o != x && o->live && !o->ending && o->actor == x->actor && o->play == x->play && o->phase == 0 &&
-            (o->chans & CH_POSTURE) && o->post.kind != SP_STAND && (o->wait & WAIT_ARRIVE || a->hasGoal)) {
+        if (o == x || !o->live || o->ending || o->actor != x->actor || o->play != x->play || o->phase != 0 ||
+            !(o->chans & CH_POSTURE) || o->post.kind == SP_STAND) continue;
+        if (o->wait & WAIT_ARRIVE || a->hasGoal) {
             x->dep = act_idx(s, o);
             x->wait |= WAIT_WALK;
             return;
         }
+        if (upright(a) && o->post.prop < 0 && (o->post.kind == SP_KNEEL || o->post.kind == SP_KNEEL2)) down = o;
     }
 
     /* where to stand: far enough that a lean from the waist puts it there (lower targets need
@@ -2050,11 +2060,14 @@ static void setup_head_contact(EmoteStage *s, StageAct *x)
     Vector3 hm, hn;
     rig_part(a->ch, a->skin, (EmotePart)x->sub, 1, &hm, &hn);
     Vector3 piv = rig_jpos(a->world, BONE_SPINE);
-    float R = vlen(vsub(hm, piv)), dy = (tp.y - a->ch->position.y) - piv.y;
+    float R = vlen(vsub(hm, piv));
+    if (down) piv.y -= floor_low(down->post.kind) * sc;   /* (from down there) */
+    float dy = (tp.y - a->ch->position.y) - piv.y;
     /* sitting, on their knees or lying, and it's further off than the body bends ("kisses his cheek",
      * him a step away): closer on their knees if it's to be reached from there, or up and over to
      * them, standing there or higher than it's any use leaning to. Not from a seat they share, on
-     * top of someone, with them on the way here, or with both of them down */
+     * top of someone, with them on the way here, or with both of them down; nor with their head
+     * resting on them already ("kisses his cheek", hers on his chest), which going over would end */
     bool up = false, knees = false;
     if (!upright(a) && a->post.kind != SP_STAND && a->post.kind != SP_STRADDLE && !c->implied && posed(a) && !a->hasGoal && x->tactor >= 0) {
         const StageActor *b = &s->actors[x->tactor];
@@ -2064,6 +2077,11 @@ static void setup_head_contact(EmoteStage *s, StageAct *x)
         bool here = b->hasGoal || (seat >= 0 && seat == on_prop(s, x->tactor)) ||
                     (b->post.kind == SP_STRADDLE && b->post.onActor == x->actor) ||
                     (a->post.kind == SP_LIE && flat_dist(actor_joint(a, BONE_PELVIS), b->ch->position) < 1.1f * sc);
+        for (int i = 0; i < EMOTE_STAGE_MAX_ACTS && !here; i++) {
+            const StageAct *o = &s->acts[i];
+            here = o != x && o->live && !o->ending && !o->reaction && o->actor == x->actor && o->tactor == x->tactor &&
+                   o->cmd.mode == EM_HOLD && o->phase == 1 && head_contact(o);
+        }
         bool hand = kiss && (x->tpart == EP_HAND || x->tpart == EP_FINGER);   /* (already held out as far as it goes) */
         if (!here && shy > (kneel || hand ? 0.12f : 0.3f) * sc) {
             knees = kneel && a->post.prop < 0 && fabsf(dy) < R * 0.9f;
@@ -2117,7 +2135,14 @@ static void setup_head_contact(EmoteStage *s, StageAct *x)
             return;
         }
         if (up) set_posture(a, standing(), 0.9f * rise_time(a));
+        /* (too far to go on their knees: up, over, and down on them again there) */
+        if (knees && flat_dist(spot, a->ch->position) > SHUFFLE_MAX * sc) down = down_again(s, a, a->post.kind);
         go_to(s, x, spot, yaw, true);
+        if (down) {
+            down->wait = (down->wait & ~WAIT_ARRIVE) | WAIT_WALK;
+            down->dep = act_idx(s, x);
+            down->chans &= ~CH_LOCO;
+        }
     }
 }
 
@@ -6258,7 +6283,7 @@ static void loco_tick(EmoteStage *s, int ai, float dt)
     bool crawl = a->post.kind == SP_CRAWL;
     /* a step or two on the knees (closer to someone, kneeling in front of them): not up and down */
     bool shuffle = a->hasGoal && (a->post.kind == SP_KNEEL || a->post.kind == SP_KNEEL2) && a->post.prop < 0 &&
-                   a->postT >= a->postDur && flat_dist(a->goal, c->position) < 0.7f * c->measure.s;
+                   a->postT >= a->postDur && flat_dist(a->goal, c->position) < SHUFFLE_MAX * c->measure.s;
     if (a->hasGoal) {
         if (!upright(a) && !(crawl && a->postT >= a->postDur) && !shuffle) {
             if (a->post.kind != SP_STAND && !crawl) set_posture(a, standing(), 0.9f * rise_time(a));

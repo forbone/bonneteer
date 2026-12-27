@@ -3,6 +3,8 @@
 # sword lowered or sheathed is no longer pointed at anyone; a hand held out is withdrawn without a
 # step back; what was picked up before is set down where "it" goes. And what is out of reach from
 # the floor or from their knees is gone up to: a kiss, a curtsy, a hand to be kissed.
+# But a head already resting on someone stays there through a kiss, and one laid on somebody lying
+# on the floor is laid there from the knees.
 # In the room: a crate, a stool, a table and a mug
 # The adventurer (the player, "You"), male (he/him)
 # People:
@@ -119,3 +121,46 @@ NARRATOR:
 *Brann stands up. Mira gets up and kisses him on the lips.*
 ? Mira standing
 ? Mira near Brann 0.7
+
+NARRATOR:
+*Brann sits down on the crate. Mira kneels in front of him.*
+? Brann sitting
+? Mira kneeling
+
+NARRATOR:
+*She rests her head on his knee.*
+? Mira kneeling
+? Mira head near Brann knee 0.35
+
+NARRATOR:
+*She kisses his cheek.*
+? Mira kneeling
+
+NARRATOR:
+*Brann smiles.*
+? Mira kneeling
+? Mira head near Brann knee 0.35
+
+NARRATOR:
+*Mira gets up and steps back. Brann lies down on the floor.*
+? Mira standing
+? Brann lying
+
+NARRATOR:
+*Mira kneels down beside him.*
+? Mira kneeling
+
+NARRATOR:
+*She rests her head on his chest.*
+? Mira kneeling
+? Mira head near Brann chest 0.6
+
+NARRATOR:
+*Mira gets up and walks over to the table.*
+? Mira standing
+? Mira near table 1.3
+
+NARRATOR:
+*She kneels beside Brann and rests her head on his chest.*
+? Mira kneeling
+? Mira head near Brann chest 0.6
