@@ -184,7 +184,13 @@ void rig_arm_ik(const Character *c, Pose *p, Matrix *w, int side, const StageLim
     float sg = rig_sg(side);
     Vector3 pole = vlen(g->pole) > 1e-4f ? vnorm(g->pole) : vnorm(v3(sg * 0.5f, -0.3f, -1.0f));
     float wt = rig_clamp(g->w, 0.0f, 1.0f);
-    two_bone(c, p, w, RIG_UPPER[side], RIG_FORE[side], RIG_HAND[side], g->p, pole, v3(0, 0, 1), wt);
+    /* out at the end of its reach an arm straightens gently: the elbow would go through its last
+     * thirty degrees in the last centimetre, all in a frame or two */
+    Vector3 S = rig_jpos(w, RIG_UPPER[side]), to = vsub(g->p, S);
+    float d = vlen(to), full = vlen(c->skel.bones[RIG_FORE[side]].bindOffset) + vlen(c->skel.bones[RIG_HAND[side]].bindOffset);
+    float soft = 0.96f * full, rest = full - soft;
+    if (d > soft && rest > 1e-4f) to = vmul(to, (soft + rest * (1.0f - expf(-(d - soft) / rest))) / d);
+    two_bone(c, p, w, RIG_UPPER[side], RIG_FORE[side], RIG_HAND[side], vadd(S, to), pole, v3(0, 0, 1), wt);
     if (vlen(g->palm) > 1e-4f) {
         Vector3 d0 = vnorm(c->skel.bones[RIG_HAND[side]].bindOffset);
         Vector3 fwd = vlen(g->fwd) > 1e-4f ? g->fwd : vsub(rig_jpos(w, RIG_HAND[side]), rig_jpos(w, RIG_FORE[side]));
@@ -208,6 +214,67 @@ void rig_leg_ik(const Character *c, Pose *p, Matrix *w, int side, const StageLim
         Vector3 fwd = vlen(g->fwd) > 1e-4f ? g->fwd : v3(0, 0, 1);
         rig_set_world(c, p, w, RIG_FOOT[side], rig_basis(v3(0, 0, 1), v3(0, 1, 0), fwd, up), wt);
     }
+}
+
+/* The turn that takes one direction to another, by the shortest way. */
+static Quaternion turn_to(Vector3 from, Vector3 to)
+{
+    return QuaternionFromVector3ToVector3(vnorm(from), vnorm(to));
+}
+
+float rig_rest_on(float y, float floor, float soft)
+{
+    float over = y - floor;
+    return over >= soft ? y : floor + soft * expf((over - soft) / soft);
+}
+
+bool rig_off_floor(const Character *c, Pose *p, Matrix *w, int b0, int b1, int b2, float floor, float *side)
+{
+    Vector3 S = rig_jpos(w, b0), E = rig_jpos(w, b1), T = rig_jpos(w, b2);
+    const float soft = 0.02f * c->measure.s;
+    if (T.y >= floor + soft && (!side || E.y >= floor + soft)) {
+        if (side) *side = 0.0f;
+        return false;
+    }
+    float a = vlen(c->skel.bones[b1].bindOffset), b = vlen(c->skel.bones[b2].bindOffset);
+    Quaternion end = rig_jrot(w, b2);
+    /* the end of it up onto the floor, as far out as it was where the limb's long enough for that */
+    Vector3 to = T;
+    to.y = rig_rest_on(to.y, floor, soft);
+    float dy = to.y - S.y, far = (a + b) * 0.999f, near = fabsf(a - b) * 1.02f + 0.01f;
+    Vector3 out = v3(to.x - S.x, 0, to.z - S.z);
+    float flat = vlen(out), most = sqrtf(fmaxf(0.0f, far * far - dy * dy));
+    if (flat > most && flat > 1e-4f) out = vmul(out, most / flat);
+    to = vadd(S, v3(out.x, dy, out.z));
+    Vector3 d = vsub(to, S);
+    float dist = rig_clamp(vlen(d), near, far);
+    if (vlen(d) < 1e-3f) return false;
+    Vector3 u = vnorm(d);
+    to = vadd(S, vmul(u, dist));
+    /* the joint between swings about the line from end to end, no further than takes it off the floor */
+    float cosA = rig_clamp((a * a + dist * dist - b * b) / (2.0f * a * dist), -1.0f, 1.0f), r = a * sqrtf(1.0f - cosA * cosA);
+    Vector3 mid = vadd(S, vmul(u, a * cosA)), way = vsub(E, S);
+    way = vsub(way, vmul(u, vdot(way, u)));
+    Vector3 up = vsub(v3(0, 1, 0), vmul(u, u.y));
+    float rises = vlen(up);
+    if (vlen(way) < 1e-4f) way = rises > 1e-3f ? up : v3(1, 0, 0);
+    way = vnorm(way);
+    float high = mid.y + r * way.y;
+    if (side && rises > 1e-3f && r > 1e-4f && high < floor + soft) {
+        up = vmul(up, 1.0f / rises);
+        Vector3 across = vcross(u, up);
+        float cosT = rig_clamp((rig_rest_on(high, floor, soft) - mid.y) / (r * rises), -1.0f, 1.0f);
+        if (*side == 0.0f) *side = vdot(way, across) < 0.0f ? -1.0f : 1.0f;   /* (and stays on that side) */
+        float sinT = sqrtf(1.0f - cosT * cosT) * *side;
+        way = vadd(vmul(up, cosT), vmul(across, sinT));
+    }
+    Vector3 knee = vadd(mid, vmul(way, r));
+    rig_set_world(c, p, w, b0, QuaternionMultiply(turn_to(vsub(E, S), vsub(knee, S)), rig_jrot(w, b0)), 1.0f);
+    E = rig_jpos(w, b1);
+    T = rig_jpos(w, b2);
+    rig_set_world(c, p, w, b1, QuaternionMultiply(turn_to(vsub(T, E), vsub(to, E)), rig_jrot(w, b1)), 1.0f);
+    rig_set_world(c, p, w, b2, end, 1.0f);
+    return true;
 }
 
 /* ------------------------------------------------------------------ gaze */

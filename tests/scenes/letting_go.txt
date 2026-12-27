@@ -1,0 +1,121 @@
+# Letting go, and getting up: hands on their knees or on someone's foot come off as they stand up;
+# a hand over the mouth or on a chest is lowered; hands drop to the sides, not onto the hips; a
+# sword lowered or sheathed is no longer pointed at anyone; a hand held out is withdrawn without a
+# step back; what was picked up before is set down where "it" goes. And what is out of reach from
+# the floor or from their knees is gone up to: a kiss, a curtsy, a hand to be kissed.
+# In the room: a crate, a stool, a table and a mug
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Mira (female, she/her), scout
+#   Brann (male, he/him), blacksmith
+
+NARRATOR:
+*Mira bends over, hands on her knees, panting.*
+? Mira hand near Mira knee 0.2
+? Mira not upright
+
+NARRATOR:
+*She straightens up and walks over to the crate.*
+? Mira upright
+? Mira near crate 1.2
+? Mira hand not near Mira knee 0.25
+
+NARRATOR:
+*Mira sits down on the floor and puts a hand on her knee.*
+? Mira sitting on the floor
+? Mira hand near Mira knee 0.25
+
+NARRATOR:
+*She gets to her feet.*
+? Mira standing
+? Mira upright
+
+NARRATOR:
+*Mira holds a hand over her mouth.*
+? Mira hand near Mira mouth 0.25
+
+NARRATOR:
+*She lowers her hand.*
+? Mira hand not near Mira mouth 0.4
+
+NARRATOR:
+*Mira crosses her arms.*
+? + Mira arms crossed
+
+NARRATOR:
+*She lets her arms fall to her sides.*
+? Mira hand near Mira hips 0.35
+? Mira hand not near Mira chest 0.4
+
+NARRATOR:
+*Mira puts her hands on her hips.*
+? + Mira arms hips
+
+NARRATOR:
+*She drops her hands to her sides.*
+? - Mira arms hips
+? + Mira arms stop
+
+NARRATOR:
+*Brann steps up to Mira, draws his sword and points it at her.*
+? Brann hand near Mira chest 0.6
+
+NARRATOR:
+*He lowers his sword.*
+? Brann hand not near Mira chest 0.6
+
+NARRATOR:
+*Brann draws his sword and points it at Mira.*
+? Brann hand near Mira chest 0.6
+
+NARRATOR:
+*He sheathes it.*
+? + Brann sheathe_blade
+? Brann hand not near Mira chest 0.6
+
+NARRATOR:
+*Brann walks over to Mira and holds out a hand to her.*
+? Brann near Mira 1.4
+
+NARRATOR:
+*He withdraws it.*
+? Brann near Mira 1.4
+? - Brann retreat
+
+NARRATOR:
+*Mira picks up the mug.*
+? Mira holding mug
+
+NARRATOR:
+*She sets it down on the crate.*
+? Mira not holding mug
+? Mira near crate 1.3
+
+NARRATOR:
+*Mira drops to both knees.*
+? Mira kneeling
+
+NARRATOR:
+*She curtsies to Brann.*
+? Mira standing
+
+NARRATOR:
+*Mira kneels in front of Brann.*
+? Mira kneeling
+? Mira near Brann 0.9
+
+NARRATOR:
+*She kisses his hand.*
+? Mira kneeling
+
+NARRATOR:
+*Mira sits down on the floor. Brann sits down across from her.*
+? Mira sitting on the floor
+? Brann sitting on the floor
+? Brann facing Mira 30
+? Brann not near Mira 0.9
+
+NARRATOR:
+*Brann stands up. Mira gets up and kisses him on the lips.*
+? Mira standing
+? Mira near Brann 0.7

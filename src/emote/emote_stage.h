@@ -168,6 +168,14 @@ typedef struct StageFoot {
     float roll;          /* degrees: up over the ball (+) or back on the heel (-) */
 } StageFoot;
 
+/* a limb eased over a jump: each bone's rotation as asked for in the last frame, as shown in it,
+ * and what's left between the two (an arm from the shoulder blade down, a leg from the thigh) */
+typedef struct StageCalm {
+    Quaternion raw[4], shown[4], off[4];
+    float turned[4];             /* how far each was asked to turn in the last frame (radians) */
+    float t, dur;
+} StageCalm;
+
 typedef struct StageActor {
     Character *ch;
     int cast;                    /* EmoteCast actor index */
@@ -238,6 +246,7 @@ typedef struct StageActor {
 
     /* this frame */
     StageLimbGoal hand[2], foot[2];
+    bool swings[4];              /* a hand (left, right) or a foot hitting, kicking or stamping: as fast as it goes */
     float bend;                  /* forward bend for reaching low (radians) */
     float reachLean;
     /* a hand on someone's hand that is itself on this body ("her palms on his, on her chest"):
@@ -253,9 +262,13 @@ typedef struct StageActor {
      * still left of a jump between the two (smooth_body) */
     struct { Quaternion raw, shown, off; float t, dur; } calm[5];
     struct { Vector3 raw, shown, off; float t, dur; } calmHips;
-    struct { Vector3 raw; Quaternion shown[4], off[4]; float t, dur; } calmArm[2];   /* the same for each arm (smooth_arms) */
+    StageCalm calmArm[2], calmLeg[2];   /* the same for each arm and leg (smooth_limbs) */
+    Vector3 wristWas[2];       /* where each wrist was asked to be in the last frame, from the chest */
+    float wristWent[2];        /* ... and how far that was from the frame before */
+    float offFloor[2];         /* which way each elbow went to stay off the floor */
+    float kneeLift;            /* how much higher the body's carried while its knees would be in it */
     float seatTurn, seatOff, seatVel;   /* turning on the seat they're on: what's left to turn, how far round they are, how fast (radians) */
-    bool calmOn, armsOn;
+    bool calmOn, limbsOn;
     Matrix world[MAX_BONES], skin[MAX_BONES];
 } StageActor;
 

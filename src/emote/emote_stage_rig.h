@@ -38,6 +38,16 @@ Quaternion rig_mirror(Quaternion q);
  * to g->palm and g->fwd when they're set. Blended by g->w. */
 void rig_arm_ik(const Character *c, Pose *p, Matrix *w, int side, const StageLimbGoal *g);
 void rig_leg_ik(const Character *c, Pose *p, Matrix *w, int side, const StageLimbGoal *g);
+/* A height kept above `floor`, coming down onto it gently over the last bit (`soft`) instead of
+ * stopping dead there. */
+float rig_rest_on(float y, float floor, float soft);
+
+/* An arm or a leg (its three joints) that a pose, or going from one to another, puts through the
+ * floor: turned as little as keeps its middle and its end at `floor` or above, the hand or foot
+ * at the angle it was. `side` keeps which way the joint in the middle went for it (0 to begin
+ * with); NULL leaves that one where it goes, and only the end is kept off the floor.
+ * False when it was clear of it. */
+bool rig_off_floor(const Character *c, Pose *p, Matrix *w, int b0, int b1, int b2, float floor, float *side);
 /* where the arm reaches (shoulder to the middle of the palm) and the leg (hip to ankle) */
 float rig_arm_reach(const Character *c);
 float rig_leg_len(const Character *c);

@@ -12,6 +12,9 @@
  *   snap    the most any joint turns between two frames (a pose that jumps)
  *   moved   how far they got, along the way they were meant to go
  *   inside  how deep the middle of the body goes into the furniture in the way
+ *   short   how far a hand, a mouth or a foot stays from what it goes to, at its nearest
+ *
+ * (Some cases start from another line, played and settled first: on her knees, down on the floor.)
  *
  * and, without a stage, the clips and the pieces (data/emote): how far a joint drifts between
  * two keys that are the same, and whether a loop's end runs on into its start.
@@ -74,6 +77,10 @@ typedef struct Case {
     float moved;          /* at least this far that way */
     float skate;          /* at most: a share of the way walked, or metres if she only turns */
     float snap;           /* degrees in one frame */
+    const char *from;     /* played first, and settled: what she starts from (NULL: standing) */
+    EmotePart part, onto; /* this part of hers gets to that part of... (EP_NONE: not measured) */
+    bool own;             /* ...herself, not William */
+    float reach;          /* ...within this far (m), at its nearest */
 } Case;
 
 static const Case CASES[] = {
@@ -103,6 +110,26 @@ static const Case CASES[] = {
     { "bow",                  "*bows*",                                      3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
     { "jump",                 "*jumps*",                                     3.0f, -1, 0, 0, 0, NONE, NONE, 16.0f },
     { "stop and sit",         "*walks over to William and sits down on the floor*", 4.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    /* arms and legs that take the long way round, from one pose to a quite different one */
+    { "stretch",              "*stretches*",                                 3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "hug herself",          "*hugs herself*",                              3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f },
+    { "arms wide, from fours", "*spreads her arms wide*",                    3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*gets down on all fours*" },
+    { "a hand out, from fours", "*holds out a hand to William*",             1.5f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*gets down on all fours*" },
+    { "beckon, from the floor", "*beckons to William*",                      3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*sits down on the floor*" },
+    { "stretch, lying",       "*stretches*",                                 3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*lies down on the floor*" },
+    /* what takes both feet, from her knees: up first */
+    { "curtsy, from her knees", "*curtsies*",                                3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*drops to both knees*" },
+    { "jump, from her knees", "*jumps*",                                     3.0f, -1, 0, 0, 0, NONE, NONE, 16.0f, "*drops to both knees*" },
+    { "pace, from her knees", "*paces back and forth*",                      3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*drops to both knees*" },
+    /* what's to be reached is reached: over to him, or up from where she is */
+    { "kiss",                 "*kisses William on the lips*",                1.2f, -1, 0, 0, 0, NONE, NONE, 14.0f, NULL, EP_MOUTH, EP_MOUTH, false, 0.08f },
+    { "kiss, from the floor", "*kisses William on the lips*",                1.5f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*sits down on the floor*", EP_MOUTH, EP_MOUTH, false, 0.10f },
+    { "kiss, from her knees", "*kisses William on the cheek*",               1.5f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*drops to both knees*", EP_MOUTH, EP_CHEEK, false, 0.12f },
+    { "his hand kissed",      "*kisses William's hand*",                     1.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*drops to both knees*", EP_MOUTH, EP_HAND, false, 0.10f },
+    { "kick",                 "*kicks William in the shin*",                 1.5f, -1, 0, 0, 0, NONE, NONE, NONE, NULL, EP_FOOT, EP_LEG, false, 0.15f },
+    { "slap",                 "*slaps William across the face*",             1.2f, -1, 0, 0, 0, NONE, NONE, NONE, NULL, EP_HAND, EP_CHEEK, false, 0.12f },
+    { "hands on her knees",   "*puts her hands on her knees*",               3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, NULL, EP_HAND, EP_KNEE, true, 0.10f },
+    { "knees, on the floor",  "*puts a hand on her knee*",                   3.0f, -1, 0, 0, 0, NONE, NONE, 14.0f, "*sits down on the floor*", EP_HAND, EP_KNEE, true, 0.12f },
 };
 
 /* the sole of a foot, in the world: under the heel (0) and under the ball (1) */
@@ -135,6 +162,15 @@ static float depth_in(const EmoteStageProp *q, Vector3 p)
     return fminf(dx, dz);
 }
 
+/* how far her part is from the one it goes to (the nearer of two hands, knees...) */
+static float reach_now(const EmoteStage *st, const Case *k)
+{
+    float d = NONE;
+    for (int i = 0; i < 4; i++)
+        d = fminf(d, Vector3Distance(emote_stage_part_point(st, 0, k->part, i & 1), emote_stage_part_point(st, k->own ? 0 : 1, k->onto, i >> 1)));
+    return d;
+}
+
 static void run(const Case *k)
 {
     static EmoteStage st;
@@ -154,6 +190,14 @@ static void run(const Case *k)
     emote_context_init(&cx);
     emote_cast_set_speaker(&g_cast, "Mira");
     emote_stage_set_cast(&st, &g_cast);
+    if (k->from) {
+        emote_parse_in(k->from, &g_cast, &cx, &sc);
+        emote_stage_play(&st, &sc);
+        for (int f = 0, still = 0; f < 60 * 10 && still < 60; f++) {
+            emote_stage_update(&st, DT);
+            still = emote_stage_busy(&st) ? 0 : still + 1;
+        }
+    }
     emote_parse_in(k->text, &g_cast, &cx, &sc);
     if (g_verbose || g_trace) {
         printf("-- %s: %s\n", k->name, k->text);
@@ -172,7 +216,7 @@ static void run(const Case *k)
     for (int s = 0; s < 2; s++)
         for (int w = 0; w < 2; w++) prev[s][w] = sole(c, s, w);
     Pose pose = c->pose;
-    float path = 0, slid = 0, high = 0, low = 0, snap = 0, snapT = 0, inside = -NONE;
+    float path = 0, slid = 0, high = 0, low = 0, snap = 0, snapT = 0, inside = -NONE, near = NONE;
     int snapBone = 0, after = 0;
     for (int f = 0; f < 60 * 20; f++) {
         emote_stage_update(&st, DT);
@@ -199,6 +243,7 @@ static void run(const Case *k)
             if (a > snap) { snap = a; snapBone = b; snapT = (float)f * DT; }
         }
         if (k->prop >= 0) inside = fmaxf(inside, depth_in(&st.props[0], c->position));
+        if (k->part != EP_NONE) near = fminf(near, reach_now(&st, k));
         if (g_trace)
             printf("     t=%5.2f at (%5.2f %5.2f) yaw %6.1f speed %.2f  L heel %5.2f %5.2f %6.3f ball %6.3f  R heel %5.2f %5.2f %6.3f ball %6.3f  %s slid %.4f\n",
                    (float)f * DT, c->position.x, c->position.z, c->yaw * RAD2DEG, st.actors[0].speed, now[0][0].x, now[0][0].z, now[0][0].y,
@@ -222,7 +267,8 @@ static void run(const Case *k)
         if (path > 0.05f) check(k->name, "float", high, 0.02f, false);
     }
     check(k->name, "sunk", -low, 0.025f, false);
-    check(k->name, "snap", snap, k->snap, false);
+    if (k->snap < NONE) check(k->name, "snap", snap, k->snap, false);
+    if (k->part != EP_NONE) check(k->name, "short", near, k->reach, false);
     if (k->prop >= 0) check(k->name, "inside", inside, -0.12f, false);
     for (int i = 0; i < 2; i++) character_free(&ch[i]);
 }

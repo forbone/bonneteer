@@ -625,7 +625,8 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
         static const EmotePart SURF[] = { EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_NONE, EP_MOUTH, EP_GROIN, EP_NONE };
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < 2; j++) {
-                if (ai == bi && i == j && !SURF[pa]) continue;   /* one's own: the other side's (an ankle on the other knee) */
+                /* one's own: the other side's (an ankle on the other knee), but a hand on either */
+                if (ai == bi && i == j && !SURF[pa] && (pa == pb || strcmp(PN[pa], "hand"))) continue;
                 Vector3 u = SURF[pa] ? emote_stage_part_point(st, ai, SURF[pa], i) : joint(a, PB[pa][i]);
                 Vector3 v = SURF[pb] ? emote_stage_part_point(st, bi, SURF[pb], j) : joint(&st->actors[bi], PB[pb][j]);
                 d = fminf(d, Vector3Distance(u, v));

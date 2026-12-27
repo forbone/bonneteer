@@ -2704,6 +2704,87 @@ Dorran catches Sela's grin with a cool glance. Then he returns Sela's smile.
 @text
 *She lets her arms fall to her sides.*
 @expect
+[1] Mira arms crossed stop
+@end
+
+@case arms-drops-hands-to-sides
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She drops her hands to her sides.*
+@expect
+[1] Mira arms crossed stop
+@end
+
+@case arms-hands-fall-to-sides
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her hands fall to her sides.*
+@expect
+[1] Mira arms crossed stop
+@end
+
+@case arms-hang-at-sides
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*Her arms hang loosely at her sides.*
+@expect
+@end
+
+@case put-it-down-from-before
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sets it down and turns to William.*
+@expect
+[1] Mira release once
+[1] Mira turn t=William hold
+[1] Mira look t=William hold +
+@end
+
+@case put-it-on-the-crate
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She sets it down on the crate.*
+@expect
+[1] Mira release t=crate once
+@end
+
+@case put-it-down-to-nerves
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She puts it down to nerves.*
+@expect
+@end
+
+@case withdraws-it
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William withdraws it.*
+@expect
+@end
+
+@case sheathes-it
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William sheathes it again.*
+@expect
+[1] William sheathe_blade once
+@end
+
+@case sits-across-from
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker William
+@text
+*William sits down across from Mira.*
+@expect
+[1] William sit t=Mira rel=front hold
 @end
 
 @case pair-forcing-to

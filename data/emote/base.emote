@@ -1442,13 +1442,13 @@ piece work_at length=1.1 loop fade=0.35
     key 1.10 head          18    0    0
 end
 
-piece fold_over length=0.5 hold add face=pain fade=0.3
+piece fold_over length=0.6 hold add face=pain fade=0.3
     key 0.00 spine          0    0    0
-    key 0.50 spine         26    0    0
+    key 0.60 spine         26    0    0
     key 0.00 chest          0    0    0
-    key 0.50 chest         18    0    0
+    key 0.60 chest         18    0    0
     key 0.00 head           0    0    0
-    key 0.50 head          10    0    0
+    key 0.60 head          10    0    0
 end
 
 # hand over hand up a ladder, a rope, a wall
@@ -1941,7 +1941,7 @@ phrase dust|brush #{SELFW} off|down  =>  stroke part=stomach self n=2 once
 
 # ---- a fight
 phrase draw|unsheathe|unsheath|pull|whip|slide ?out #{WEAPON} ?free|out|loose ?from|of|out_of ?#{WEAPON}|belt|back|boot|sleeve|hip  =>  draw_blade hold
-phrase sheathe|sheath|resheathe|holster #{WEAPON}  =>  sheathe_blade once
+phrase sheathe|sheath|resheathe|holster #{WEAPON}|it|them  =>  sheathe_blade once
 phrase put|slide|slip|return|stow|ram|thrust #{WEAPON} ?away|back|home ?in|into|to ?#sheath|scabbard|belt  =>  sheathe_blade once
 phrase point|aim|level|train #{WEAPON}|{THING} ?straight|directly at|toward|towards @T  =>  point need_target gaze hold
 phrase point|aim|level|train #it|them ?straight|directly at|toward|towards @T  =>  point need_target gaze hold
@@ -3135,8 +3135,11 @@ phrase rest|prop|plant|lean|put|place|set #elbow|forearm on|upon|against|atop @O
 # arms hanging at their sides: the rest pose, nothing to do
 phrase #arm|hand ?loose|limp|slack|relaxed|hanging|dangling|easy|still|resting|loosely|at_rest at|by #side  =>  nothing
 phrase #hand|finger|fist|palm|claw twitch|curl|flex|clench|uncurl|itch|tighten|loosen|open|ball|stay|remain|rest|dangle ?and|once|restlessly|loosely|idly at|by #side  =>  nothing
-phrase #arm|hand fall|drop|hang|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  nothing
-phrase let|allow #arm|hand fall|drop|hang|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  nothing
+# (the end of whatever they were doing with their arms: crossed, on her hips, a hand over her mouth)
+phrase #arm|hand fall|drop|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  arms crossed stop
+phrase let|allow #arm|hand fall|drop|hang|return|go|sink ?back|down|loosely|limply to|at|by #side  =>  arms crossed stop
+phrase drop|lower|return ?both #arm|hand|fist ?back|down|loosely|limply|slowly to|at|by #side  =>  arms crossed stop
+phrase #arm|hand hang ?loosely|limply|down to|at|by #side  =>  nothing
 # a leg over the other, a knee drawn up: how they sit, not a step anywhere
 phrase #leg|knee|thigh cross|hook|drape|throw|sling over|across|atop  =>  cross_legs hold
 phrase #ankle|foot cross|hook over|across|atop  =>  cross_ankles hold
@@ -3212,6 +3215,10 @@ phrase shift|move|turn|lean|bend|stoop|pause|stop ?just_enough|enough|long_enoug
 phrase shift|move|turn|lean|bend|stoop|pause|stop ?just_enough|enough|long_enough|briefly|only to set|put|place|lay|lower down|aside|away #item|thing|things|load|burden|bundle|something|object|weight|parcel|package|armful  =>  release once
 # whatever it is, put out of the way
 phrase set|put|place|tuck|stow|stash|leave ?#it|them aside|away|beside|across|back|by  =>  release once
+# "sets it down", "puts it on the table": what they've had in their hand since an earlier message
+phrase put #it|this|that|them down to #nerve|luck|chance|coincidence|habit|age|fear|fatigue|exhaustion|tiredness|wine|ale|drink|experience|instinct  =>  nothing
+phrase set|put|place|lay #it|them ?back|carefully|gently down ?carefully|gently  =>  release once
+phrase set|put|place|lay #it|them ?back|carefully|gently ?down on|onto|upon|atop|on_top_of|back_on @O  =>  release need_target once
 phrase tug|pull|yank|jerk|wrench|twist|draw|slide|ease|slip|work|wriggle #hand|arm|wrist|finger free|loose|away|back|out  =>  release own once
 # "you lower the mug": still in hand, just not up at the mouth
 phrase lower {HELD} ?from ?#lip|mouth|face  =>  nothing
@@ -3432,6 +3439,7 @@ phrase lower #{SELFW} ?down|back ?on|onto|upon|in|into|atop|on_top_of|across @O 
 phrase plant|park|install|deposit #{SELFW} ?down|back ?on|onto|upon|in|into|atop|on_top_of|at @O  =>  sit need_target hold
 phrase take|grab|find|claim #seat ?on|at|upon|in|beside|next_to ?@O  =>  sit hold
 phrase sit|settle|plop|perch|drop|sink ?down|back next_to|beside|by|alongside|close_to @T on|upon|at|onto @O  =>  sit rel=next_to need_target hold
+phrase sit|settle|plop|perch|drop|sink ?down opposite|across_from @A  =>  sit rel=front need_target hold
 phrase sit|settle|plop|perch|drop|sink ?down next_to|beside|by|near|alongside|close_to|opposite|across_from @T  =>  sit rel=next_to need_target hold
 # "waits on the other side of the line": across from the other one (the parser wants "side" and
 # "other", "far" or "opposite")
@@ -3655,6 +3663,8 @@ phrase pull|draw|ease away|back ?from ?@T  =>  retreat i=0.4 once weak
 phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|pull|draw|ease|sidle away|back|off|up|backward|backwards ?from ?@T  =>  retreat once weak
 phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat ?away|back|off|up|backward|backwards on unsteady|shaky|weak|wobbly|trembling|rubbery|stiff #leg|foot|knee  =>  retreat once
 phrase retreat|withdraw|backpedal|back_off  =>  retreat once
+# (the hand they'd held out, an offer)
+phrase withdraw|retract #it|them  =>  nothing
 phrase step|pull|slip|ease|twist|wriggle|squirm|tug|break|wrench free|clear|loose|away ?of|from ?@T  =>  retreat once
 phrase drift|glide|float|sway|totter|lurch|hop|skip|dance|slip|go|fall|walk|pace|move back|backward|backwards ?a|one|two|three|few ?#step|pace|foot|bit  =>  retreat once weak
 phrase step|climb|hop|leap|jump|stride ?carefully|gingerly over @O  =>  move rel=past need_target once
