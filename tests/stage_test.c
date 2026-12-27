@@ -256,6 +256,8 @@ static int read_log(char *data, char *spec, int specSize, Msg *msgs)
              * weak spot under it further, "#     looks: ... a tall man (he/him) ...") */
             char *open = strchr(l, '('), *close = strchr(open, ')');
             if (!close) continue;
+            /* (nor a simulated run's details, "#   outcome: a line of the run, with a (bracket)") */
+            if (memchr(l, ':', (size_t)(open - l))) continue;
             char name[64], role[96] = "";
             snprintf(name, sizeof name, "%.*s", (int)(open - l - 5), l + 4);
             for (char *p = name; *p; p++) if (*p == ' ') *p = '_';
@@ -671,7 +673,9 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
             Vector3 n;
             st->world.door(st->world.user, at, &to, &n);
         } else if (bi >= 0) {
-            to = st->actors[bi].ch->position;
+            /* hips to hips: sitting, the spot someone stands on is out by their feet */
+            at = joint(a, BONE_PELVIS);
+            to = joint(&st->actors[bi], BONE_PELVIS);
         } else if (pi >= 0) {
             to = st->props[pi].pos;
         } else {

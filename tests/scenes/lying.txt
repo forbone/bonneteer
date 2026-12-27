@@ -7,7 +7,8 @@
 
 NARRATOR:
 *Rook lies on the crate with his head tipped back, one knee drawn up.* "Wake me when it's over."
-? Rook lying down (crate)
+# rechecked (a crate is too short to lie on: sat on it, leaning right back)
+? Rook sitting (crate)
 
 NARRATOR:
 *Rook sits partway up, propping himself on one hand on the crate.* "Or don't."

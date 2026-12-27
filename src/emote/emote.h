@@ -308,6 +308,9 @@ typedef struct EmoteContext {
     int handOn2[EMOTE_MAX_ACTORS];
     int propOn[EMOTE_MAX_ACTORS];      /* the table (or chest...) each one's hands were last put on, -1 none */
     int fiddle[EMOTE_MAX_ACTORS];      /* what each one is turning over in their fingers where they sit, -1 none */
+    /* the part of someone else each one's hand was left on (ER_NONE none), till they move off,
+     * let go or touch something else: "I grip tighter" goes on there */
+    EmoteRef touchOn[EMOTE_MAX_ACTORS];
 } EmoteContext;
 
 void emote_context_init(EmoteContext *c);

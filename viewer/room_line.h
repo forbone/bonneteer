@@ -36,9 +36,12 @@ static const RoomProp ROOM_LINE_DEFAULT[] = {
 /* a prop by its name or one of its aliases; PROP_KIND_COUNT for none */
 static inline PropKind room_line_prop_named(const char *w)
 {
+    /* (a name before an alias: "a crate and a box" is a crate and a box, though a crate is
+     * called a box too) */
+    for (int k = 0; k < PROP_KIND_COUNT; k++)
+        if (!strcmp(prop_info((PropKind)k)->name, w)) return (PropKind)k;
     for (int k = 0; k < PROP_KIND_COUNT; k++) {
         const PropInfo *in = prop_info((PropKind)k);
-        if (!strcmp(in->name, w)) return (PropKind)k;
         for (const char *a = in->aliases; a && *a;) {
             const char *e = strchr(a, ',');
             int n = e ? (int)(e - a) : (int)strlen(a);

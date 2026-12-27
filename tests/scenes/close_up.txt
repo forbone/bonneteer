@@ -1,0 +1,50 @@
+# Close up, and staying there: someone close behind him with both hands on his hips stays that
+# close when one hand moves up to his neck, and when she draws him back against her; a hand that
+# someone guides "to rest on her hip" is on her hip, the one guiding it, even with another woman
+# just named; fingers in his hair stay there through a stroke of his head; lying down on a bed
+# someone already lies on is beside them, not on top of them.
+# In the room: a bed, a barrel and a bench
+# The adventurer (the player, "You"), male (he/him)
+# People:
+#   Wren (female, she/her), sailor
+#   Mira (female, she/her), scholar
+
+YOU:
+I bend over the barrel.
+? You leaning on it (barrel)
+
+NARRATOR:
+*Wren steps up close behind the adventurer, both hands settling on his hips.*
+? Wren near You 0.5
+? + Wren t=You.hip
+
+NARRATOR:
+*One of her hands slides up to rest on the back of his neck.*
+? Wren near You 0.5
+? + Wren t=You.neck
+? You leaning on it (barrel)
+
+NARRATOR:
+*Wren draws him back against her by the hip, holding him there.*
+? Wren near You 0.5
+? You leaning on it (barrel)
+
+YOU:
+I straighten up and look over at Mira.
+
+NARRATOR:
+*Wren laughs. She takes his hand and guides it to rest on her hip.*
+? + You t=Wren.hip
+
+NARRATOR:
+*Wren slides her fingers into his hair, then strokes his head.*
+? Wren hand near You head 0.3
+
+YOU:
+I lie down on the bed.
+? You lying down (bed)
+
+NARRATOR:
+*Mira lies down on the bed beside him.*
+? Mira lying down (bed)
+? Mira hips not near You hips 0.25

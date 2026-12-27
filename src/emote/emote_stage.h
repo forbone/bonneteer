@@ -240,6 +240,9 @@ typedef struct StageActor {
     StageLimbGoal hand[2], foot[2];
     float bend;                  /* forward bend for reaching low (radians) */
     float reachLean;
+    /* a hand on someone's hand that is itself on this body ("her palms on his, on her chest"):
+     * bending after it only chases it down, as it moves with the bend */
+    bool chaseHand[2];
     float clearLean;           /* straightened up out of someone else's body (degrees, eased) */
     float reachVel, clearVel;  /* how fast those two are changing (degrees a second) */
     float reachCut;            /* how much of 90 degrees reach_fix may not bend, to keep off others (eased) */

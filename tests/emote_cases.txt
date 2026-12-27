@@ -2275,7 +2275,7 @@ Her breath ragged, Mira leans on the wall.
 @text
 Her breath stirs his hair.
 @expect
-[1] Mira approach t=William.hair once
+[1] Mira approach t=William.hair near=0.4 once
 @end
 
 @case hand-flies-to
@@ -5091,9 +5091,9 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 @text
 *She takes one of his hands from the table and presses it to her cheek.*
 @expect
-[1] Mira hold t=William.hand.both hold
+[1] Mira hold t=William.hand hold
 [1] Mira look t=William hold +
-[1] William place eff=hand.both t=Mira.cheek hold
+[1] William place eff=hand t=Mira.cheek hold
 [1] William look t=Mira hold +
 @end
 
@@ -5569,7 +5569,7 @@ Mira pauses beside the chest. One boot nudges it aside, as if making room.
 @text
 *Mira watches the cat jump and shivers.*
 @expect
-[1] Mira look t=You hold
+[1] Mira look hold
 [1] Mira shudder once
 @end
 

@@ -685,7 +685,17 @@ def import_dungeon(log_path, out_path, player, names, flags_dir):
     guessed = False
     if header:
         who = None
+        simulated = False
         for l in header:
+            # a simulated run (dungeon.exe --simulate) says how its adventurer was played, indented
+            # as the people are: those lines aren't people
+            if l.startswith('# Simulated'):
+                simulated = True
+                lines.append(l)
+                continue
+            if simulated and re.match(r'#   \S', l):
+                lines.append('# - ' + l[4:])
+                continue
             if l.startswith(keep):
                 lines.append(re.sub(r'\. Narrator model:.*', '', l))
                 a = re.match(r'# The adventurer [^:]*: (.*)', l)

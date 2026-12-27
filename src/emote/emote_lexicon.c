@@ -43,7 +43,7 @@ const LexWord LEX_PARTS[] = {
     { "heel", EP_FOOT, 3 }, { "boot-heel", EP_FOOT, 3 }, { "boot-toe", EP_FOOT, 3 }, { "haunch", EP_LEG, 2 }, { "body", EP_BODY, 0 }, { "torso", EP_CHEST, 0 }, { "frame", EP_BODY, 0 },
     { "weight", EP_BODY, 2 }, { "hands_and_knees", EP_HAND, 2 }, { "skin", EP_BODY, 0 }, { "clothes", EP_BODY, 0 },
     { "clothing", EP_BODY, 0 }, { "garb", EP_BODY, 0 }, { "earlobe", EP_EAR, 0 }, { "navel", EP_STOMACH, 0 },
-    { "nipple", EP_CHEST, 0 }, { "ass", EP_REAR, 0 }, { "rear", EP_REAR, 0 }, { "backside", EP_REAR, 0 }, { "buttock", EP_REAR, 0 },
+    { "nipple", EP_CHEST, 0 }, { "tit", EP_CHEST, 0 }, { "boob", EP_CHEST, 0 }, { "ass", EP_REAR, 0 }, { "rear", EP_REAR, 0 }, { "backside", EP_REAR, 0 }, { "buttock", EP_REAR, 0 },
     { "butt", EP_REAR, 0 }, { "arse", EP_REAR, 0 }, { "bum", EP_REAR, 0 }, { "rump", EP_REAR, 0 },
     { "groin", EP_GROIN, 0 }, { "crotch", EP_GROIN, 0 }, { "cock", EP_GROIN, 0 }, { "shaft", EP_GROIN, 0 }, { "dick", EP_GROIN, 0 },
     { "penis", EP_GROIN, 0 }, { "member", EP_GROIN, 0 }, { "erection", EP_GROIN, 0 }, { "manhood", EP_GROIN, 0 },
@@ -223,14 +223,14 @@ const char *const LEX_ALIKE[][2] = {
 };
 
 const char *const LEX_JOINS[][2] = {
-    { "in front of", "in_front_of" }, { "next to", "next_to" }, { "close to", "close_to" }, { "away from", "away_from" },
+    { "in front of", "in_front_of" }, { "in-between", "between" }, { "in between", "between" }, { "next to", "next_to" }, { "close to", "close_to" }, { "away from", "away_from" },
     { "up to", "up_to" }, { "over to", "over_to" }, { "on top of", "on_top_of" }, { "out of reach of", "out_of_reach_of" },
     { "out of", "out_of" }, { "ahead of", "ahead_of" }, { "across from", "across_from" }, { "across to", "across_to" }, { "in the direction of", "in_the_direction_of" },
     { "all fours", "all_fours" }, { "hands and knees", "hands_and_knees" }, { "back and forth", "back_and_forth" },
     { "to and fro", "back_and_forth" }, { "forward and back", "back_and_forth" }, { "backward and forward", "back_and_forth" },
     { "forward and backward", "back_and_forth" }, { "forward and backwards", "back_and_forth" }, { "forwards and backwards", "back_and_forth" },
     { "backwards and forwards", "back_and_forth" }, { "up and down", "up_and_down" },
-    { "rising and falling", "rise_and_fall" }, { "rises and falls", "rise_and_fall" }, { "rise and fall", "rise_and_fall" }, { "rose and fell", "rise_and_fall" }, { "from side to side", "side_to_side" },
+    { "in and out of", "in_and_out_of" }, { "rising and falling", "rise_and_fall" }, { "rises and falls", "rise_and_fall" }, { "rise and fall", "rise_and_fall" }, { "rose and fell", "rise_and_fall" }, { "from side to side", "side_to_side" },
     { "side to side", "side_to_side" }, { "left and right", "side_to_side" }, { "each other", "each_other" },
     { "one another", "each_other" }, { "a little", "a_little" }, { "just enough", "just_enough" }, { "a fraction", "a_fraction" }, { "a bit", "a_bit" }, { "for a moment", "for_a_moment" },
     { "for a second", "for_a_moment" }, { "for a heartbeat", "for_a_moment" }, { "for a long moment", "for_a_long_moment" },
