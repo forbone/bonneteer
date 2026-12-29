@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="What bonneteer covers, over time">
+<title>What bonneteer covers, over time</title>
+<rect x="0.5" y="0.5" width="759" height="339" rx="10" fill="#191919" stroke="rgba(255,255,255,0.10)"/>
+<text x="24.0" y="34.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">What bonneteer covers, over time</text>
+<text x="24.0" y="54.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">How many of each there are. Each line has its own scale, from zero; the counts are at its ends.</text>
+<rect x="24" y="75" width="12" height="12" rx="3" fill="#338ced"/>
+<text x="41.0" y="85.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">Grammar</text>
+<rect x="106.28" y="75" width="12" height="12" rx="3" fill="#e76624"/>
+<text x="123.3" y="85.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">Phrases</text>
+<rect x="186.16" y="75" width="12" height="12" rx="3" fill="#00a888"/>
+<text x="203.2" y="85.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">Movements</text>
+<rect x="279.72" y="75" width="12" height="12" rx="3" fill="#d28e05"/>
+<text x="296.7" y="85.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">Behaviours</text>
+<line x1="24" y1="296" x2="584" y2="296" stroke="#474747"/>
+<text x="86.0" y="316.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="400">22 Nov</text>
+<text x="178.7" y="316.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="400">29 Nov</text>
+<text x="271.4" y="316.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="400">6 Dec</text>
+<text x="364.1" y="316.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="400">13 Dec</text>
+<text x="456.8" y="316.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="400">20 Dec</text>
+<text x="549.5" y="316.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="400">27 Dec</text>
+<polyline points="86.0,166.3 284.6,139.8 496.5,131.9 509.8,121.3 576.0,121.3" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="86.0,242.0 284.6,211.6 311.1,209.3 390.6,207.8 456.8,206.0 470.1,203.5 496.5,201.1 509.8,141.4 523.0,126.6 549.5,116.2 576.0,116.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="86.0,267.5 284.6,254.3 311.1,254.3 390.6,254.3 456.8,254.3 470.1,254.3 496.5,254.3 509.8,127.0 523.0,116.0 549.5,116.0 576.0,116.0" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="86.0,283.4 284.6,264.4 311.1,264.4 390.6,264.4 456.8,264.4 470.1,261.3 496.5,261.3 509.8,141.3 523.0,125.5 549.5,116.0 576.0,116.0" fill="none" stroke="#d28e05" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="86.0" cy="166.3" r="4" fill="#338ced" stroke="#191919" stroke-width="2"><title>Grammar, 2026-11-22: 49 of 68</title></circle>
+<circle cx="284.6" cy="139.8" r="7" fill="transparent"><title>Grammar, 2026-12-07: 59 of 68</title></circle>
+<circle cx="496.5" cy="131.9" r="7" fill="transparent"><title>Grammar, 2026-12-23: 62 of 68</title></circle>
+<circle cx="509.8" cy="121.3" r="7" fill="transparent"><title>Grammar, 2026-12-24: 66 of 68</title></circle>
+<circle cx="576.0" cy="121.3" r="4" fill="#338ced" stroke="#191919" stroke-width="2"><title>Grammar, 2026-12-29: 66 of 68</title></circle>
+<text x="77.0" y="170.3" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="400">49 of 68</text>
+<circle cx="86.0" cy="242.0" r="4" fill="#e76624" stroke="#191919" stroke-width="2"><title>Phrases, 2026-11-22: 509</title></circle>
+<circle cx="284.6" cy="211.6" r="7" fill="transparent"><title>Phrases, 2026-12-07: 795</title></circle>
+<circle cx="311.1" cy="209.3" r="7" fill="transparent"><title>Phrases, 2026-12-09: 817</title></circle>
+<circle cx="390.6" cy="207.8" r="7" fill="transparent"><title>Phrases, 2026-12-15: 831</title></circle>
+<circle cx="456.8" cy="206.0" r="7" fill="transparent"><title>Phrases, 2026-12-20: 848</title></circle>
+<circle cx="470.1" cy="203.5" r="7" fill="transparent"><title>Phrases, 2026-12-21: 872</title></circle>
+<circle cx="496.5" cy="201.1" r="7" fill="transparent"><title>Phrases, 2026-12-23: 894</title></circle>
+<circle cx="509.8" cy="141.4" r="7" fill="transparent"><title>Phrases, 2026-12-24: 1,457</title></circle>
+<circle cx="523.0" cy="126.6" r="7" fill="transparent"><title>Phrases, 2026-12-25: 1,596</title></circle>
+<circle cx="549.5" cy="116.2" r="7" fill="transparent"><title>Phrases, 2026-12-27: 1,694</title></circle>
+<circle cx="576.0" cy="116.0" r="4" fill="#e76624" stroke="#191919" stroke-width="2"><title>Phrases, 2026-12-29: 1,696</title></circle>
+<text x="77.0" y="246.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="400">509</text>
+<circle cx="86.0" cy="267.5" r="4" fill="#00a888" stroke="#191919" stroke-width="2"><title>Movements, 2026-11-22: 13</title></circle>
+<circle cx="284.6" cy="254.3" r="7" fill="transparent"><title>Movements, 2026-12-07: 19</title></circle>
+<circle cx="311.1" cy="254.3" r="7" fill="transparent"><title>Movements, 2026-12-09: 19</title></circle>
+<circle cx="390.6" cy="254.3" r="7" fill="transparent"><title>Movements, 2026-12-15: 19</title></circle>
+<circle cx="456.8" cy="254.3" r="7" fill="transparent"><title>Movements, 2026-12-20: 19</title></circle>
+<circle cx="470.1" cy="254.3" r="7" fill="transparent"><title>Movements, 2026-12-21: 19</title></circle>
+<circle cx="496.5" cy="254.3" r="7" fill="transparent"><title>Movements, 2026-12-23: 19</title></circle>
+<circle cx="509.8" cy="127.0" r="7" fill="transparent"><title>Movements, 2026-12-24: 77</title></circle>
+<circle cx="523.0" cy="116.0" r="7" fill="transparent"><title>Movements, 2026-12-25: 82</title></circle>
+<circle cx="549.5" cy="116.0" r="7" fill="transparent"><title>Movements, 2026-12-27: 82</title></circle>
+<circle cx="576.0" cy="116.0" r="4" fill="#00a888" stroke="#191919" stroke-width="2"><title>Movements, 2026-12-29: 82</title></circle>
+<text x="77.0" y="271.5" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="400">13</text>
+<circle cx="86.0" cy="283.4" r="4" fill="#d28e05" stroke="#191919" stroke-width="2"><title>Behaviours, 2026-11-22: 4</title></circle>
+<circle cx="284.6" cy="264.4" r="7" fill="transparent"><title>Behaviours, 2026-12-07: 10</title></circle>
+<circle cx="311.1" cy="264.4" r="7" fill="transparent"><title>Behaviours, 2026-12-09: 10</title></circle>
+<circle cx="390.6" cy="264.4" r="7" fill="transparent"><title>Behaviours, 2026-12-15: 10</title></circle>
+<circle cx="456.8" cy="264.4" r="7" fill="transparent"><title>Behaviours, 2026-12-20: 10</title></circle>
+<circle cx="470.1" cy="261.3" r="7" fill="transparent"><title>Behaviours, 2026-12-21: 11</title></circle>
+<circle cx="496.5" cy="261.3" r="7" fill="transparent"><title>Behaviours, 2026-12-23: 11</title></circle>
+<circle cx="509.8" cy="141.3" r="7" fill="transparent"><title>Behaviours, 2026-12-24: 49</title></circle>
+<circle cx="523.0" cy="125.5" r="7" fill="transparent"><title>Behaviours, 2026-12-25: 54</title></circle>
+<circle cx="549.5" cy="116.0" r="7" fill="transparent"><title>Behaviours, 2026-12-27: 57</title></circle>
+<circle cx="576.0" cy="116.0" r="4" fill="#d28e05" stroke="#191919" stroke-width="2"><title>Behaviours, 2026-12-29: 57</title></circle>
+<text x="77.0" y="287.4" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="400">4</text>
+<polyline points="583.0,116.0 590.0,116.0 598,89.0 604,89.0" fill="none" stroke="#474747"/>
+<circle cx="611" cy="89.0" r="4" fill="#e76624"/>
+<text x="621.0" y="93.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Phrases 1,696</text>
+<polyline points="583.0,116.0 590.0,116.0 598,107.0 604,107.0" fill="none" stroke="#474747"/>
+<circle cx="611" cy="107.0" r="4" fill="#00a888"/>
+<text x="621.0" y="111.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Movements 82</text>
+<polyline points="583.0,116.0 590.0,116.0 598,125.0 604,125.0" fill="none" stroke="#474747"/>
+<circle cx="611" cy="125.0" r="4" fill="#d28e05"/>
+<text x="621.0" y="129.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Behaviours 57</text>
+<polyline points="583.0,121.3 590.0,121.3 598,143.0 604,143.0" fill="none" stroke="#474747"/>
+<circle cx="611" cy="143.0" r="4" fill="#338ced"/>
+<text x="621.0" y="147.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="600">Grammar 66 of 68</text>
+</svg>

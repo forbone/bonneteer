@@ -10,7 +10,7 @@ update its verdict, note and graded commands in the .txt file.
 
     python tools/coverage.py                      # report to the console
     python tools/coverage.py --write              # also rewrite docs/COVERAGE.md, its charts
-                                                  # (docs/img/) and tests/coverage/history.txt
+                                                  # (docs/img/), tests/coverage/history.txt and growth.txt
     python tools/coverage.py --changed            # just the lines that need regrading
     python tools/coverage.py --exe build/emote_test.exe
 
@@ -198,6 +198,55 @@ def update_history(grammar, everyday):
         for d, gg, ee in rows:
             f.write(f'{d} | {"/".join(map(str, gg))} | {"/".join(map(str, ee))}\n')
     return rows
+
+
+def count_vocabulary():
+    """What's in the base vocabulary: [phrases, movements, behaviours] (see growth.txt)."""
+    kinds = {'phrase': 0, 'manner': 0, 'piece': 1, 'behaviour': 2, 'behavior': 2, 'position': 2}
+    n = [0, 0, 0]
+    for line in open(os.path.join(ROOT, 'data', 'emote', 'base.emote'), encoding='utf-8'):
+        kind = line.split(' ', 1)[0]
+        if kind in kinds:
+            n[kinds[kind]] += 1
+    return n
+
+
+def update_growth():
+    """growth.txt with today's counts as the last row, the way update_history does it."""
+    path = os.path.join(COV, 'growth.txt')
+    lines = open(path, encoding='utf-8').read().splitlines()
+    head = [l for l in lines if l.startswith('#') or not l.strip()]
+    rows = []
+    for line in lines:
+        if line not in head:
+            d, *n = [p.strip() for p in line.split('|')]
+            rows.append((d, [int(x) for x in n]))
+    now, today = count_vocabulary(), datetime.date.today().isoformat()
+    if rows and rows[-1][0] == today:
+        rows.pop()
+    if not rows or rows[-1][1] != now:
+        rows.append((today, now))
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(head + [' | '.join([d] + [str(x) for x in n]) for d, n in rows]) + '\n')
+    return rows
+
+
+def draw_growth(history, rows):
+    """How much it covers over time. The counts are of very different sizes (1,700 phrases, 60
+    behaviours), so each is drawn as a share of what it is now; the grammar as a share of its probes."""
+    last = max(rows[-1][0], history[-1][0])
+    grammar = [(d, 100 * g[0] / sum(g), f'{g[0]} of {sum(g)}') for d, g, _ in history]
+    if grammar[-1][0] != last:   # (re-read since, and the same)
+        grammar.append((last,) + grammar[-1][1:])
+    series = [('Grammar', grammar)]
+    for i, label in enumerate(('Phrases', 'Movements', 'Behaviours')):
+        pts = [(d, 100 * n[i] / rows[-1][1][i], f'{n[i]:,}') for d, n in rows]
+        if pts[-1][0] != last:
+            pts.append((last,) + pts[-1][1:])
+        series.append((label, pts))
+    charts.growth('growth', 'What bonneteer covers, over time',
+                  'How many of each there are. Each line has its own scale, from zero; the counts are at its ends.',
+                  series)
 
 
 def read_realplay():
@@ -398,7 +447,8 @@ def main():
     if args.write:
         history = update_history(grammar, everyday)
         draw_charts(grammar, everyday, history)
-        print('wrote docs/img/*.svg and tests/coverage/history.txt')
+        draw_growth(history, update_growth())
+        print('wrote docs/img/*.svg, tests/coverage/history.txt and growth.txt')
         path = os.path.join(ROOT, 'docs', 'COVERAGE.md')
         open(path, 'w', encoding='utf-8', newline='\n').write(
             unwrap(report(grammar, everyday, graded_date('grammar.txt'), graded_date('everyday.txt'))))

@@ -11,6 +11,7 @@ grey midpoint (nothing came out) and red (wrong). Checked for colour-vision defi
 normal-vision separation in both themes; every chart also carries a legend and counts, and
 docs/COVERAGE.md has the same numbers as tables.
 """
+import datetime
 import math
 import os
 import re
@@ -25,13 +26,13 @@ THEMES = {
                   ring='rgba(11,11,11,0.10)',
                   correct='#1757ac', partial='#84b9f3', none='#dadada', wrong='#ec4647',
                   on_correct='#ffffff', on_partial='#0b0b0b', on_none='#0b0b0b', on_wrong='#ffffff',
-                  s1='#257de0', s2='#f47230', body='#e9ecf1', bone='#1757ac', joint='#257de0',
+                  s1='#257de0', s2='#f47230', s3='#00b894', s4='#f2a600', body='#e9ecf1', bone='#1757ac', joint='#257de0',
                   seq=['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e']),
     'dark': dict(surface='#191919', ink='#efefef', ink2='#9c9c9c', grid='#303030', axis='#474747',
                  ring='rgba(255,255,255,0.10)',
                  correct='#519ced', partial='#1b64be', none='#404040', wrong='#eb6263',
                  on_correct='#0b0b0b', on_partial='#ffffff', on_none='#efefef', on_wrong='#0b0b0b',
-                 s1='#338ced', s2='#e76624', body='#2a2d33', bone='#84b9f3', joint='#519ced',
+                 s1='#338ced', s2='#e76624', s3='#00a888', s4='#d28e05', body='#2a2d33', bone='#84b9f3', joint='#519ced',
                  seq=['#0e3d7e', '#0f4a96', '#1757ac', '#1b64be', '#2370cd', '#338ced', '#6aabf1']),
 }
 VERDICTS = [('correct', 'Correct'), ('partial', 'Partial'), ('none', 'Nothing'), ('wrong', 'Wrong')]
@@ -179,6 +180,62 @@ def history(name, title, subtitle, series, width=760, height=300):
             ends[k][0] = max(ends[k][0], ends[k - 1][0] + 16)
         for y, s, x in ends:
             svg.add(svg.label(x + 12, y + 4, s, 12, t['ink'], weight=600))
+        return svg
+
+    return each_theme(draw, name)
+
+
+# ------------------------------------------------------------------ how much it covers, over time
+
+def growth(name, title, subtitle, series, width=760, height=340):
+    """series: [(label, [(date, height 0-100, count)])] -> a line per series, the days spaced as they
+    fell, with each line's count where it starts and where it ends. No scale up the side: a height is
+    a share of that line's own count, and "100%" would read as finished."""
+    day = datetime.date.fromisoformat
+    days = sorted({day(d) for _, pts in series for d, _, _ in pts})
+    first, span = days[0], max((days[-1] - days[0]).days, 1)
+    step = next((s for s in (7, 14, 28, 56, 91, 182) if span / s <= 7), 364)
+    months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
+
+    def draw(t):
+        svg = Svg(width, height, t, title, subtitle)
+        cols = [t['s1'], t['s2'], t['s3'], t['s4']]
+        svg.legend(24, 84, [(cols[i], s[0]) for i, s in enumerate(series)])
+        x0, x1, y0, y1 = 24, width - 176, height - 44, 116
+
+        def px(d):
+            return x0 + 62 + (x1 - x0 - 70) * (day(d) - first).days / span
+
+        def py(v):
+            return y0 - (y0 - y1) * v / 100
+
+        svg.add(f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y0}" stroke="{t["axis"]}"/>')
+        for k in range(0, span + 1, step):
+            d = first + datetime.timedelta(days=k)
+            svg.add(svg.label(px(d.isoformat()), y0 + 20, f'{d.day} {months[d.month - 1]}', 11, t['ink2'], 'middle'))
+        ends = []
+        for i, (lab, pts) in enumerate(series):
+            pts = sorted(pts)
+            svg.add(f'<polyline points="{" ".join(f"{px(d):.1f},{py(v):.1f}" for d, v, _ in pts)}" fill="none" '
+                    f'stroke="{cols[i]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>')
+            ends.append((py(pts[-1][1]), i, f'{lab} {pts[-1][2]}', px(pts[-1][0])))
+        for i, (lab, pts) in enumerate(series):
+            pts = sorted(pts)
+            for k, (d, v, n) in enumerate(pts):   # (a dot at either end; the days between only have a tooltip)
+                look = (f'r="4" fill="{cols[i]}" stroke="{t["surface"]}" stroke-width="2"' if k in (0, len(pts) - 1)
+                        else 'r="7" fill="transparent"')
+                svg.add(f'<circle cx="{px(d):.1f}" cy="{py(v):.1f}" {look}><title>{esc(lab)}, {d}: {n}</title></circle>')
+            svg.add(svg.label(px(pts[0][0]) - 9, py(pts[0][1]) + 4, pts[0][2], 11, t['ink2'], 'end'))
+        # the lines end close together: their labels one under the other, each on a thin leader
+        ends.sort()
+        y = ends[0][0] - 9 * (len(ends) - 1) if ends else 0
+        for ey, i, s, ex in ends:
+            y = max(y, ey - 27)
+            svg.add(f'<polyline points="{ex + 7:.1f},{ey:.1f} {ex + 14:.1f},{ey:.1f} {x1 + 14},{y:.1f} {x1 + 20},{y:.1f}" '
+                    f'fill="none" stroke="{t["axis"]}"/>')
+            svg.add(f'<circle cx="{x1 + 27}" cy="{y:.1f}" r="4" fill="{cols[i]}"/>')
+            svg.add(svg.label(x1 + 37, y + 4, s, 12, t['ink'], weight=600))
+            y += 18
         return svg
 
     return each_theme(draw, name)

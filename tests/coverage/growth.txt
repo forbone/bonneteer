@@ -1,0 +1,18 @@
+# How much there is in the base vocabulary (data/emote/base.emote), by date: its phrases (the
+# "phrase" and "manner" lines, which emote_test --every-phrase counts), its movements ("piece")
+# and its behaviours ("behaviour" and "position"). tools/coverage.py --write adds (or updates)
+# today's row when a count changes; docs/img/growth.svg is drawn from this, with the grammar
+# from history.txt. It counts what there is, not how often it's read right.
+#
+# date | phrases | movements | behaviours
+2026-11-22 | 509 | 13 | 4
+2026-12-07 | 795 | 19 | 10
+2026-12-09 | 817 | 19 | 10
+2026-12-15 | 831 | 19 | 10
+2026-12-20 | 848 | 19 | 10
+2026-12-21 | 872 | 19 | 11
+2026-12-23 | 894 | 19 | 11
+2026-12-24 | 1457 | 77 | 49
+2026-12-25 | 1596 | 82 | 54
+2026-12-27 | 1694 | 82 | 57
+2026-12-29 | 1696 | 82 | 57

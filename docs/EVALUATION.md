@@ -144,6 +144,14 @@ Parses every text in the test files 30 times, timing each parse (the cast is bui
 
 A mutation fuzzer that runs anywhere: it takes every test text and feeds the parser mutated copies (flipped bytes, spliced pieces of other texts, stray asterisks and quotes, invalid UTF-8), each as a single message, as part of a long conversation, and as model-written commands. It earns its keep: in December 2026 it found a read past the end of a sentence cut off after "All but one of" (fixed, and a case now). Since then 200,000 inputs on five seeds, no crashes (MinGW build, without sanitizers); another 45,000 with GCC's UndefinedBehaviorSanitizer in trap mode, and no undefined behaviour. CI runs it under AddressSanitizer and UndefinedBehaviorSanitizer on Linux, and runs libFuzzer for a few minutes with Clang ([fuzz/fuzz_parse.c](../fuzz/fuzz_parse.c)).
 
+## What it covers over time
+
+```sh
+python tools/coverage.py --write      # also adds today's row to the two files below
+```
+
+The line chart in the README draws two files: `tests/coverage/growth.txt`, the phrases, movements and behaviours in `data/emote/base.emote` by date, and `tests/coverage/history.txt`, the grading of the 68 grammar features. The counts are of very different sizes, so each line has its own scale, from zero up to today's count (for the grammar, up to the number of features tested), and only the shapes can be compared; the counts are written at both ends. The first date, 2026-11-22, is that of the first grading. It counts what there is to match, which says nothing about how often the match is right; the rest of this page is about that.
+
 ## Vocabulary that can be reached
 
 ```sh
@@ -151,6 +159,6 @@ A mutation fuzzer that runs anywhere: it takes every test text and feeds the par
 ./build/emote_test --phrases          # which phrases the test texts use; --list prints the rest
 ```
 
-A phrase can be dead: an earlier one, or a word the parser reads another way, takes everything it was written for, and nothing notices. So the first command makes up a sentence for every phrase in the vocabulary and checks that it's read as that phrase: **1,592 of 1,596** are. The ones it can't make up a sentence for have one in `tests/phrase_cases.txt`, where the four that nothing reaches are listed too; a new unreachable phrase fails the test. That says a phrase works at all, not that it's right in every sentence. The test texts themselves use 46% of the phrases (730).
+A phrase can be dead: an earlier one, or a word the parser reads another way, takes everything it was written for, and nothing notices. So the first command makes up a sentence for every phrase in the vocabulary and checks that it's read as that phrase: **1,692 of 1,696** are. The ones it can't make up a sentence for have one in `tests/phrase_cases.txt`, where the four that nothing reaches are listed too; a new unreachable phrase fails the test. That says a phrase works at all, not that it's right in every sentence. The test texts themselves use 44% of the phrases (741).
 
 A phrase that is reached can still be reached with words nobody tested: its verbs and prepositions are a cross product. `tools/lint_pairs.py --logs DIR` lists, phrase by phrase, the verb + preposition pairs real conversations use that no test text does. On the recorded conversations of a game built on it (December 2026) it found 478 pairs in use, 364 untested; reviewing them turned up a dozen wrong readings (a hand slid into someone's hair read as stroking their groin, "forcing him to follow" as a push to the floor, "her voice drops near his ear" as sitting down beside him), now fixed and tested.

@@ -48,6 +48,14 @@ Nothing in it looks hard in principle; what's left is breadth: going through Eng
 
 So **contributions are very welcome**, from one phrase to a new behaviour on the stage. [CONTRIBUTING.md](CONTRIBUTING.md) has the loop; the failing scene checks in [tests/scenes](tests/scenes/) and the misses in [docs/COVERAGE.md](docs/COVERAGE.md) show where to start.
 
+### What it covers so far
+
+![Lines from 2026-11-22 to 2026-12-29, all rising: grammar features read right from 49 to 66 of 68; phrases from 509 to 1,696, movements from 13 to 82 and behaviours from 4 to 57, each on its own scale, most of the rise between 23 and 27 December](docs/img/growth.svg)
+
+The vocabulary has **1,696 phrases, 82 movements** (keyframed animations) **and 57 behaviours** (combinations of several actions, like storming out), and **66 of the 68 grammar features** in the graded set are read right. The chart is redrawn with the others as that grows.
+
+It shows how much bonneteer recognises, not how often it's right: in real play, **56%** of messages come out fully right ([below](#how-well-it-works)). The 68 grammar features have been worked through one by one; [sentences it hasn't seen](docs/EVALUATION.md#sentences-it-hasnt-seen) say more about the grammar still missing.
+
 ### How well it works
 
 **Short version: single sentences mostly read right; a whole message comes out fully right a bit more than half the time.** The numbers that matter are measured on the stage, by what happens to the bodies, a whole message at a time. [docs/EVALUATION.md](docs/EVALUATION.md) has the method and how to reproduce every number.
@@ -108,7 +116,7 @@ The graded sentences are re-read every time the charts are rebuilt, and any that
 | Regression cases | 1,129, all passing |
 | Time per message (mean / median / p99, one thread, Release build) | 0.73 / 0.61 / 2.5 ms |
 | Mutated inputs fuzzed without a crash (portable fuzzer, no sanitizers; CI adds ASan + UBSan) | 200,000 |
-| Vocabulary phrases some sentence reaches (one is made up for each phrase and read back) | 1,592 of 1,596 |
+| Vocabulary phrases some sentence reaches (one is made up for each phrase and read back) | 1,692 of 1,696 |
 
 The tools for a held-out comparison across models, and against an LLM doing the same translation job, are ready ([tools/eval_models.py](tools/eval_models.py), [tools/llm_baseline.py](tools/llm_baseline.py)); their results will go here.
 
