@@ -1,0 +1,63 @@
+# Sitting on the bed, and staying there while things are said and done from it: eyes that rise are
+# no getting up, a hand that leaves someone's hip (or the mark something left) is no leaving the
+# room, and someone kneeling in front of the bed is leant down to. The speech is quoted the ways a
+# chat has it, straight and curly, with a word stressed in it: that word isn't an action, and the
+# prose around it isn't speech.
+# Scene: bedroom
+# The player: William (he/him)
+#   Mira (she/her)
+
+MIRA:
+Mira watches him a moment longer, then steps back and lowers herself onto the edge of the bed. “You look *very* tired,” she says. She nods at the rug by her feet.
+? Mira sitting (bed)
+? + Mira nod
+? William standing
+
+MIRA:
+“Well.” Her eyes travel down his muddy coat, slow and unimpressed, then rise again. “Sit down. I *mean* it. You could knock on that door all night.”
+? Mira sitting (bed)
+? - Mira stand
+? - William knock
+? + Mira look t=William.face
+? William standing
+
+WILLIAM:
+I kneel in front of her. "If I *must*."
+? William kneeling
+? William near Mira 1.0
+? Mira sitting (bed)
+
+MIRA:
+“Hold still. I won't hurt you.” Mira leans in and kisses his forehead.
+? + Mira kiss t=William.forehead
+? Mira sitting (bed)
+? William kneeling
+
+MIRA:
+Her lips stop beside his ear. "It was *my* coat first," she whispers, then pulls back just enough to see his face.
+? Mira sitting (bed)
+? William kneeling
+
+MIRA:
+Mira rests a hand on his shoulder and traces the scratch the branches left with her thumb.
+? Mira sitting (bed)
+? - Mira move
+? Mira hand near William chest 0.45
+
+MIRA:
+Her hand leaves his shoulder and settles on her own knee. Her eyes leave his face and settle on the window.
+? Mira sitting (bed)
+? - Mira move
+? - Mira sit
+? + Mira look t=window
+
+MIRA:
+Her nails tap along the bedpost, leaving scratches in the varnish. The warmth of his hand draws a soft sigh from her throat.
+? Mira sitting (bed)
+? - Mira move
+? - William hold t=Mira.neck
+? William kneeling
+
+MIRA:
+“Up you get, *old* man.” She rises from the bed and leaves the room.
+? Mira gone

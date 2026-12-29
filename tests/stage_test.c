@@ -73,8 +73,9 @@
  * Two more kinds of expectation, about things:
  *
  *   ? Mira holding mug             what someone holds ("not holding mug": they've put it down)
- *   ? Mira facing door             turned to face it, within 30 degrees (the door, a thing, or someone),
- *                                  or within so many: "? Mira facing Brann 75"
+ *   ? Mira facing door             turned to face it, within 30 degrees (the door, the window, a thing,
+ *                                  or someone), or within so many: "? Mira facing Brann 75"
+ *   ? Mira near window 1.0         hips that far from the window (or the door), where there is one
  *   ? box on table                 a thing resting on another, not held ("not on")
  *
  * And one about the header: "? cast You, Brann, Wren" (everyone on the stage, and no one else).
@@ -541,6 +542,14 @@ static bool cmd_has(const char *cmd, const char *pat)
     return true;
 }
 
+/* "door", "window": the nearest one to `from`, in a place that has it */
+static bool way_in_wall(const EmoteStage *st, const char *w, int n, Vector3 from, Vector3 *pt, Vector3 *normal)
+{
+    if (n == 4 && !strncmp(w, "door", 4) && st->world.door) return st->world.door(st->world.user, from, pt, normal);
+    if (n == 6 && !strncmp(w, "window", 6) && st->world.window) return st->world.window(st->world.user, from, pt, normal);
+    return false;
+}
+
 static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCast *cast, const char *e, char *why, int whySize)
 {
     why[0] = 0;
@@ -654,14 +663,17 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
         int m;
         const char *o = word(rest + 5, &m);
         int bi = actor_named(st, o, m), pi = bi < 0 ? prop_on_stage(st, o, m, a) : -1;
-        if (bi < 0 && pi < 0) {
+        /* ("near window 1", "near door 1": the nearest point of it, in a place that has one) */
+        Vector3 way, wn;
+        bool isWay = bi < 0 && pi < 0 && way_in_wall(st, o, m, joint(a, BONE_PELVIS), &way, &wn);
+        if (bi < 0 && pi < 0 && !isWay) {
             snprintf(why, (size_t)whySize, "nobody called %.*s", m, o);
             return false;
         }
         float lim = 0.9f;
         if (o[m]) lim = (float)atof(o + m);
         /* "near shelf 1.2": hips within that far of the middle of it */
-        Vector3 pa = joint(a, BONE_PELVIS), pb = bi >= 0 ? joint(&st->actors[bi], BONE_PELVIS) : st->props[pi].pos;
+        Vector3 pa = joint(a, BONE_PELVIS), pb = bi >= 0 ? joint(&st->actors[bi], BONE_PELVIS) : isWay ? way : st->props[pi].pos;
         float d = Vector2Distance((Vector2){ pa.x, pa.z }, (Vector2){ pb.x, pb.z });
         ok = d < lim + 0.005f;   /* (to the centimetre, as it is printed) */
         snprintf(why, (size_t)whySize, "%.2f m apart", d);
@@ -670,9 +682,8 @@ static bool check_one(const EmoteStage *st, const EmoteScript *sc, const EmoteCa
         const char *o = word(rest + 7, &m);
         Vector3 at = a->ch->position, to;
         int bi = actor_named(st, o, m), pi = prop_on_stage(st, o, m, a);
-        if (m == 4 && !strncmp(o, "door", 4) && st->world.door) {
-            Vector3 n;
-            st->world.door(st->world.user, at, &to, &n);
+        Vector3 n;
+        if (way_in_wall(st, o, m, at, &to, &n)) {
         } else if (bi >= 0) {
             /* hips to hips: sitting, the spot someone stands on is out by their feet */
             at = joint(a, BONE_PELVIS);

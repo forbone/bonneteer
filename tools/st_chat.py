@@ -17,7 +17,8 @@ rest of what the plug-in plays it with, from SillyTavern's own files: the person
 (the plug-in's settings), the card's people, pronouns and looks (the card, and the plug-in's
 "This chat" settings), the scene, and the fixes and flags kept with each message. It writes the
 case into tests/chats/local/, which git ignores, so a chat of your own never leaves your machine.
-Speech in quotes is replaced with "-"; the actions and descriptions stay, as they're what the stage
+Speech in quotes is replaced with "-" (in the quote marks it was typed with, and as "*-*" when a
+word in it was stressed with asterisks, since both change how the rest is read); the actions and descriptions stay, as they're what the stage
 acts out. A fix made after a message (the plug-in's Fix bar) is written under it as a comment, as
 it says what should have happened. stage_test plays the case where the plug-in played the chat
 ("# Scene: bedroom") and builds everyone from their looks ("# Look of Wren: ..."), as the viewer
@@ -100,6 +101,15 @@ FAILS = os.path.join(LOCAL, 'fails.tsv')       # which ones failed in the last r
 
 # speech: straight, curly and angle quotes, on one line
 SPEECH = re.compile(r'"[^"\n]*"|“[^”\n]*”|«[^»\n]*»')
+
+
+def hush(m):
+    """What's said, hidden: its quote marks as they were typed, and the asterisks of a stressed word
+    ('"That is *very* good"' becomes '"*-*"'), as the stage has to tell those from an action's."""
+    said = m.group(0)
+    return said[0] + ('*-*' if re.search(r'\*[^*\n]+\*', said) else '-') + said[-1]
+
+
 PRONOUN = {'he': 'he/him', 'she': 'she/her', 'they': 'they/them'}
 SCENES = ('room', 'bedroom', 'outside')
 
@@ -251,7 +261,7 @@ def clean(text):
     t = re.sub(r'<(think|thinking|reasoning)>[\s\S]*?</\1>', ' ', text or '', flags=re.I)
     t = re.sub(r'```[\s\S]*?```', ' ', t)
     t = re.sub(r'<[^>]+>', ' ', t).replace('&nbsp;', ' ')
-    t = SPEECH.sub('"-"', t)
+    t = SPEECH.sub(hush, t)
     # a line starting with '#', '?' or '-- ' would end the message in stage_test's log
     lines = []
     for ln in t.split('\n'):

@@ -9732,3 +9732,151 @@ I can't not take a quick glance at William.
 @expect
 [1] Mira express blush hold
 @end
+
+@case eyes-rise-again-after-how
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+Her eyes travel down his coat, slow and steady, then rise again.
+@expect
+[1] Mira look t=William.chest spd=0.6 hold
+[2] Mira look t=William.face hold
+@end
+
+@case eyes-and-rise-again
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+Her eyes travel down his sleeve and rise again.
+@expect
+[1] Mira look t=William.arm hold
+[1] Mira look t=William.face hold
+@end
+
+@case eyes-leave-and-settle
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+Her eyes leave his face and settle on the door.
+@expect
+[1] Mira look_away t=William.face hold
+[1] Mira look t=door hold
+@end
+
+@case looks-over-then-rises
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+She looks him over, slow and steady, then rises from the bench.
+@expect
+[1] Mira look t=William spd=0.6 hold
+[2] Mira stand t=bench hold
+@end
+
+@case hand-leaves-his-shoulder
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+One hand leaves his shoulder and slides down to his elbow.
+@expect
+[1] Mira release t=William.shoulder once
+[1] Mira place eff=hand t=William.elbow hold
+[1] Mira look t=William hold +
+@end
+
+@case the-mark-the-rope-left
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+She traces the mark the rope left on his wrist.
+@expect
+@end
+
+@case leaving-pinpricks
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+Her nails graze his arm, leaving pinpricks behind them.
+@expect
+[1] Mira stroke eff=finger t=William.arm once
+[1] Mira look t=William hold +
+@end
+
+@case leaves-quietly
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+She waves, leaving quietly.
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+[1] Mira move t=door rel=past hold
+@end
+
+@case draws-a-sigh-from-her
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+The warmth of his hand draws a soft sigh from her throat.
+@expect
+@end
+
+@case stressed-word-in-speech
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+"That was *very* good." She sits down on the bench. "You could knock on *any* door."
+@expect
+[1] Mira sit t=bench hold
+@end
+
+@case stressed-word-curly
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+“That was *very* good. I will stand.” She sits down on the bench.
+@expect
+[1] Mira sit t=bench hold
+@end
+
+@case action-between-what-is-said
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+"Hi! *waves* Come in."
+@expect
+[1] Mira wave t=You once
+[1] Mira look t=You hold +
+[2] Mira move t=door rel=front hold
+@end
+
+@case sigh-in-what-is-said
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+She sits down on the bench. "*Sighs* Fine."
+@expect
+[1] Mira sit t=bench hold
+[2] Mira sigh once
+@end
+
+@case stressed-word-told
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+She was *so* tired. She sits down on the bench. "Well."
+@expect
+[1] Mira sigh i=0.6 once
+[1] Mira express sad once
+[2] Mira sit t=bench hold
+@end
+
+@case stressed-between-actions
+@cast You player they; William he; Mira she aliases=the_elf|elf
+@speaker Mira
+@text
+*She smiles.* "I said *no*." *She stands up.*
+@expect
+[1] Mira express smile once
+[2] Mira stand hold
+@end

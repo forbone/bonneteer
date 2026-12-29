@@ -3632,6 +3632,12 @@ static bool body_moves(EmoteAction a)
            a == EA_SLUMP || a == EA_COWER;
 }
 
+/* a behaviour that takes someone out of the room */
+static bool walks_out(const LexPattern *lp)
+{
+    return lp->action == EA_BEHAVIOUR && (lp->ext == emote_behaviour_find("go_out") || lp->ext == emote_behaviour_find("storm_out"));
+}
+
 static bool clause_has_any(const Ctx *x, const Clause *cl, const char *const *words)
 {
     for (int k = cl->c0; k < cl->c1; k++)
@@ -3768,6 +3774,24 @@ static void leaf(Search *s, int score)
     if (s->subjPart != EP_NONE && s->pp->el[0].kind != 'n' && body_moves(lp->action) && !part_carries(s->subjPart) &&
         !(lp->action == EA_LIE && s->subjPart == EP_BACK))
         return;
+    /* "her hand leaves the rail", "his foot leaves the ground", "the scratch her nails left", "the
+     * welt the rope left on his wrist": nobody walks out */
+    if (lp->action == EA_BEHAVIOUR && x->ch[s->cur.first].kind == 'w' && lem_has(&x->tok[x->ch[s->cur.first].head].lem, "leave") && walks_out(lp)) {
+        if (s->subjPart != EP_NONE || x->handSubj || x->footSubj) return;
+        /* ("her nails tap the post, leaving scratches", "leaves a mark on the wood": what's left there) */
+        const Chunk *o = s->cur.last + 1 < s->cl->c1 && s->cur.last == s->cur.first ? &x->ch[s->cur.last + 1] : NULL;
+        if (o && o->kind == 'n' && o->nk == NK_OTHER &&
+            (ends_with(x->tok[x->ch[s->cur.first].head].w, "ing") || !is_det(x->tok[o->t0].w) || in_list(x->tok[o->t0].w, (const char *const[]){ "a", "an", "no", "some", NULL })))
+            return;
+        static const char *const AWAY[] = { "now", "again", "alone", "home", "town", "first", "last", "soon", "together", "tonight", "too", "then", NULL };
+        if (o && o->kind == 'w' && ends_with(x->tok[x->ch[s->cur.first].head].w, "ing") && !is_func(x->tok[o->head].w) && !is_verbish(&x->tok[o->head]) &&
+            !ends_with(x->tok[o->head].w, "ly") && !in_list(x->tok[o->head].w, AWAY) && !word_in(LEX_CUES, &x->tok[o->head].lem))
+            return;
+        const Chunk *by = s->cur.first > s->cl->c0 ? &x->ch[s->cur.first - 1] : NULL;
+        if (by && by->kind == 'n' && (by->nk == NK_PART || by->nk == NK_PROP ||
+                                      (by->nk == NK_OTHER && s->cur.first - 2 >= s->cl->c0 && by[-1].kind == 'n')))
+            return;
+    }
     /* "her fingers ..., slide down to grip your sleeve", "one hand drifts over her ribs, wandering
      * down to settle on ...": the hand rests, not him */
     if (x->handSubj && (body_moves(lp->action) || lp->action == EA_LEAN)) return;
@@ -5731,6 +5755,43 @@ static bool part_doesnt(const Ctx *x, const Match *m, const Cues *cu)
     return false;
 }
 
+/* "slow and steady", "heavy-lidded": how the clause before was done, nothing of its own */
+static bool only_describes(const Ctx *x, const Clause *cl)
+{
+    if (cl->how || cl->nsk > 0) return false;
+    for (int k = cl->c0; k < cl->c1; k++) {
+        const Chunk *c = &x->ch[k];
+        if (c->kind == 'n') return false;
+        if (c->kind == 'p') continue;
+        const char *w = x->tok[c->head].w;
+        static const char *const ADJ[] = { "slow", "steady", "sure", "calm", "still", "quiet", "open", "warm", "cool", "narrow", "clear", "idle",
+                                           "smooth", "gentle", "tender", "light", "even", "dry", "heavy", "easy", NULL };   /* (verbs too) */
+        if (is_func(w) || ends_with(w, "ly") || in_list(w, ADJ) || word_in(LEX_CUES, &x->tok[c->head].lem)) continue;
+        if (is_verbish(&x->tok[c->head]) && !ends_with(w, "ed") && !ends_with(w, "ing")) return false;
+    }
+    return true;
+}
+
+/* Can the eyes of the clause before be what this one is about ("her eyes drop to his boots and
+ * rise again", "his gaze leaves her face and settles on the door")? It's something eyes do, in
+ * their number (eyes "rise", she "rises"), and not up from a seat or onto her feet. */
+static bool eyes_go_on(const Ctx *x, const Clause *cl, const Chunk *eyes)
+{
+    static const char *const GO[] = { "rise", "lift", "climb", "settle", "drop", "fall", "sink", "return", "come", "go", "move", "travel",
+                                      "slide", "drift", "wander", "leave", "rest", "land", "linger", "sweep", NULL };
+    int k = cl->c0;
+    while (k < cl->c1 && (x->ch[k].kind == 'p' || skip_lead(x, &x->ch[k]))) k++;
+    if (k >= cl->c1 || x->ch[k].kind != 'w' || !lem_in(&x->tok[x->ch[k].head].lem, GO)) return false;
+    const char *w = x->tok[x->ch[k].head].w;
+    if (eyes->plural && ends_with(w, "s")) return false;
+    for (int j = k + 1; j < cl->c1; j++) {
+        const Chunk *c = &x->ch[j];
+        if (c->kind == 'w' && (!strcmp(chunk_word(x, j), "from") || !strcmp(chunk_word(x, j), "off") || !strcmp(chunk_word(x, j), "out_of"))) return false;
+        if (c->kind == 'n' && c->nk == NK_PART && c->part == EP_FOOT && c->ownerPg == eyes->ownerPg) return false;
+    }
+    return true;
+}
+
 /* "her hands shoot out, one grabs your arm, the other slaps against the wall": one hand,
  * then the other, of whoever's hands came up */
 static void hand_subject(Ctx *x, Clause *cl)
@@ -6027,6 +6088,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
             if (x->ch[k].kind == 'w' && (lem_has(&x->tok[x->ch[k].head].lem, "stay") || lem_has(&x->tok[x->ch[k].head].lem, "remain")))
                 x->thingSubj = true;
     }
+    int bareHand = -1;   /* the chunk of a hand that's no one's by name, still what this is about */
     /* ("the bulge firms, pressing ...": no one's named as its owner) */
     if (!cl->how && ci > 0 && !cls[ci - 1].how && !after_enough(x, &cls[ci - 1])) {
         EmotePart gp;
@@ -6034,6 +6096,15 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         int gt;
         clause_part_subject(x, &cls[ci - 1], &gp, &gg, &gt);
         if (gp == EP_GROIN) x->groinSubj = true;
+        /* ("one hand leaves the rail and slides to the lamp": that hand, not her) */
+        int v = cls[ci - 1].c0, w = cl->c0;
+        while (v < cls[ci - 1].c1 && x->ch[v].kind != 'w') v++;
+        while (w < cl->c1 && (x->ch[w].kind == 'p' || skip_lead(x, &x->ch[w]))) w++;
+        if ((gp == EP_HAND || gp == EP_FINGER || gp == EP_FIST) && v < cls[ci - 1].c1 && is_verbish(&x->tok[x->ch[v].head]) &&
+            ends_with(x->tok[x->ch[v].head].w, "s") && w < cl->c1 && x->ch[w].kind == 'w' && ends_with(x->tok[x->ch[w].head].w, "s")) {
+            x->handSubj = true;
+            bareHand = v - 1;
+        }
     }
     /* "his fingers slide down, trailing along the base of your skull, then withdraw": past the
      * "-ing" clause, still the fingers (not him backing off) */
@@ -6041,7 +6112,8 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         int j = ci - 1;
         /* (and past a "not away", "not quite": "her boot shifts, not away, just enough to catch the bench") */
         while (j > 0 && !cls[j].how && x->ch[cls[j].c0].kind == 'w' &&
-               (ends_with(x->tok[x->ch[cls[j].c0].t0].w, "ing") || (!strcmp(x->tok[x->ch[cls[j].c0].t0].w, "not") && cls[j].c1 - cls[j].c0 <= 3)))
+               (ends_with(x->tok[x->ch[cls[j].c0].t0].w, "ing") || (!strcmp(x->tok[x->ch[cls[j].c0].t0].w, "not") && cls[j].c1 - cls[j].c0 <= 3) ||
+                only_describes(x, &cls[j])))
             j--;
         if (j >= 0 && j < ci - 1 && cls[j].how == 'p' && cls[j].nsk > 0 && !after_enough(x, &cls[j])) {
             EmotePart hp = x->ch[cls[j].sk[0]].part;
@@ -6631,15 +6703,22 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
     /* "her eyes moved to you first, lingering a heartbeat too long, then returned to Mira": the
      * eyes again, past what they did on the way */
     int pj = ci - 1;
+    while (pj > 0 && only_describes(x, &cls[pj])) pj--;   /* (", slow and steady,") */
     if (pj > 0 && !cls[pj].how && ends_with(x->tok[x->ch[cls[pj].c0].t0].w, "ing")) pj--;
     bool eyesOn = pj >= 0 && cls[pj].how == 'p' && cls[pj].nsk > 0 && x->ch[cls[pj].sk[0]].part == EP_EYES &&
                   (cl->seq || ingOn);
+    /* "her eyes travel down his coat and rise again", "her eyes leave his face and settle on the
+     * door": the eyes do that too, rather than her getting up or sitting on the door */
+    bool eyesGo = pj >= 0 && !cl->how && cls[pj].how == 'p' && cls[pj].nsk > 0 && x->ch[cls[pj].sk[0]].part == EP_EYES && nm > 0 &&
+                  ms[0].pat >= 0 && (body_moves(LEX_PATTERNS[ms[0].pat].action) || walks_out(&LEX_PATTERNS[ms[0].pat])) &&
+                  eyes_go_on(x, cl, &x->ch[cls[pj].sk[0]]);
+    eyesOn |= eyesGo;
     if (!eyesOn) pj = ci - 1;
-    if ((nm == 0 || ((x->footSubj || x->handSubj) && ingOn) || eyesOn) && !aside && !cl->how && ci > 0 && cls[pj].how == 'p' &&
-        cls[pj].nsk > 0 && cls[ci - 1].c1 < cl->c0) {
+    if ((nm == 0 || ((x->footSubj || x->handSubj) && ingOn) || eyesOn) && !aside && !cl->how && ci > 0 &&
+        ((cls[pj].how == 'p' && cls[pj].nsk > 0) || (bareHand >= 0 && nm == 0)) && cls[ci - 1].c1 < cl->c0) {
         vk = cl->c0 - 1;
         vsaved = x->ch[vk];
-        x->ch[vk] = x->ch[cls[pj].sk[0]];
+        x->ch[vk] = x->ch[cls[pj].how == 'p' && cls[pj].nsk > 0 ? cls[pj].sk[0] : bareHand];
         vcl = *cl;
         vcl.c0 = vk;
         vcl.how = 'p';
@@ -6650,7 +6729,7 @@ static void process_clause(Ctx *x, Clause *cls, int n, int ci)
         else {
             x->ch[vk] = vsaved;
             vk = -1;
-            nm = find_matches(x, cl, s0, canInherit, ms, 4, &aside);
+            nm = eyesGo ? 0 : find_matches(x, cl, s0, canInherit, ms, 4, &aside);
         }
     }
     /* "she's furious", "Mira is very pale", "her eyes are sad": how someone is reads the way
@@ -10334,6 +10413,159 @@ static void meant_to_leave(EmoteScript *out, const char *text)
     }
 }
 
+/* ---- *emphasis*
+ *
+ * Asterisks are for actions ("*She waves.* Hello") and for stress ("That was *very* good"), and a
+ * reply written as prose, with what's said in quotes, has only the second kind: one stressed word in
+ * a line of speech must not turn the prose into speech and the speech into actions. */
+
+/* the last byte before i (going back over blanks), or 0 at the start of the text */
+static unsigned char solid_before(const char *t, int i)
+{
+    while (i > 0 && (t[i - 1] == ' ' || t[i - 1] == '\t')) i--;
+    return i > 0 ? (unsigned char)t[i - 1] : 0;
+}
+
+/* Is what's at i a new start (the first thing said, or after a full stop, a line's end, a dash)? */
+static bool fresh_start(const char *t, int i)
+{
+    unsigned char c = solid_before(t, i);
+    if (!c || strchr(".!?\"\n\r", c)) return true;
+    while (i > 0 && (t[i - 1] == ' ' || t[i - 1] == '\t')) i--;
+    const unsigned char *u = (const unsigned char *)t;
+    return i >= 3 && u[i - 3] == 0xE2 && u[i - 2] == 0x80 &&
+           (u[i - 1] == 0x9C || u[i - 1] == 0x9D || u[i - 1] == 0xA6 || u[i - 1] == 0x93 || u[i - 1] == 0x94);   /* quotes, ellipsis, dashes */
+}
+
+/* one word that's a sound or a gesture made in the middle of talking: "*Cough*-that's water", "*sighs* Fine" */
+static bool noise_word(const char *t, int from, int to)
+{
+    static const char *const NOISE[] = { "cough", "sigh", "gasp", "gulp", "laugh", "chuckle", "giggle", "sniff", "sniffle", "sob", "yawn", "groan",
+                                         "hiccup", "burp", "snort", "sneeze", "smile", "grin", "smirk", "wink", "nod", "shrug", "wave", "blush",
+                                         "shudder", "shiver", NULL };
+    char w[16];
+    int n = to - from;
+    if (n < 3 || n >= (int)sizeof w) return false;
+    for (int i = 0; i < n; i++) {
+        if (!isalpha((unsigned char)t[from + i])) return false;
+        w[i] = (char)tolower((unsigned char)t[from + i]);
+    }
+    w[n] = 0;
+    if (w[n - 1] == 's') w[n - 1] = 0;
+    return in_list(w, NOISE);
+}
+
+typedef struct { int a, b, c, d; bool said, stress; } StarPair;   /* t[a, b) and t[c, d): its asterisks */
+
+/* The text with the asterisks that only stress a word blanked out (the same length, so every place
+ * in it stays put), or NULL if there are none. prose: what's outside asterisks and quotes is told
+ * (a narrator, or anyone who quotes what they say), not said. */
+static char *without_stress(const char *t, bool prose)
+{
+    enum { MAX_PAIRS = 128 };
+    int len = (int)strlen(t), n = 0, open = -1, openEnd = 0;
+    if (!strchr(t, '*')) return NULL;
+    StarPair *sp = calloc(MAX_PAIRS, sizeof *sp);
+    if (!sp) return NULL;
+    /* the pairs: those within one line of speech, then those outside speech (an action's own
+     * asterisks can have speech between them) */
+    int q0 = -1;
+    bool toldPlain = false;   /* words outside both quotes and asterisks */
+    for (int i = 0; i <= len && n < MAX_PAIRS;) {
+        if (i == len) break;
+        if (open < 0 && quote_mark(t, i, len)) {
+            int ql = t[i] == '"' ? 1 : 3, q1 = i + ql, runs = 0;
+            q0 = q1;
+            while (q1 < len && !quote_mark(t, q1, len)) {
+                if (t[q1] == '*' && t[q1 - 1] != '*') runs++;
+                q1++;
+            }
+            if (q1 < len && runs % 2 == 0) {
+                for (int k = q0; k < q1 && runs > 0 && n < MAX_PAIRS;) {
+                    if (t[k] != '*') { k++; continue; }
+                    StarPair p = { .a = k, .said = true };
+                    while (t[k] == '*') k++;
+                    p.b = k;
+                    while (t[k] != '*') k++;
+                    p.c = k;
+                    while (k < q1 && t[k] == '*') k++;
+                    p.d = k;
+                    sp[n++] = p;
+                }
+                i = q1 + (t[q1] == '"' ? 1 : 3);
+                continue;
+            }
+            i = q0;
+            continue;
+        }
+        if (t[i] == '*') {
+            int e = i;
+            while (e < len && t[e] == '*') e++;
+            if (open < 0) {
+                open = i;
+                openEnd = e;
+            } else {
+                sp[n++] = (StarPair){ .a = open, .b = openEnd, .c = i, .d = e };
+                open = -1;
+            }
+            i = e;
+            continue;
+        }
+        if (open < 0 && isalpha((unsigned char)t[i])) toldPlain = true;
+        i++;
+    }
+    bool acts = false, any = false;   /* acts: actions between asterisks, outside speech */
+    for (int k = 0; k < n; k++) {
+        StarPair *p = &sp[k];
+        if (p->said || !prose) {
+            acts |= !p->said;
+            continue;
+        }
+        /* told: "She was *so* tired", a word or three in the middle of a sentence */
+        int words = 0;
+        for (int i = p->b; i < p->c; i++) words += !isspace((unsigned char)t[i]) && (i == p->b || isspace((unsigned char)t[i - 1]));
+        unsigned char was = solid_before(t, p->a), next = (unsigned char)t[p->d];
+        int f = p->d;
+        while (t[f] == ' ') f++;
+        p->stress = words <= 3 && (isalpha(was) || was == ',') && ((next && strchr(".,;:!?'-", next)) || islower((unsigned char)t[f]));
+        for (int i = p->b; i < p->c && p->stress; i++) p->stress = !quote_mark(t, i, p->c) && t[i] != '\n';
+        acts |= !p->stress;
+        toldPlain |= p->stress;
+    }
+    for (int k = 0; k < n; k++) {
+        StarPair *p = &sp[k];
+        bool noise = p->said && noise_word(t, p->b, p->c) && fresh_start(t, p->a) && !(t[p->d] && strchr(".,;:!?", t[p->d]));
+        if (noise) p->stress = false;
+        else if (p->said && toldPlain && !acts && prose) p->stress = true;   /* prose: nothing's done between asterisks */
+        else if (p->said) {
+            /* "Hi! *waves* Come in.": an action put in between what's said stands by itself;
+             * "That's *my* bench", "*Never* do that", "Stop. *Now*." are said */
+            int i = p->d, words = 0;
+            for (int j = p->b; j < p->c; j++) words += !isspace((unsigned char)t[j]) && (j == p->b || isspace((unsigned char)t[j - 1]));
+            bool glued = t[i] && (strchr(".,;:!?'-", t[i]) || isalpha((unsigned char)t[i]));
+            while (t[i] == ' ') i++;
+            bool fresh = fresh_start(t, p->a), low = islower((unsigned char)t[p->b]);
+            bool nextFresh = !t[i] || quote_mark(t, i, len + 3) || isupper((unsigned char)t[i]);
+            bool sentence = !low && words >= 2 && p->c > p->b && strchr(".!?", t[p->c - 1]) != NULL;   /* "Hi *She waves.* there" */
+            p->stress = !(fresh && !glued && (low || (nextFresh && words >= 2))) && !sentence;
+        }
+        any |= p->stress;
+    }
+    char *out = NULL;
+    if (any && (out = malloc((size_t)len + 1)) != NULL) {
+        memcpy(out, t, (size_t)len + 1);
+        for (int k = 0; k < n; k++)
+            if (sp[k].stress) {
+                memset(out + sp[k].a, ' ', (size_t)(sp[k].b - sp[k].a));
+                memset(out + sp[k].c, ' ', (size_t)(sp[k].d - sp[k].c));
+            }
+    }
+    free(sp);
+    return out;
+}
+
+static void parse_text(const char *text, const EmoteCast *cast, EmoteContext *cx, EmoteScript *out);
+
 void emote_parse(const char *text, const EmoteCast *cast, EmoteScript *out)
 {
     emote_parse_in(text, cast, NULL, out);
@@ -10343,6 +10575,16 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
 {
     memset(out, 0, sizeof *out);
     if (!text || !cast) return;
+    bool quotes = false;
+    int len = (int)strlen(text);
+    for (int i = 0; i < len && !quotes; i++) quotes = quote_mark(text, i, len);
+    char *plain = without_stress(text, cast->speaker < 0 || quotes);
+    parse_text(plain ? plain : text, cast, cx, out);
+    free(plain);
+}
+
+static void parse_text(const char *text, const EmoteCast *cast, EmoteContext *cx, EmoteScript *out)
+{
     lex_init();
     Ctx *x = calloc(1, sizeof *x);
     if (!x) return;
@@ -10391,6 +10633,7 @@ void emote_parse_in(const char *text, const EmoteCast *cast, EmoteContext *cx, E
         for (const char *q = text; *q && !x->firstPerson;) {
             if (*q == '*') { inStar = !inStar; q++; continue; }
             if (*q == '"') { inQuote = !inQuote; q++; continue; }
+            if (quote_mark(q, 0, 3)) { inQuote = (unsigned char)q[2] == 0x9C; q += 3; continue; }   /* (curly ones say which way) */
             if (!isalpha((unsigned char)*q)) { q++; continue; }
             const char *w = q;
             while (isalpha((unsigned char)*q)) q++;

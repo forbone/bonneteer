@@ -2085,7 +2085,10 @@ static void setup_head_contact(EmoteStage *s, StageAct *x)
         bool hand = kiss && (x->tpart == EP_HAND || x->tpart == EP_FINGER);   /* (already held out as far as it goes) */
         if (!here && shy > (kneel || hand ? 0.12f : 0.3f) * sc) {
             knees = kneel && a->post.prop < 0 && fabsf(dy) < R * 0.9f;
-            up = !knees && (upright(b) || dy > R);
+            /* (someone kneeling right in front of their seat is leant down to, not stood up for) */
+            bool below = a->post.kind == SP_SIT && (b->post.kind == SP_KNEEL || b->post.kind == SP_KNEEL2 || b->post.kind == SP_SIT_FLOOR || b->post.kind == SP_CROUCH) &&
+                         flat_dist(actor_joint(a, BONE_PELVIS), actor_joint(b, BONE_PELVIS)) < 1.2f * sc;
+            up = !knees && !below && (upright(b) || dy > R);
         }
         if (up) {   /* (a lean from where they'll be standing, not from how they sit now) */
             Matrix still[MAX_BONES];
@@ -8895,9 +8898,10 @@ static void play_lines(EmoteStage *s, const EmoteScript *script, const char *tex
         if (L.slot < 0) L.slot = 0;
         if (L.slot > script->groups) L.slot = script->groups;
         if (text && used + cl->len < EMOTE_STAGE_LINE_TEXT) {
-            memcpy(s->lineText + used, text + cl->start, (size_t)cl->len);
             L.off = used;
-            used += cl->len;
+            for (int k = 0; k < cl->len; k++)   /* (a stressed word's asterisks aren't said) */
+                if (text[cl->start + k] != '*') s->lineText[used++] = text[cl->start + k];
+            L.len = used - L.off;
             s->lineText[used++] = 0;
         }
         add_line(s, L);

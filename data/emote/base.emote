@@ -3051,6 +3051,8 @@ phrase work|tug|pull|undo|unlace|unbuckle|unfasten|unbutton|unhook|unclasp|unkno
 phrase work|tug|pull|undo|unlace|unbuckle|unfasten|unbutton|unhook|unclasp|unknot|unwrap|unwind|loosen|open|untie|fumble|pick|pry|prise|peel|strip|ease|push|shove|drag|yank|slide|tear|rip|hitch|lift|raise|bunch|rumple|part|fiddle|wrestle|shrug|slip ?at|with|off|open|down|up #{CLOTHES} ?loose|open|free|off|down|up|aside|apart|undone|higher|lower|away ?with ?@E  =>  stroke context gaze n=1 once
 # "his hand drifts from the crate": off it (and not on whatever it left)
 phrase #hand|palm|finger|fingertip|arm slide|drift|lift|leave|move|fall|drop|slip|come|pull|stray ?slowly ?away|up|back from|off @O  =>  release need_target once
+# "her hand leaves his shoulder and drops to her side": that hand lets go there
+phrase #hand|palm|finger|fingertip|thumb|arm leave|quit|abandon @T  =>  release need_target once
 phrase #hand|palm|finger|fingertip|arm slide|drift|lift|leave|move|drop|slip|come|stray ?slowly ?away|up|back from|off @O to|onto|over|around|up_to @P  =>  place need_target gaze hold
 phrase hover|hold|pass|wave|stretch|spread #hand|palm|finger ?just|only|flat over|above @O  =>  place i=0.4 need_target gaze hold
 phrase #hand|palm|finger|fingertip hover|linger|hang|pause|stop|float ?just|only|an_inch|inches over|above @O  =>  place i=0.4 need_target gaze hold
@@ -3659,6 +3661,8 @@ phrase {MVX} ?#{SELFW} closer|nearer|forward ?to|toward|towards ?@T  =>  approac
 phrase approach|advance|close_in|draw_near|come_closer|step_up  =>  approach once
 # (letting go, not leaving: "pulls back from the kiss with a laugh" is half a step)
 phrase pull|draw|ease|lean back|away ?from ?#kiss|embrace|hug  =>  retreat i=0.4 once weak
+# "his touch draws a low laugh from her throat": what it does to her, no hand on her throat
+phrase draw|pull|coax|wring|tear|drag|force|earn|win #sigh|gasp|laugh|chuckle|hiss|moan|groan|growl|hum|purr|murmur|whimper|cry|shiver|shudder|smile|sound|noise|breath ?low|soft from|out_of ?@P  =>  nothing
 phrase pull|draw|ease away|back ?from ?@T  =>  retreat i=0.4 once weak
 phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat|withdraw|shrink|pull|draw|ease|sidle away|back|off|up|backward|backwards ?from ?@T  =>  retreat once weak
 phrase back|step|edge|inch|shuffle|move|stumble|stagger|retreat ?away|back|off|up|backward|backwards on unsteady|shaky|weak|wobbly|trembling|rubbery|stiff #leg|foot|knee  =>  retreat once
